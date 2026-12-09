@@ -139,6 +139,9 @@ LOGGING = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
+# The Vite dev server proxies login and admin forms to Django from its own address
+CSRF_TRUSTED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
 CORS_ALLOWED_ORIGINS = [
     "https://bbs.neuf.no",
     "http://localhost:8000",
