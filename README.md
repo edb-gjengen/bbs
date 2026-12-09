@@ -37,6 +37,36 @@ To create the admin during data seeding instead, set `BBS_SEED_ADMIN_PASSWORD` f
 mise run test
 ```
 
+## Barcode and card readers
+
+BBS works with a barcode reader and an NFC/RFID card reader, and fully without them. In the register, a scanned barcode adds the product to the order and a scanned card selects the person buying. "Ekstern" and clicking a name still work as before. On the deposit page a card selects the person.
+
+- **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one in the admin with the barcode filled in. The barcode can also be typed into the Django admin (Product → Strekkode); scanning into that field only works with a reader in keyboard mode.
+- **Cards** are linked to people on the **Kort** page (`/cards`), which needs a login with staff status. Scan the card, pick the person, save. A person can have several cards. Cards can also be managed in the Django admin.
+- **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, linked in the footer). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.
+
+Each reader uses one of these drivers (`frontend/src/scanner/drivers/`):
+
+| Driver | For | Notes |
+| --- | --- | --- |
+| USB-tastatur (default) | Readers that type the code and press Enter: the Intermec SG20T's factory USB keyboard mode, most generic USB NFC readers | No setup. Fast bursts of keystrokes count as scans; normal typing doesn't. |
+| USB-seriell | Readers in serial mode (SG20T in USB-COM mode), one code per line | Chrome/Edge only (Web Serial). Pick the device once on Skanneroppsett. |
+| Lokal bro (WebSocket) | PC/SC readers such as ACR122U, which browsers can't reach | Run `uv run tools/nfc-bridge.py` on the same machine; see the script for setup. |
+| wCopy NFC-leser (WebHID) | NSCCN "wCopy Smart Reader" (USB `0416:b030`), which needs its own protocol | Chrome/Edge only. Pick the reader once on Skanneroppsett. BBS asks it for a card a few times a second. |
+| Av | No reader | |
+
+To put the Intermec SG20T in serial mode, scan the "USB Virtual COM" barcode in its user guide (chapter 3, USB Interface → USB Cable Mode). The scanner beeps and restarts. Run `sudo bin/setup-readers` so the browser can open it, then choose USB-seriell on Skanneroppsett and click "Velg enhet". To go back to keyboard mode, scan "USB Keyboard HID" on the same page of the guide.
+
+The wCopy reader isn't a keyboard and has no documented protocol. It was worked out from its Windows software (see `frontend/src/scanner/drivers/wcopyProtocol.ts`).
+
+On Linux, readers in serial mode and the wCopy reader are device files only root can open. Run `sudo bin/setup-readers` once on each bar machine, then restart the browser. It gives the desktop user access to the readers, and installs browser policies (Chromium, Chrome, Brave, Edge) that let BBS use them without asking, so nobody has to pick the readers again after a restart. `--url` sets where BBS runs if not at bbs.neuf.no, `--dry-run` shows what it does, and `--uninstall` undoes it. To add a serial scanner from another brand, add its USB vendor ID to the list at the top of the script.
+
+When both readers type like a keyboard, BBS can't tell which one scanned. It checks product barcodes first and cards second, which is enough in practice. To tell them apart anyway, program a prefix into one of the readers and enter it on Skanneroppsett.
+
+Card IDs are stored the way the reader reports them, without separators and in upper case. Any card type the reader can read works: MIFARE Classic, Ultralight, NTAG, DESFire, student cards, 125 kHz EM cards. Bank cards and phone wallets send a new random ID every time, so they can't be used. If you replace the card reader with one that formats IDs differently (decimal instead of hex, or reversed bytes), set it up to match or register the cards again.
+
+To support a new kind of reader, add a driver implementing `Driver` in `frontend/src/scanner/types.ts`, give it a config in `scanner/config.ts`, and list it in `scanner/drivers/index.ts` and `ScannerProvider.tsx`. The pages only use `useScan` and don't depend on the hardware.
+
 ## Deployment
 
 Every push to main that passes the tests is built into `git.neuf.no/edb/bbs:<sha>` and deployed to amiga by `.gitea/workflows/deploy.yml`, while the repository variable `DEPLOY_AMIGA` is `true`. The image runs with `bbs.settings_prod`: SQLite and uploads in `/data`, Django under `/api/` and the frontend at the root. The stacks on amiga, one per tenant, are the `bbs` role in [edb-infra](https://git.neuf.no/edb/edb-infra).

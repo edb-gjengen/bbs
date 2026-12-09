@@ -1,0 +1,235 @@
+#!/bin/bash
+# Give the browser access to BBS's barcode and card readers on this machine (Linux).
+#
+#   sudo bin/setup-readers [user]       set up access for user (default: whoever ran sudo)
+#   sudo bin/setup-readers --url URL    BBS runs at URL (repeatable). Replaces the defaults:
+#                                       bbs.neuf.no and the local dev server
+#   bin/setup-readers --dry-run [user]  show what would be done, change nothing
+#   sudo bin/setup-readers --uninstall  remove the udev rules and browser policies again
+#
+# Readers in USB keyboard mode need nothing. Readers in serial mode (Web Serial) and
+# the wCopy NFC reader (WebHID) need two things:
+#
+# - Device access: they're device files only root may open. udev rules give the
+#   logged-in desktop user access to the known readers as soon as they're plugged in,
+#   and the user joins the serial group, covering other serial scanners after the
+#   next login.
+# - Browser permission: Chrome normally asks for each reader once, and may forget the
+#   wCopy reader on restart since it has no serial number. Policies for Chromium,
+#   Chrome, Brave and Edge let BBS use the readers without asking.
+#
+# Safe to run again.
+set -eu
+
+RULES_FILE=/etc/udev/rules.d/70-bbs-readers.rules
+# Written by hand during the first setup; replaced by RULES_FILE
+LEGACY_RULES_FILES=(/etc/udev/rules.d/70-wcopy-reader.rules)
+
+# USB vendor IDs of barcode scanners that may run in serial mode. Add yours here.
+# Some scanners show up as a USB-to-serial chip in COM mode instead of as themselves,
+# so the common chips are included too.
+SERIAL_SCANNER_VENDORS=(
+    067e # Intermec (SG20T)
+    060e # Newtologic
+    0c2e # Honeywell / Metrologic
+    05e0 # Zebra / Symbol
+    1eab # Newland
+    067b # Prolific PL2303 (Newtologic 5X30S in COM mode)
+    0403 # FTDI
+    10c4 # Silicon Labs CP210x
+    1a86 # WCH CH340
+)
+# USB vendor:product IDs of NFC readers driven over WebHID (frontend/src/scanner/drivers/wcopy.ts)
+HID_READERS=(
+    0416:b030 # NSCCN wCopy Smart Reader
+    0416:b058
+    2518:6022
+    2518:6018
+)
+
+# Where BBS runs; the browsers let these sites use the readers without asking
+DEFAULT_URLS=(https://bbs.neuf.no http://127.0.0.1:5173 http://localhost:5173)
+POLICY_FILE_NAME=bbs-readers.json
+# Managed policy folders of Chromium-based browsers, by the command that starts them
+BROWSER_POLICY_DIRS=(
+    chromium:/etc/chromium/policies/managed
+    google-chrome-stable:/etc/opt/chrome/policies/managed
+    google-chrome:/etc/opt/chrome/policies/managed
+    brave:/etc/brave/policies/managed
+    brave-browser:/etc/brave/policies/managed
+    microsoft-edge-stable:/etc/opt/edge/policies/managed
+)
+
+dry_run=false
+uninstall=false
+target_user=""
+urls=()
+expect_url=false
+for arg in "$@"; do
+    if $expect_url; then
+        urls+=("$arg")
+        expect_url=false
+        continue
+    fi
+    case "$arg" in
+        --dry-run) dry_run=true ;;
+        --uninstall) uninstall=true ;;
+        --url) expect_url=true ;;
+        --url=*) urls+=("${arg#--url=}") ;;
+        -h | --help)
+            sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'
+            exit 0
+            ;;
+        -*)
+            echo "Unknown option: $arg" >&2
+            exit 2
+            ;;
+        *) target_user="$arg" ;;
+    esac
+done
+if $expect_url; then
+    echo "--url needs a URL" >&2
+    exit 2
+fi
+if [ ${#urls[@]} -eq 0 ]; then
+    urls=("${DEFAULT_URLS[@]}")
+fi
+
+run() {
+    if $dry_run; then
+        echo "would run: $*"
+    else
+        "$@"
+    fi
+}
+
+if ! $dry_run && [ "$(id -u)" -ne 0 ]; then
+    echo "Needs root: sudo $0 $*" >&2
+    exit 1
+fi
+
+policy_dirs() {
+    local entry seen=""
+    for entry in "${BROWSER_POLICY_DIRS[@]}"; do
+        local command="${entry%%:*}" dir="${entry#*:}"
+        if command -v "$command" >/dev/null && [[ " $seen " != *" $dir "* ]]; then
+            echo "$dir"
+            seen+=" $dir"
+        fi
+    done
+}
+
+if $uninstall; then
+    run rm -f "$RULES_FILE" "${LEGACY_RULES_FILES[@]}"
+    for dir in $(printf '%s\n' "${BROWSER_POLICY_DIRS[@]#*:}" | sort -u); do
+        run rm -f "$dir/$POLICY_FILE_NAME"
+    done
+    run udevadm control --reload
+    run udevadm trigger
+    echo "Removed the udev rules and browser policies. Group memberships are left as they are."
+    exit 0
+fi
+
+target_user="${target_user:-${SUDO_USER:-$(id -un)}}"
+if ! id "$target_user" >/dev/null 2>&1; then
+    echo "No such user: $target_user" >&2
+    exit 1
+fi
+if [ "$target_user" = root ]; then
+    echo "Run this with sudo from the desktop user's account, or name the user: sudo $0 <user>" >&2
+    exit 1
+fi
+
+# Arch and Fedora put serial ports in uucp, Debian and Ubuntu in dialout
+serial_group=""
+for group in uucp dialout; do
+    if getent group "$group" >/dev/null; then
+        serial_group="$group"
+        break
+    fi
+done
+if [ -z "$serial_group" ]; then
+    echo "Found neither a uucp nor a dialout group; can't tell which group owns serial ports." >&2
+    exit 1
+fi
+
+rules="# Installed by bbs/bin/setup-readers. uaccess gives the logged-in desktop user
+# access while the device is plugged in; the group covers everyone in it.
+
+# Barcode scanners in USB serial mode (Web Serial)
+"
+for vendor in "${SERIAL_SCANNER_VENDORS[@]}"; do
+    rules+="SUBSYSTEM==\"tty\", ATTRS{idVendor}==\"$vendor\", MODE=\"0660\", GROUP=\"$serial_group\", TAG+=\"uaccess\"
+"
+done
+rules+="
+# NFC readers driven over WebHID
+"
+for device in "${HID_READERS[@]}"; do
+    rules+="SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"${device%%:*}\", ATTRS{idProduct}==\"${device##*:}\", MODE=\"0660\", GROUP=\"$serial_group\", TAG+=\"uaccess\"
+"
+done
+
+if $dry_run; then
+    echo "would write $RULES_FILE:"
+    echo "$rules" | sed 's/^/    /'
+else
+    printf '%s' "$rules" >"$RULES_FILE"
+    echo "Wrote $RULES_FILE"
+fi
+for legacy in "${LEGACY_RULES_FILES[@]}"; do
+    if [ -e "$legacy" ]; then
+        run rm -f "$legacy"
+    fi
+done
+run udevadm control --reload
+# Applies the rules to readers that are already plugged in
+run udevadm trigger --subsystem-match=tty --subsystem-match=hidraw
+
+# Browser policies. IDs are hex above and decimal in the policies.
+json_list() {
+    local IFS=,
+    echo "$*"
+}
+quoted_urls=()
+for url in "${urls[@]}"; do
+    quoted_urls+=("\"$url\"")
+done
+serial_devices=()
+for vendor in "${SERIAL_SCANNER_VENDORS[@]}"; do
+    serial_devices+=("{\"vendor_id\": $((16#$vendor))}")
+done
+hid_devices=()
+for device in "${HID_READERS[@]}"; do
+    hid_devices+=("{\"vendor_id\": $((16#${device%%:*})), \"product_id\": $((16#${device##*:}))}")
+done
+policy="{
+  \"SerialAllowUsbDevicesForUrls\": [{\"devices\": [$(json_list "${serial_devices[@]}")], \"urls\": [$(json_list "${quoted_urls[@]}")]}],
+  \"WebHidAllowDevicesForUrls\": [{\"devices\": [$(json_list "${hid_devices[@]}")], \"urls\": [$(json_list "${quoted_urls[@]}")]}]
+}
+"
+mapfile -t dirs < <(policy_dirs)
+if [ ${#dirs[@]} -eq 0 ]; then
+    echo "Found no Chromium, Chrome, Brave or Edge; skipped the browser policies."
+fi
+for dir in "${dirs[@]}"; do
+    if $dry_run; then
+        echo "would write $dir/$POLICY_FILE_NAME:"
+        echo "$policy" | sed 's/^/    /'
+    else
+        mkdir -p "$dir"
+        printf '%s' "$policy" >"$dir/$POLICY_FILE_NAME"
+        echo "Wrote $dir/$POLICY_FILE_NAME (restart the browser to apply)"
+    fi
+done
+
+if id -nG "$target_user" | tr ' ' '\n' | grep -qx "$serial_group"; then
+    echo "$target_user is already in $serial_group"
+else
+    run usermod -aG "$serial_group" "$target_user"
+    echo "Added $target_user to $serial_group (takes effect at the next login)"
+fi
+
+echo
+echo "Done. Restart the browser. On BBS's Skanneroppsett page, choose how each reader is"
+echo "connected; ${urls[*]} may use the readers without asking."
