@@ -2,7 +2,9 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 
 import { useToast } from "../../hooks/useToast";
+import { useScan } from "../../scanner/ScannerContext";
 import { AllUsersDocument, CreateDepositDocument } from "../../types";
+import { useCardLookup } from "../cards/useCardLookup";
 
 export const useDeposit = () => {
   const { data, loading } = useQuery(AllUsersDocument);
@@ -18,6 +20,27 @@ export const useDeposit = () => {
   );
   const selectedUserDetails = data?.allUsers.find((user) => user.id === selectedUser);
   const { showToast } = useToast();
+  const lookupCard = useCardLookup();
+
+  /** A scanned card picks who is depositing. */
+  useScan(async ({ code, role }) => {
+    if (role === "barcode") return;
+    let user;
+    try {
+      user = await lookupCard(code);
+    } catch (error) {
+      console.error("Card lookup failed", error);
+      showToast("Kunne ikke slå opp kortet.", "danger");
+      return;
+    }
+    if (!user) {
+      showToast("Ukjent kort. Be en admin registrere det under Kort.", "danger");
+      return;
+    }
+    setSelectedUser(user.id);
+    // The reader may have typed the code into the name filter
+    setUserQuery("");
+  });
 
   const onSubmit = async () => {
     const amountInt = parseInt(amount, 10) || 0;

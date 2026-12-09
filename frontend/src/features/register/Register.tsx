@@ -13,6 +13,7 @@ const Register = (): React.JSX.Element => {
     users,
     products,
     loading,
+    cardReaderEnabled,
     showAll,
     setShowAll,
     showAllProducts,
@@ -34,6 +35,7 @@ const Register = (): React.JSX.Element => {
     <div>
       <section>
         <h2>Hvem kjøper?</h2>
+        {cardReaderEnabled && <p className={styles.hint}>Skann kortet ditt, eller trykk på navnet ditt.</p>}
         <div className={styles.userList}>
           <UserCard
             key={USER_EXTERNAL}

@@ -2,6 +2,8 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 
 import { useToast } from "../../hooks/useToast";
+import { useScan, useScanner } from "../../scanner/ScannerContext";
+import { normalizeScan } from "../../scanner/normalize";
 import {
   AllProductsDocument,
   AllProductsQuery,
@@ -11,6 +13,7 @@ import {
 } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { activeUserFilter } from "../../utils/users";
+import { useCardLookup } from "../cards/useCardLookup";
 
 const USER_EXTERNAL = "external";
 
@@ -31,14 +34,20 @@ export const useRegister = () => {
   const [selectedUser, setSelectedUser] = useState("");
   const [order, setOrder] = useState<OrderLineInput[]>([]);
   const { showToast } = useToast();
+  const lookupCard = useCardLookup();
+  const { config: scannerConfig } = useScanner();
 
   const { data, loading } = useQuery(AllProductsDocument);
   const allProducts = data?.allProducts || [];
-  const products = showAllProducts ? allProducts : allProducts.filter((product) => product.active);
+  // A product in the order shows even when it is inactive (sold out on paper), so its count is visible
+  const products = allProducts.filter(
+    (product) => showAllProducts || product.active || order.some((orderLine) => orderLine.productId === product.id),
+  );
 
   const { data: usersData, loading: usersLoading } = useQuery(AllUsersDocument);
   const allUsers = usersData?.allUsers || [];
-  const users = showAll ? allUsers : allUsers.filter(activeUserFilter);
+  // Someone who scanned their card shows even if they are hidden as inactive
+  const users = allUsers.filter((user) => showAll || activeUserFilter(user) || user.id === selectedUser);
 
   const [createOrderMutation] = useMutation(CreateOrderDocument, {
     variables: { customerId: selectedUser, isExternal: selectedUser === USER_EXTERNAL, orderLines: order },
@@ -54,19 +63,49 @@ export const useRegister = () => {
   };
 
   const addToOrder = (productId: string) => {
-    let added = false;
-    const newOrder = order.map((orderLine: OrderLineInput) => {
-      if (orderLine.productId === productId) {
-        added = true;
-        return { ...orderLine, amount: orderLine.amount + 1 };
-      }
-      return orderLine;
-    });
-    if (!added) {
-      newOrder.push({ productId, amount: 1 });
-    }
-    setOrder(newOrder);
+    // Updates from the current state, since several scans can arrive before the next render
+    setOrder((currentOrder) =>
+      currentOrder.some((orderLine) => orderLine.productId === productId)
+        ? currentOrder.map((orderLine) =>
+            orderLine.productId === productId ? { ...orderLine, amount: orderLine.amount + 1 } : orderLine,
+          )
+        : [...currentOrder, { productId, amount: 1 }],
+    );
   };
+
+  /** A barcode picks a product, a card picks who is buying. */
+  useScan(async ({ code, role }) => {
+    if (role !== "nfc") {
+      const barcode = normalizeScan(code);
+      const product = allProducts.find((product) => product.barcode && product.barcode === barcode);
+      if (product) {
+        addToOrder(product.id);
+        return;
+      }
+      if (role === "barcode") {
+        showToast(`Fant ingen vare med strekkoden ${code}.`, "danger");
+        return;
+      }
+    }
+
+    let user;
+    try {
+      user = await lookupCard(code);
+    } catch (error) {
+      console.error("Card lookup failed", error);
+      showToast("Kunne ikke slå opp kortet.", "danger");
+      return;
+    }
+    if (!user) {
+      showToast(
+        role === "nfc" ? "Ukjent kort. Be en admin registrere det under Kort." : `Ukjent kort eller strekkode: ${code}`,
+        "danger",
+      );
+      return;
+    }
+    setSelectedUser(user.id);
+    showToast(`Hei, ${user.firstName}!`);
+  });
 
   const total = formatCurrency(sumTotal(allProducts, order, selectedUser === USER_EXTERNAL));
 
@@ -103,6 +142,7 @@ export const useRegister = () => {
   };
   return {
     loading: loading || usersLoading,
+    cardReaderEnabled: scannerConfig.devices.nfc.driver !== "off",
     users,
     products,
     showAll,

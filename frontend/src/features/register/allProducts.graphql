@@ -3,6 +3,7 @@ query allProducts {
     id
     name
     imageUrl
+    barcode
     salePriceExt
     salePriceInt
     active

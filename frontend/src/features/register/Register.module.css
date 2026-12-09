@@ -4,6 +4,11 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
 }
 
+.hint {
+  margin-top: -0.5rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
 .showAll {
   margin-top: 1rem;
 }
