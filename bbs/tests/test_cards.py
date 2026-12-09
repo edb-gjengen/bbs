@@ -176,3 +176,55 @@ def test_delete_card_requires_staff(user, gql_client):
     res = gql_client.query(DELETE_CARD, {"cardId": str(card.id)})
     assert "message" in res.data["deleteCard"]
     assert Card.objects.exists()
+
+
+SET_BARCODE = """
+mutation SetBarcode($productId: ID!, $barcode: String!, $replace: Boolean!) {
+  setProductBarcode(productId: $productId, barcode: $barcode, replace: $replace) {
+    ... on SetProductBarcodeSuccess { product { id barcode } previousProduct { id barcode } }
+    ... on FormErrors { message fields { field } }
+  }
+}
+"""
+
+
+def set_barcode(client, product_id, barcode, *, replace=False):
+    variables = {"productId": str(product_id), "barcode": barcode, "replace": replace}
+    return client.query(SET_BARCODE, variables).data["setProductBarcode"]
+
+
+def test_set_barcode_requires_staff(product, gql_client):
+    assert set_barcode(gql_client, product.id, "7037120018601")["fields"] == [{"field": "user"}]
+    product.refresh_from_db()
+    assert product.barcode == ""
+
+
+def test_set_barcode(product, staff_gql):
+    result = set_barcode(staff_gql, product.id, " 7037120018601\n")
+    assert result == {"product": {"id": str(product.id), "barcode": "7037120018601"}, "previousProduct": None}
+
+
+def test_clear_barcode(product, staff_gql):
+    product.barcode = "7037120018601"
+    product.save()
+    assert set_barcode(staff_gql, product.id, "")["product"]["barcode"] == ""
+
+
+def test_set_barcode_taken(product, staff_gql):
+    other = Product.objects.create(name="isbjørn", sale_price_ext=1, sale_price_int=1, barcode="7037120018601")
+    result = set_barcode(staff_gql, product.id, "7037120018601")
+    assert result["message"] == "Strekkoden hører allerede til isbjørn."
+    other.refresh_from_db()
+    assert other.barcode == "7037120018601"
+
+
+def test_set_barcode_replace_moves_it(product, staff_gql):
+    other = Product.objects.create(name="isbjørn", sale_price_ext=1, sale_price_int=1, barcode="7037120018601")
+    result = set_barcode(staff_gql, product.id, "7037120018601", replace=True)
+    assert result["product"]["barcode"] == "7037120018601"
+    assert result["previousProduct"] == {"id": str(other.id), "barcode": ""}
+
+
+def test_set_barcode_unknown_product(db, staff_gql):  # noqa: ARG001
+    assert set_barcode(staff_gql, "999", "1234")["fields"] == [{"field": "product_id"}]
+    assert set_barcode(staff_gql, "nope", "1234")["fields"] == [{"field": "product_id"}]

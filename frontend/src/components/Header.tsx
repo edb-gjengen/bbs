@@ -60,6 +60,11 @@ export const Header = (): React.JSX.Element => {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/barcodes" className={navLinkStyles}>
+              Strekkoder
+            </NavLink>
+          </li>
+          <li>
             <a href={ADMIN_URL} className={styles.navLink}>
               Admin
             </a>

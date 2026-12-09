@@ -83,7 +83,7 @@ export const useRegister = () => {
         return;
       }
       if (role === "barcode") {
-        showToast(`Fant ingen vare med strekkoden ${code}.`, "danger");
+        showToast(`Fant ingen vare med strekkoden ${code}. Koble den til en vare under Strekkoder.`, "danger");
         return;
       }
     }

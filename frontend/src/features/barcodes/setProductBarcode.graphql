@@ -1,0 +1,19 @@
+mutation setProductBarcode($productId: ID!, $barcode: String!, $replace: Boolean!) {
+  setProductBarcode(productId: $productId, barcode: $barcode, replace: $replace) {
+    ... on SetProductBarcodeSuccess {
+      product {
+        id
+        name
+        barcode
+      }
+      previousProduct {
+        id
+        name
+        barcode
+      }
+    }
+    ... on FormErrors {
+      message
+    }
+  }
+}
