@@ -1,0 +1,80 @@
+.scanBox {
+  max-width: 36rem;
+  padding: 1rem 1.5rem;
+  margin: 1.5rem 0;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+}
+
+.scanBox p {
+  margin: 0.5rem 0;
+}
+
+.scanAction {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.waiting {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.uid {
+  color: var(--sun);
+  font-size: 1.4rem;
+  word-break: break-all;
+}
+
+.taken {
+  color: var(--sun);
+}
+
+.form {
+  display: grid;
+  max-width: 36rem;
+  gap: 1rem;
+}
+
+.form label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.form select {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgb(35, 15, 41);
+  color: var(--text);
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.section {
+  margin-top: 2rem;
+}
+
+.tableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tableWrap table {
+  width: 100%;
+  text-align: left;
+}
+
+.tableWrap td,
+.tableWrap th {
+  padding: 0.35rem 0.75rem 0.35rem 0;
+}
+
+@media (max-width: 640px) {
+  .tableWrap table {
+    min-width: 36rem;
+  }
+}

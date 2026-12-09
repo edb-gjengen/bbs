@@ -1,0 +1,205 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { format, parseISO } from "date-fns";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+
+import styles from "./Cards.module.css";
+import { GQLError } from "../../components/GQLError";
+import { StaffOnly } from "../../components/StaffOnly";
+import { useToast } from "../../hooks/useToast";
+import { useScan, useScanner } from "../../scanner/ScannerContext";
+import { normalizeScan } from "../../scanner/normalize";
+import { AllUsersDocument, CardsPageDocument, DeleteCardDocument, RegisterCardDocument } from "../../types";
+
+const fullName = (user: { firstName: string; lastName: string }) => `${user.firstName} ${user.lastName}`.trim();
+
+const Cards = (): React.JSX.Element => {
+  const { showToast } = useToast();
+  const { config: scannerConfig } = useScanner();
+  const { data, loading, error } = useQuery(CardsPageDocument, { fetchPolicy: "cache-and-network" });
+  const { data: usersData } = useQuery(AllUsersDocument);
+  const [registerCard, { loading: saving }] = useMutation(RegisterCardDocument, {
+    refetchQueries: [CardsPageDocument],
+  });
+  const [deleteCard] = useMutation(DeleteCardDocument, { refetchQueries: [CardsPageDocument] });
+  const [uid, setUid] = useState("");
+  const [userId, setUserId] = useState("");
+  const [label, setLabel] = useState("");
+
+  const cards = data?.allCards || [];
+  const users = [...(usersData?.allUsers || [])].sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
+  const existingCard = uid ? cards.find((card) => card.uid === normalizeScan(uid)) : undefined;
+
+  useScan(({ code, role }) => {
+    if (role === "barcode") {
+      showToast("Det var en strekkode. Hold et kort mot kortleseren.", "danger");
+      return;
+    }
+    setUid(code);
+    // If the description field had focus, the reader typed the code into it too
+    setLabel((current) => (current.endsWith(code) ? current.slice(0, -code.length) : current));
+  });
+
+  if (loading && !data) return <div>Loading...</div>;
+  if (error) return <GQLError error={error} />;
+
+  if (!data?.viewer.isStaff) {
+    return <StaffOnly title="Kort" action="registrere kort" next="/cards" viewer={data?.viewer} />;
+  }
+
+  const reset = () => {
+    setUid("");
+    setUserId("");
+    setLabel("");
+  };
+
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      const result = await registerCard({ variables: { uid, userId, label } });
+      const response = result.data?.registerCard;
+      if (response?.__typename === "RegisterCardSuccess") {
+        showToast(`Kortet er registrert på ${fullName(response.card.user)}.`);
+        reset();
+      } else if (response?.__typename === "FormErrors") {
+        showToast(response.message, "danger");
+      }
+    } catch (mutationError) {
+      console.error("Registering card failed", mutationError);
+      showToast("Kunne ikke registrere kortet.", "danger");
+    }
+  };
+
+  const onDelete = async (card: (typeof cards)[number]) => {
+    if (!window.confirm(`Fjerne kortet ${card.uid} fra ${fullName(card.user)}?`)) return;
+    try {
+      const result = await deleteCard({ variables: { cardId: card.id } });
+      const response = result.data?.deleteCard;
+      if (response?.__typename === "DeleteCardSuccess") {
+        showToast(`Fjernet kortet fra ${fullName(card.user)}.`);
+      } else if (response?.__typename === "FormErrors") {
+        showToast(response.message, "danger");
+      }
+    } catch (mutationError) {
+      console.error("Deleting card failed", mutationError);
+      showToast("Kunne ikke fjerne kortet.", "danger");
+    }
+  };
+
+  return (
+    <div>
+      <h2>Kort</h2>
+      <p>
+        Koble et kort til en person, så kan de skanne kortet i kassa i stedet for å lete etter navnet sitt. En person
+        kan ha flere kort. <Link to="/scanners">Skanneroppsett</Link>
+      </p>
+
+      <section className={styles.scanBox} aria-live="polite">
+        {!uid && (
+          <p className={styles.waiting}>
+            {scannerConfig.devices.nfc.driver === "off"
+              ? "Kortleseren er slått av i skanneroppsettet. Skriv inn kort-ID-en under."
+              : "Hold et kort mot kortleseren …"}
+          </p>
+        )}
+        {uid && (
+          <p>
+            Kort-ID <code className={styles.uid}>{normalizeScan(uid)}</code>
+          </p>
+        )}
+        {existingCard && (
+          <>
+            <p className={styles.taken}>
+              Dette kortet er allerede registrert på <strong>{fullName(existingCard.user)}</strong>.
+            </p>
+            <button type="button" className={styles.scanAction} onClick={() => onDelete(existingCard)}>
+              Fjern det
+            </button>
+          </>
+        )}
+      </section>
+
+      <form className={styles.form} onSubmit={onSubmit}>
+        <label>
+          Kort-ID
+          <input
+            required
+            value={uid}
+            onChange={(event) => setUid(event.target.value)}
+            placeholder="Skann et kort, eller skriv inn ID-en"
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          Person
+          <select required value={userId} onChange={(event) => setUserId(event.target.value)}>
+            <option value="">Velg person</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {fullName(user)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Beskrivelse (valgfri)
+          <input
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            placeholder="F.eks. studentkort"
+            maxLength={64}
+          />
+        </label>
+        <div className={styles.actions}>
+          <button type="submit" className="primary" disabled={saving || !!existingCard}>
+            {saving ? "Lagrer..." : "Registrer kort"}
+          </button>
+          <button type="button" onClick={reset}>
+            Start på nytt
+          </button>
+        </div>
+      </form>
+
+      <section className={styles.section}>
+        <h3>Registrerte kort</h3>
+        {!cards.length && <p>Ingen kort er registrert ennå.</p>}
+        {!!cards.length && (
+          <div className={styles.tableWrap}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Person</th>
+                  <th>Kort-ID</th>
+                  <th>Beskrivelse</th>
+                  <th>Registrert</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {cards.map((card) => (
+                  <tr key={card.id}>
+                    <td>
+                      <Link to={`/user/${card.user.id}`}>{fullName(card.user)}</Link>
+                    </td>
+                    <td>
+                      <code>{card.uid}</code>
+                    </td>
+                    <td>{card.label}</td>
+                    <td>{format(parseISO(card.created), "yyyy-MM-dd")}</td>
+                    <td>
+                      <button type="button" onClick={() => onDelete(card)}>
+                        Fjern
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
+
+export default Cards;

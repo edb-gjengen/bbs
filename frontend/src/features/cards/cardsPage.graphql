@@ -1,0 +1,18 @@
+query cardsPage {
+  viewer {
+    isAuthenticated
+    isStaff
+    username
+  }
+  allCards {
+    id
+    uid
+    label
+    created
+    user {
+      id
+      firstName
+      lastName
+    }
+  }
+}

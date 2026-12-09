@@ -1,0 +1,10 @@
+mutation deleteCard($cardId: ID!) {
+  deleteCard(cardId: $cardId) {
+    ... on DeleteCardSuccess {
+      id
+    }
+    ... on FormErrors {
+      message
+    }
+  }
+}

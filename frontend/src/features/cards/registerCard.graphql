@@ -1,0 +1,20 @@
+mutation registerCard($uid: String!, $userId: ID!, $label: String!) {
+  registerCard(uid: $uid, userId: $userId, label: $label) {
+    ... on RegisterCardSuccess {
+      card {
+        id
+        uid
+        label
+        created
+        user {
+          id
+          firstName
+          lastName
+        }
+      }
+    }
+    ... on FormErrors {
+      message
+    }
+  }
+}

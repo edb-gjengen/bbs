@@ -55,6 +55,11 @@ export const Header = (): React.JSX.Element => {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/cards" className={navLinkStyles}>
+              Kort
+            </NavLink>
+          </li>
+          <li>
             <a href={ADMIN_URL} className={styles.navLink}>
               Admin
             </a>
