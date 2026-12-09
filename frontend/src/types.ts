@@ -28,6 +28,15 @@ export type SchemaAboveMaxSaldo = SchemaError & {
   above: Scalars['Float']['output'];
 };
 
+export type SchemaCard = {
+  __typename?: 'Card';
+  id: Scalars['ID']['output'];
+  uid: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  created: Scalars['DateTime']['output'];
+  user: SchemaUser;
+};
+
 export type SchemaCreateDepositResponse = SchemaCreateDepositSuccess | SchemaAboveMaxSaldo | SchemaFormErrors;
 
 export type SchemaCreateDepositSuccess = {
@@ -47,6 +56,13 @@ export type SchemaCreateOrderResponse = SchemaCreateOrderSuccess | SchemaInsuffi
 export type SchemaCreateOrderSuccess = {
   __typename?: 'CreateOrderSuccess';
   order: SchemaOrder;
+};
+
+export type SchemaDeleteCardResponse = SchemaDeleteCardSuccess | SchemaFormErrors;
+
+export type SchemaDeleteCardSuccess = {
+  __typename?: 'DeleteCardSuccess';
+  id: Scalars['ID']['output'];
 };
 
 export type SchemaError = {
@@ -123,6 +139,10 @@ export type SchemaMutation = {
   createOrder: SchemaCreateOrderResponse;
   createDeposit: SchemaCreateDepositResponse;
   createUser: SchemaUser;
+  /** Connect a card to a person. Staff only. */
+  registerCard: SchemaRegisterCardResponse;
+  /** Remove a card from its owner. Staff only. */
+  deleteCard: SchemaDeleteCardResponse;
 };
 
 
@@ -146,6 +166,18 @@ export type SchemaMutationCreateDepositArgs = {
 
 export type SchemaMutationCreateUserArgs = {
   input: SchemaUserInput;
+};
+
+
+export type SchemaMutationRegisterCardArgs = {
+  uid: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+  label?: Scalars['String']['input'];
+};
+
+
+export type SchemaMutationDeleteCardArgs = {
+  cardId: Scalars['ID']['input'];
 };
 
 export type SchemaOffsetPaginationInput = {
@@ -214,6 +246,7 @@ export type SchemaProduct = {
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
   imageUrl: Scalars['String']['output'];
+  barcode: Scalars['String']['output'];
   salePriceInt: Scalars['Decimal']['output'];
   salePriceExt: Scalars['Decimal']['output'];
   active: Scalars['Boolean']['output'];
@@ -251,6 +284,11 @@ export type SchemaQuery = {
   productStats: Array<SchemaProductOrderStat>;
   allUsers: Array<SchemaUser>;
   user: SchemaUser;
+  /** The person a scanned card belongs to, or null for an unknown card. */
+  userByCard?: Maybe<SchemaUser>;
+  /** Every registered card. Only staff may list them. */
+  allCards: Array<SchemaCard>;
+  viewer: SchemaViewer;
 };
 
 
@@ -285,6 +323,18 @@ export type SchemaQueryOrderListArgs = {
 
 export type SchemaQueryUserArgs = {
   userId: Scalars['ID']['input'];
+};
+
+
+export type SchemaQueryUserByCardArgs = {
+  uid: Scalars['String']['input'];
+};
+
+export type SchemaRegisterCardResponse = SchemaRegisterCardSuccess | SchemaFormErrors;
+
+export type SchemaRegisterCardSuccess = {
+  __typename?: 'RegisterCardSuccess';
+  card: SchemaCard;
 };
 
 export type SchemaTopMonth = {
@@ -328,6 +378,13 @@ export type SchemaUserProfile = {
   orderSumTotal: Scalars['Decimal']['output'];
   topMonths: Array<SchemaTopMonth>;
   productOrderStats: Array<SchemaProductOrderStat>;
+};
+
+export type SchemaViewer = {
+  __typename?: 'Viewer';
+  isAuthenticated: Scalars['Boolean']['output'];
+  isStaff: Scalars['Boolean']['output'];
+  username: Scalars['String']['output'];
 };
 
 export type InventoryTransactionInput = {

@@ -1,4 +1,5 @@
 import hashlib  # noqa: EXE002
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import groupby
@@ -36,6 +37,20 @@ def _format_counts(per_user):
     return per_user
 
 
+_SCAN_SEPARATORS = re.compile(r"[\s:\-]")
+
+
+def normalize_scan(value: str) -> str:
+    """
+    Turn what a reader typed into the form we store and look up.
+
+    Readers differ in how they print the same code: some separate a card's UID bytes
+    with colons, dashes or spaces, some use lower case hex. A card registered on one
+    reader is still found on another that formats it like that.
+    """
+    return _SCAN_SEPARATORS.sub("", value or "").upper()
+
+
 class Product(models.Model):
     name = models.CharField(max_length=64)
     sale_price_int = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
@@ -44,6 +59,12 @@ class Product(models.Model):
     volume_liter = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, null=True)
     alcohol_percent = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, null=True)
     image = models.ImageField(upload_to="products", blank=True)
+    barcode = models.CharField(
+        max_length=64,
+        blank=True,
+        verbose_name="Strekkode",
+        help_text="Skann varen med strekkodeleseren mens feltet er valgt.",
+    )
     customer_support = models.CharField(max_length=32, blank=True)
     # FIXME: rename to inventory_quantity
     inventory_amount = models.IntegerField(default=0)
@@ -98,8 +119,20 @@ class Product(models.Model):
     def __str__(self):  # noqa: DJ012
         return self.name
 
+    def save(self, **kwargs):  # noqa: DJ012
+        self.barcode = normalize_scan(self.barcode)
+        super().save(**kwargs)
+
     class Meta:  # noqa: DJ012
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["barcode"],
+                condition=~models.Q(barcode=""),
+                name="unique_product_barcode",
+                violation_error_message="En annen vare har allerede denne strekkoden.",
+            ),
+        ]
 
 
 class OrderManager(models.Manager):
@@ -267,3 +300,30 @@ class UserProfile(models.Model):
 
     def __str__(self):  # noqa: DJ012
         return f"{self.user}"
+
+
+class Card(models.Model):
+    """
+    An NFC/RFID card that identifies a person at the register.
+
+    uid is the card's identifier as the reader reports it (normalized), whatever the
+    card type: 4, 7 or 10 byte ISO 14443 UIDs (MIFARE Classic, Ultralight, NTAG,
+    DESFire, student cards) or 125 kHz EM4100 IDs, as hex or decimal.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards")
+    uid = models.CharField(max_length=64, unique=True, verbose_name="Kort-ID")
+    label = models.CharField(max_length=64, blank=True, verbose_name="Beskrivelse")
+    created = models.DateTimeField(auto_now_add=True)
+
+    def save(self, **kwargs):
+        self.uid = normalize_scan(self.uid)
+        super().save(**kwargs)
+
+    def __str__(self):  # noqa: DJ012
+        return f"{self.uid} ({self.user})"
+
+    class Meta:  # noqa: DJ012
+        ordering = ["-created"]
+        verbose_name = "kort"
+        verbose_name_plural = "kort"

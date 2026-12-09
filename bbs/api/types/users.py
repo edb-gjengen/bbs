@@ -49,3 +49,19 @@ class User:
     first_name: auto
     last_name: auto
     profile: UserProfile | None
+
+
+@strawberry_django.type(models.Card)
+class Card:
+    id: auto
+    uid: auto
+    label: auto
+    created: auto
+    user: User
+
+
+@strawberry.type
+class Viewer:
+    is_authenticated: bool
+    is_staff: bool
+    username: str

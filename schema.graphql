@@ -7,6 +7,14 @@ type AboveMaxSaldo implements Error {
   above: Float!
 }
 
+type Card {
+  id: ID!
+  uid: String!
+  label: String!
+  created: DateTime!
+  user: User!
+}
+
 union CreateDepositResponse = CreateDepositSuccess | AboveMaxSaldo | FormErrors
 
 type CreateDepositSuccess {
@@ -30,6 +38,12 @@ scalar DateTime
 
 """Decimal (fixed-point)"""
 scalar Decimal
+
+union DeleteCardResponse = DeleteCardSuccess | FormErrors
+
+type DeleteCardSuccess {
+  id: ID!
+}
 
 interface Error {
   message: String!
@@ -104,6 +118,12 @@ type Mutation {
   createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!): CreateDepositResponse!
   createUser(input: UserInput!): User!
+
+  """Connect a card to a person. Staff only."""
+  registerCard(uid: String!, userId: ID!, label: String! = ""): RegisterCardResponse!
+
+  """Remove a card from its owner. Staff only."""
+  deleteCard(cardId: ID!): DeleteCardResponse!
 }
 
 input OffsetPaginationInput {
@@ -167,6 +187,7 @@ type Product {
   id: ID!
   name: String!
   imageUrl: String!
+  barcode: String!
   salePriceInt: Decimal!
   salePriceExt: Decimal!
   active: Boolean!
@@ -202,6 +223,19 @@ type Query {
   productStats: [ProductOrderStat!]!
   allUsers: [User!]!
   user(userId: ID!): User!
+
+  """The person a scanned card belongs to, or null for an unknown card."""
+  userByCard(uid: String!): User
+
+  """Every registered card. Only staff may list them."""
+  allCards: [Card!]!
+  viewer: Viewer!
+}
+
+union RegisterCardResponse = RegisterCardSuccess | FormErrors
+
+type RegisterCardSuccess {
+  card: Card!
 }
 
 type TopMonth {
@@ -242,4 +276,10 @@ type UserProfile {
   orderSumTotal: Decimal!
   topMonths: [TopMonth!]!
   productOrderStats: [ProductOrderStat!]!
+}
+
+type Viewer {
+  isAuthenticated: Boolean!
+  isStaff: Boolean!
+  username: String!
 }
