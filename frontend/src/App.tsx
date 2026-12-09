@@ -10,18 +10,21 @@ import { Header } from "./components/Header";
 import { Toast } from "./components/Toast";
 import { ToastProvider } from "./components/ToastProvider";
 import { Wireframe } from "./components/Wireframe";
+import { ScannerProvider } from "./scanner/ScannerProvider";
 
 const App = (): React.JSX.Element => (
   <ApolloProvider client={client}>
     <Router>
       <ToastProvider>
-        <Header />
-        <div className={styles.app}>
-          <Routes />
-          <Wireframe />
-        </div>
-        <Footer />
-        <Toast />
+        <ScannerProvider>
+          <Header />
+          <div className={styles.app}>
+            <Routes />
+            <Wireframe />
+          </div>
+          <Footer />
+          <Toast />
+        </ScannerProvider>
       </ToastProvider>
     </Router>
   </ApolloProvider>

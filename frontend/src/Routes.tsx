@@ -1,6 +1,7 @@
 import React from "react";
 import { Route, Routes as ReactRouterRoutes } from "react-router-dom";
 
+const ScannerSettings = React.lazy(() => import("./features/scanners/ScannerSettings"));
 const Splash = React.lazy(() => import("./components/Splash"));
 const UserCreate = React.lazy(() => import("./features/auth/UserCreate"));
 const Deposit = React.lazy(() => import("./features/deposit/Deposit"));
@@ -19,6 +20,7 @@ const UserList = React.lazy(() => import("./features/users/UserList"));
 export const Routes = (): React.JSX.Element => (
   <React.Suspense fallback={<div>Loading...</div>}>
     <ReactRouterRoutes>
+      <Route path="/scanners" element={<ScannerSettings />} />
       <Route path="/deposit" element={<Deposit />} />
       <Route path="/inventory" element={<Inventory />} />
       <Route path="/inventory/add" element={<InventoryAdd />} />

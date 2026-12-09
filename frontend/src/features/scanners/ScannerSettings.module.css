@@ -1,0 +1,84 @@
+.page {
+  max-width: 40rem;
+}
+
+.device {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 0 1.5rem;
+  border-bottom: 1px solid rgba(85, 109, 200, 0.4);
+}
+
+.device h3,
+.device p {
+  margin: 0;
+}
+
+.device label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.device small,
+.muted {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.device select {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgb(35, 15, 41);
+  color: var(--text);
+  font: inherit;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.status {
+  justify-self: start;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.85rem;
+}
+
+.status[data-state="ready"] {
+  color: rgb(120, 220, 140);
+}
+
+.status[data-state="needs-permission"],
+.status[data-state="connecting"] {
+  color: var(--sun-end);
+}
+
+.status[data-state="error"],
+.status[data-state="unsupported"] {
+  color: var(--brand);
+}
+
+.recent {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.recent li {
+  padding: 0.2rem 0;
+}
+
+.page > button {
+  margin-top: 1.5rem;
+}
+
+.device label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
