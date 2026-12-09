@@ -18,11 +18,3 @@
   width: 20px;
   height: 20px;
 }
-
-.footer a.link {
-  color: inherit;
-}
-
-.footer a.link:hover {
-  color: var(--text);
-}
