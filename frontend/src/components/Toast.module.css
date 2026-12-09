@@ -1,34 +1,74 @@
+/* A message in the corner of the screen, styled like the cards and fields */
 .toast {
-  position: absolute;
-  bottom: 32px;
-  left: 32px;
-  padding: 0.6rem 1.2rem;
+  position: fixed;
+  z-index: 10;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  display: flex;
+  max-width: min(26rem, 100vw - 3rem);
+  align-items: center;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
   border-radius: 4px;
+  background: rgba(28, 10, 34, 0.96);
+  box-shadow:
+    0 0 11px var(--glow),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+  gap: 0.75rem;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.1s ease-in-out;
+  transform: translateY(0.75rem);
+  transition:
+    opacity 0.15s ease-out,
+    transform 0.15s ease-out;
 }
 
 .visible {
   opacity: 1;
-  pointer-events: initial;
+  pointer-events: auto;
+  transform: none;
 }
 
 .primary {
-  background: linear-gradient(var(--sun) 30%, var(--sun-end) 100%);
-  box-shadow:
-    0 0 4px var(--sun),
-    0 0 11px var(--sun),
-    0 0 19px var(--sun);
+  --accent: var(--sun);
+  --glow: rgba(221, 81, 127, 0.45);
 }
+
 .danger {
-  background: var(--brand);
-  box-shadow:
-    0 0 4px rgba(243, 33, 61, 0.8),
-    0 0 11px rgba(243, 33, 61, 0.8),
-    0 0 19px rgba(243, 33, 61, 0.8);
+  --accent: var(--brand);
+  --glow: rgba(243, 33, 61, 0.55);
+}
+
+.message {
+  flex: 1;
+  line-height: 1.4;
 }
 
 .close {
-  display: none;
+  padding: 0 0.4rem;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.close:hover {
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .toast {
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transform: none;
+    transition: none;
+  }
 }

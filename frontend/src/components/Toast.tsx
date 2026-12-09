@@ -5,14 +5,20 @@ import styles from "./Toast.module.css";
 import { useToast } from "../hooks/useToast";
 
 export const Toast = (): React.JSX.Element => {
-  const { showToast, message, background, visible } = useToast();
-
-  const classes = clsx([styles[background], styles.toast], { [styles.visible]: visible });
+  const { hide, message, background, visible } = useToast();
 
   return (
-    <div className={classes} role="alert" aria-live="assertive" aria-atomic="true">
-      <div>{message}</div>
-      <button type="button" aria-label="Close" onClick={() => showToast(message)} className={styles.close} />
+    <div
+      className={clsx(styles.toast, styles[background], { [styles.visible]: visible })}
+      role={background === "danger" ? "alert" : "status"}
+      aria-live={background === "danger" ? "assertive" : "polite"}
+      aria-atomic="true"
+      aria-hidden={!visible}
+    >
+      <span className={styles.message}>{message}</span>
+      <button type="button" aria-label="Lukk" onClick={hide} className={styles.close} tabIndex={visible ? 0 : -1}>
+        ×
+      </button>
     </div>
   );
 };
