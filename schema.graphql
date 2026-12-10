@@ -224,6 +224,9 @@ type Query {
   allProducts(filters: ProductFilter): [Product!]!
   allOrders: [Order!]!
   orderList(ordering: [OrderOrdering!]! = [], pagination: OffsetPaginationInput): [Order!]!
+
+  """The highest balance a deposit may bring someone to."""
+  saldoMax: Int!
   orderStats: OrderStats!
   productStats: [ProductOrderStat!]!
   allUsers: [User!]!

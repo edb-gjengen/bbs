@@ -1,5 +1,6 @@
 import strawberry
 import strawberry_django
+from django.conf import settings
 
 from bbs import models
 from bbs.api.types.shop import (
@@ -18,6 +19,10 @@ class ShopQueries:
     all_products: list[Product] = strawberry_django.field()
     all_orders: list[Order] = strawberry_django.field()
     order_list: list[Order] = strawberry_django.field(pagination=True, ordering=OrderOrdering)
+
+    @strawberry.field(description="The highest balance a deposit may bring someone to.")
+    def saldo_max(self) -> int:
+        return settings.BBS_SALDO_MAX
 
     @strawberry.field
     def order_stats(self) -> OrderStats:

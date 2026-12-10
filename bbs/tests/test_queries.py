@@ -61,3 +61,10 @@ def test_user_profile(user, gql_client):
     res = gql_client.query(USER_PROFILE, {"userId": str(user.id)})
     assert not res.errors
     assert res.data["user"]["profile"]["balance"] is not None
+
+
+def test_saldo_max(gql_client, settings):
+    settings.BBS_SALDO_MAX = 750
+    res = gql_client.query("query { saldoMax }")
+    assert not res.errors
+    assert res.data["saldoMax"] == 750
