@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { isSerialPortPicked } from "./config.ts";
 import { WedgeBuffer } from "./drivers/keyboardWedge.ts";
 import { BEEP, FIND_CARD, buildFrame, parseResponse, uidFromFindCard } from "./drivers/wcopyProtocol.ts";
-import { LineSplitter } from "./drivers/webSerial.ts";
+import { LineSplitter, describePort } from "./drivers/webSerial.ts";
 import { normalizeScan } from "./normalize.ts";
 import { routeKeyboardScan } from "./routing.ts";
 
@@ -146,5 +147,28 @@ describe("wCopy protocol", () => {
     assert.equal(parseResponse(hex("02 0c 01 00 4b da 03 cf 90 00 68 fd")), null);
     assert.equal(parseResponse(hex("02 0c 01 00 4b da 03 cf 90 00 69 fe")), null);
     assert.equal(parseResponse(hex("01 0b 00 00 ff ca 00 00 00 2a fe")), null);
+  });
+});
+
+describe("isSerialPortPicked", () => {
+  const serial = { driver: "serial", baudRate: 9600 } as const;
+
+  it("is false until a port is picked", () => {
+    assert.equal(isSerialPortPicked(serial), false);
+  });
+
+  it("accepts a built-in COM port, which has no USB IDs", () => {
+    assert.equal(isSerialPortPicked({ ...serial, picked: true }), true);
+  });
+
+  it("accepts settings saved before `picked` existed", () => {
+    assert.equal(isSerialPortPicked({ ...serial, usbVendorId: 0x067e, usbProductId: 0x0803 }), true);
+  });
+});
+
+describe("describePort", () => {
+  it("names USB and built-in ports", () => {
+    assert.equal(describePort({ usbVendorId: 0x0d3a, usbProductId: 0x0b01 }), "USB 0d3a:0b01");
+    assert.equal(describePort({}), "Innebygd serieport");
   });
 });

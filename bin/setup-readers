@@ -1,11 +1,16 @@
 #!/bin/bash
 # Give the browser access to BBS's barcode and card readers on this machine (Linux).
 #
-#   sudo bin/setup-readers [user]       set up access for user (default: whoever ran sudo)
-#   sudo bin/setup-readers --url URL    BBS runs at URL (repeatable). Replaces the defaults:
-#                                       bbs.neuf.no and the local dev server
-#   bin/setup-readers --dry-run [user]  show what would be done, change nothing
-#   sudo bin/setup-readers --uninstall  remove the udev rules and browser policies again
+#   sudo bin/setup-readers [user]        set up access for user (default: whoever ran sudo)
+#   sudo bin/setup-readers --url SITE    the BBS deployment this machine uses, such as
+#                                        stry-bbs.neuf.no or https://bbs.example.org
+#                                        (repeatable). Default: the sites saved by the last
+#                                        run, or else bbs.neuf.no. BBS_URL works too.
+#   sudo bin/setup-readers --no-dev      leave out the local dev server (localhost:5173)
+#   bin/setup-readers --dry-run [user]   show what would be done, change nothing
+#   sudo bin/setup-readers --uninstall   remove the udev rules, browser policies and saved sites
+#
+# The sites are saved in /etc/bbs/sites, where bin/kasse finds the one to open.
 #
 # Readers in USB keyboard mode need nothing. Readers in serial mode (Web Serial) and
 # the wCopy NFC reader (WebHID) need two things:
@@ -34,6 +39,9 @@ SERIAL_SCANNER_VENDORS=(
     0c2e # Honeywell / Metrologic
     05e0 # Zebra / Symbol
     1eab # Newland
+    0d3a # Posiflex (scanners and terminal peripherals in VCOM mode)
+    065a # Opticon (inside Posiflex 2D scanners)
+    26f1 # Posiflex 2D scanners
     067b # Prolific PL2303 (Newtologic 5X30S in COM mode)
     0403 # FTDI
     10c4 # Silicon Labs CP210x
@@ -48,7 +56,9 @@ HID_READERS=(
 )
 
 # Where BBS runs; the browsers let these sites use the readers without asking
-DEFAULT_URLS=(https://bbs.neuf.no http://127.0.0.1:5173 http://localhost:5173)
+DEFAULT_SITE=https://bbs.neuf.no
+DEV_URLS=(http://127.0.0.1:5173 http://localhost:5173)
+SITES_FILE=/etc/bbs/sites
 POLICY_FILE_NAME=bbs-readers.json
 # Managed policy folders of Chromium-based browsers, by the command that starts them
 BROWSER_POLICY_DIRS=(
@@ -63,19 +73,21 @@ BROWSER_POLICY_DIRS=(
 dry_run=false
 uninstall=false
 target_user=""
-urls=()
+include_dev=true
+sites=()
 expect_url=false
 for arg in "$@"; do
     if $expect_url; then
-        urls+=("$arg")
+        sites+=("$arg")
         expect_url=false
         continue
     fi
     case "$arg" in
         --dry-run) dry_run=true ;;
         --uninstall) uninstall=true ;;
+        --no-dev) include_dev=false ;;
         --url) expect_url=true ;;
-        --url=*) urls+=("${arg#--url=}") ;;
+        --url=*) sites+=("${arg#--url=}") ;;
         -h | --help)
             sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'
             exit 0
@@ -91,8 +103,48 @@ if $expect_url; then
     echo "--url needs a URL" >&2
     exit 2
 fi
-if [ ${#urls[@]} -eq 0 ]; then
-    urls=("${DEFAULT_URLS[@]}")
+if [ ${#sites[@]} -eq 0 ] && [ -n "${BBS_URL:-}" ]; then
+    read -r -a sites <<<"${BBS_URL//,/ }"
+fi
+if [ ${#sites[@]} -eq 0 ] && [ -s "$SITES_FILE" ]; then
+    mapfile -t sites < <(grep -v '^[[:space:]]*\(#\|$\)' "$SITES_FILE")
+fi
+if [ ${#sites[@]} -eq 0 ]; then
+    sites=("$DEFAULT_SITE")
+fi
+
+# The origin (scheme://host[:port]) of a site given as a host name or URL. Browser
+# policies match on origins, so paths are dropped and https is assumed.
+site_origin() {
+    local url="$1"
+    case "$url" in
+        http://* | https://*) ;;
+        *://*)
+            echo "Not an http(s) address: $1" >&2
+            return 1
+            ;;
+        *) url="https://$url" ;;
+    esac
+    local scheme="${url%%://*}" host="${url#*://}"
+    host="${host%%[/?#]*}"
+    if [[ ! "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]]; then
+        echo "Not a valid site: $1" >&2
+        return 1
+    fi
+    echo "$scheme://${host,,}"
+}
+
+origins=()
+for site in "${sites[@]}"; do
+    origin="$(site_origin "$site")" || exit 2
+    [[ " ${origins[*]} " == *" $origin "* ]] || origins+=("$origin")
+done
+site_origins=("${origins[@]}")
+urls=("${origins[@]}")
+if $include_dev; then
+    for url in "${DEV_URLS[@]}"; do
+        [[ " ${urls[*]} " == *" $url "* ]] || urls+=("$url")
+    done
 fi
 
 run() {
@@ -120,13 +172,13 @@ policy_dirs() {
 }
 
 if $uninstall; then
-    run rm -f "$RULES_FILE" "${LEGACY_RULES_FILES[@]}"
+    run rm -f "$RULES_FILE" "${LEGACY_RULES_FILES[@]}" "$SITES_FILE"
     for dir in $(printf '%s\n' "${BROWSER_POLICY_DIRS[@]#*:}" | sort -u); do
         run rm -f "$dir/$POLICY_FILE_NAME"
     done
     run udevadm control --reload
     run udevadm trigger
-    echo "Removed the udev rules and browser policies. Group memberships are left as they are."
+    echo "Removed the udev rules, browser policies and saved sites. Group memberships are left as they are."
     exit 0
 fi
 
@@ -228,6 +280,19 @@ if id -nG "$target_user" | tr ' ' '\n' | grep -qx "$serial_group"; then
 else
     run usermod -aG "$serial_group" "$target_user"
     echo "Added $target_user to $serial_group (takes effect at the next login)"
+fi
+
+sites_text="# Written by bbs/bin/setup-readers: the BBS deployments this machine uses, one per line.
+# bin/kasse opens the first one.
+$(printf '%s\n' "${site_origins[@]}")
+"
+if $dry_run; then
+    echo "would write $SITES_FILE:"
+    echo "$sites_text" | sed 's/^/    /'
+else
+    mkdir -p "$(dirname "$SITES_FILE")"
+    printf '%s' "$sites_text" >"$SITES_FILE"
+    echo "Wrote $SITES_FILE"
 fi
 
 echo

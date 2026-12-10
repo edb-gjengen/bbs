@@ -1,4 +1,4 @@
-import type { SerialDeviceConfig } from "../config.ts";
+import { isSerialPortPicked, type SerialDeviceConfig } from "../config.ts";
 import type { Driver, DriverCallbacks } from "../types.ts";
 
 /*
@@ -24,19 +24,25 @@ const RETRY_MS = 3000;
 const IDLE_FLUSH_MS = 100;
 
 const hex = (n?: number) => (n === undefined ? "?" : n.toString(16).padStart(4, "0"));
-export const describePort = (info: SerialPortInfo) => `USB ${hex(info.usbVendorId)}:${hex(info.usbProductId)}`;
+export const describePort = (info: SerialPortInfo) =>
+  info.usbVendorId === undefined ? "Innebygd serieport" : `USB ${hex(info.usbVendorId)}:${hex(info.usbProductId)}`;
 
 const matches = (port: SerialPort, config: SerialDeviceConfig) => {
   const info = port.getInfo();
   return info.usbVendorId === config.usbVendorId && info.usbProductId === config.usbProductId;
 };
 
-/** Ask the user to pick a port (needs a click). Returns the settings that reopen it later. */
-export const pickSerialPort = async (): Promise<Pick<SerialDeviceConfig, "usbVendorId" | "usbProductId">> => {
+/**
+ * Ask the user to pick a port (needs a click). Returns the settings that reopen it later. A built-in COM
+ * port has no USB IDs, and is found again as the granted port without them.
+ */
+export const pickSerialPort = async (): Promise<
+  Pick<SerialDeviceConfig, "picked" | "usbVendorId" | "usbProductId">
+> => {
   const serial = getSerial();
   if (!serial) throw new Error("Nettleseren støtter ikke Web Serial");
   const info = (await serial.requestPort()).getInfo();
-  return { usbVendorId: info.usbVendorId, usbProductId: info.usbProductId };
+  return { picked: true, usbVendorId: info.usbVendorId, usbProductId: info.usbProductId };
 };
 
 /** Splits incoming text into lines; each non-empty line is one code. */
@@ -111,7 +117,7 @@ export const webSerialDriver: Driver<SerialDeviceConfig> = {
       });
       return { stop: () => {} };
     }
-    if (config.usbVendorId === undefined) {
+    if (!isSerialPortPicked(config)) {
       callbacks.onStatus({ state: "needs-permission", detail: "Velg enheten i skanneroppsettet" });
       return { stop: () => {} };
     }

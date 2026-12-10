@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import styles from "./ScannerSettings.module.css";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
-import { DEFAULT_CONFIG, DEVICE_DEFAULTS, DeviceConfig, DriverKind } from "../../scanner/config";
+import { DEFAULT_CONFIG, DEVICE_DEFAULTS, DeviceConfig, DriverKind, isSerialPortPicked } from "../../scanner/config";
 import { DRIVER_INFO } from "../../scanner/drivers";
 import { pickWCopyReader } from "../../scanner/drivers/wcopy";
 import { describePort, pickSerialPort } from "../../scanner/drivers/webSerial";
@@ -67,9 +67,9 @@ const DeviceOptions = ({ device, onChange }: DeviceOptionsProps) => {
       <>
         <div className={styles.row}>
           <button type="button" onClick={pick}>
-            {device.usbVendorId === undefined ? "Velg enhet" : "Velg en annen enhet"}
+            {isSerialPortPicked(device) ? "Velg en annen enhet" : "Velg enhet"}
           </button>
-          {device.usbVendorId !== undefined && <span>{describePort(device)}</span>}
+          {isSerialPortPicked(device) && <span>{describePort(device)}</span>}
         </div>
         <label>
           Baudrate

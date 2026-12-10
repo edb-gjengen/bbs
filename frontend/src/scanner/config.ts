@@ -12,10 +12,15 @@ export type KeyboardDeviceConfig = {
 export type SerialDeviceConfig = {
   driver: "serial";
   baudRate: number;
+  /** A port was picked in the settings page. Built-in COM ports (common on POS terminals) have no USB IDs. */
+  picked?: boolean;
   /** Identifies the port picked in the settings page, to reopen it on the next visit. */
   usbVendorId?: number;
   usbProductId?: number;
 };
+
+/** Whether a serial port was picked; settings saved before `picked` existed only have the USB IDs. */
+export const isSerialPortPicked = (config: SerialDeviceConfig) => !!config.picked || config.usbVendorId !== undefined;
 
 export type WebSocketDeviceConfig = {
   driver: "websocket";
