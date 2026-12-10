@@ -1,0 +1,66 @@
+.tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: rgb(55, 32, 68);
+  color: var(--text);
+  overflow: hidden;
+  text-align: left;
+}
+
+.inOrder {
+  border-color: var(--sun);
+  box-shadow: 0 0 11px rgba(221, 81, 127, 0.6);
+}
+
+/* A photo, or the product's initials on a colour of its own */
+.photo {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(160deg, hsl(var(--hue, 300) 55% 42%), hsl(var(--hue, 300) 60% 22%));
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 1.9rem;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  object-fit: cover;
+  place-items: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 2.5em;
+  padding: 0.35rem 0.5rem 0;
+  -webkit-box-orient: vertical;
+  font-size: 0.9rem;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+}
+
+.price {
+  padding: 0.1rem 0.5rem 0.45rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.85rem;
+}
+
+.count {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.4rem;
+  border-radius: 1rem;
+  background: var(--sun);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+  font-size: 1rem;
+  font-weight: bold;
+  place-items: center;
+}

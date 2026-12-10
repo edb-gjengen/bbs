@@ -4,29 +4,13 @@ import { useState } from "react";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import {
-  AllProductsDocument,
-  AllProductsQuery,
-  AllUsersDocument,
-  CreateOrderDocument,
-  OrderLineInput,
-} from "../../types";
+import { AllProductsDocument, AllUsersDocument, CreateOrderDocument, OrderLineInput } from "../../types";
 import { formatCurrency } from "../../utils/currency";
+import { addLine, orderTotal } from "../../utils/order";
 import { activeUserFilter } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
 
 const USER_EXTERNAL = "external";
-
-type Product = AllProductsQuery["allProducts"][number];
-
-const sumTotal = (products: Product[], order: OrderLineInput[], isExternal: boolean) => {
-  const prices = order.map((orderLine: OrderLineInput) => {
-    const product = products.find((product) => product.id === orderLine.productId);
-    if (!product) return 0;
-    return orderLine.amount * Number(isExternal ? product.salePriceExt : product.salePriceInt);
-  });
-  return prices.reduce((partialSum, a) => partialSum + a, 0);
-};
 
 export const useRegister = () => {
   const [showAll, setShowAll] = useState(false);
@@ -64,13 +48,7 @@ export const useRegister = () => {
 
   const addToOrder = (productId: string) => {
     // Updates from the current state, since several scans can arrive before the next render
-    setOrder((currentOrder) =>
-      currentOrder.some((orderLine) => orderLine.productId === productId)
-        ? currentOrder.map((orderLine) =>
-            orderLine.productId === productId ? { ...orderLine, amount: orderLine.amount + 1 } : orderLine,
-          )
-        : [...currentOrder, { productId, amount: 1 }],
-    );
+    setOrder((currentOrder) => addLine(currentOrder, productId));
   };
 
   /** A barcode picks a product, a card picks who is buying. */
@@ -107,7 +85,7 @@ export const useRegister = () => {
     showToast(`Hei, ${user.firstName}!`);
   });
 
-  const total = formatCurrency(sumTotal(allProducts, order, selectedUser === USER_EXTERNAL));
+  const total = formatCurrency(orderTotal(allProducts, order, selectedUser === USER_EXTERNAL));
 
   const onSubmit = async () => {
     let res;

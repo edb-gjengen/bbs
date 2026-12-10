@@ -1,0 +1,104 @@
+.simulator {
+  padding: 1rem 2rem 2rem;
+}
+
+.header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+
+.header p {
+  margin: 0 0 1rem;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: none;
+}
+
+.screens {
+  display: flex;
+  align-items: flex-start;
+}
+
+.screen {
+  margin: 0;
+}
+
+.screen figcaption {
+  margin-bottom: 0.4rem;
+  color: var(--interlace);
+  font-size: 0.85rem;
+  text-shadow: none;
+}
+
+/* Clips the scaled frame to its on-screen size */
+.bezel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 6px rgb(30, 30, 34),
+    0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 1rem;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+/* A touch on the kasse: a ring that grows and fades where the finger landed */
+.touch {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: touch 650ms ease-out forwards;
+}
+
+@keyframes touch {
+  from {
+    scale: 0.5;
+    opacity: 1;
+  }
+
+  to {
+    scale: 1.4;
+    opacity: 0;
+  }
+}
+
+.bezel iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.scans {
+  margin-top: 2rem;
+}
+
+.scans h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  gap: 0.5rem;
+}
+
+.row input {
+  width: 18rem;
+  font-size: 1rem;
+}

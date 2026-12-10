@@ -1,0 +1,133 @@
+#!/bin/bash
+# Start BBS as a till (Linux): the kasse on the cashier's touchscreen and the customer display on the
+# second monitor, each as a browser window without address bar or tabs.
+#
+#   bin/kasse                      open the site saved by setup-readers (else bbs.neuf.no)
+#   bin/kasse --url SITE           open another deployment, such as stry-bbs.neuf.no
+#   bin/kasse --kasse X,Y          where the cashier's monitor starts in the desktop layout
+#   bin/kasse --display X,Y        where the customer monitor starts (default: right of the kasse)
+#   bin/kasse --fullscreen         start both windows fullscreen on their monitors
+#   bin/kasse --browser COMMAND    which browser to start (default: the first Chromium-based one found)
+#   bin/kasse --dry-run            print the commands instead of running them
+#
+# The site can also come from BBS_URL. Both windows share a browser profile (~/.local/share/bbs-kasse),
+# which the customer display needs to follow the kasse; pick the readers once on Skanneroppsett in it.
+#
+# Tiling desktops (Hyprland, sway, i3) place windows themselves. There, add window rules that put the
+# windows titled "BBS kasse" and "BBS kundeskjerm" fullscreen on their monitors.
+#
+# To try the kasse on another computer first, open /kasse/simulator on the site instead.
+set -eu
+
+SITES_FILE=/etc/bbs/sites
+DEFAULT_SITE=https://bbs.neuf.no
+BROWSERS=(chromium google-chrome-stable google-chrome brave brave-browser microsoft-edge-stable)
+KASSE_SIZE=1024,768
+DISPLAY_SIZE=800,400
+PROFILE="${XDG_DATA_HOME:-$HOME/.local/share}/bbs-kasse"
+
+site="${BBS_URL:-}"
+browser=""
+kasse_at=0,0
+display_at=""
+fullscreen=false
+dry_run=false
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --url | --kasse | --display | --browser)
+            if [ $# -lt 2 ]; then
+                echo "$1 needs a value" >&2
+                exit 2
+            fi
+            case "$1" in
+                --url) site="$2" ;;
+                --kasse) kasse_at="$2" ;;
+                --display) display_at="$2" ;;
+                --browser) browser="$2" ;;
+            esac
+            shift
+            ;;
+        --url=*) site="${1#--url=}" ;;
+        --fullscreen) fullscreen=true ;;
+        --dry-run) dry_run=true ;;
+        -h | --help)
+            sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
+
+if [ -z "$site" ] && [ -s "$SITES_FILE" ]; then
+    site="$(grep -v '^[[:space:]]*\(#\|$\)' "$SITES_FILE" | head -n 1)"
+fi
+site="${site:-$DEFAULT_SITE}"
+# A bare host name means https; only scheme://host[:port] is kept
+case "$site" in
+    http://* | https://*) ;;
+    *) site="https://$site" ;;
+esac
+scheme="${site%%://*}"
+host="${site#*://}"
+host="${host%%[/?#]*}"
+if [[ ! "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]]; then
+    echo "Not a valid site: $site" >&2
+    exit 2
+fi
+origin="$scheme://${host,,}"
+
+for position in "$kasse_at" ${display_at:+"$display_at"}; do
+    if [[ ! "$position" =~ ^-?[0-9]+,-?[0-9]+$ ]]; then
+        echo "Not a position (X,Y): $position" >&2
+        exit 2
+    fi
+done
+# By default the customer monitor sits right of the cashier's
+display_at="${display_at:-$((${kasse_at%,*} + ${KASSE_SIZE%,*})),${kasse_at#*,}}"
+
+if [ -z "$browser" ]; then
+    for candidate in "${BROWSERS[@]}"; do
+        if command -v "$candidate" >/dev/null; then
+            browser="$candidate"
+            break
+        fi
+    done
+fi
+if [ -z "$browser" ] || ! command -v "$browser" >/dev/null; then
+    echo "Found no Chromium-based browser (${BROWSERS[*]}); name one with --browser." >&2
+    exit 1
+fi
+
+common=(
+    --user-data-dir="$PROFILE"
+    --no-first-run
+    --no-default-browser-check
+    --noerrdialogs
+    --disable-session-crashed-bubble
+    --disable-features=Translate
+    --password-store=basic
+)
+if $fullscreen; then
+    common+=(--start-fullscreen)
+fi
+
+open_window() {
+    local path="$1" position="$2" size="$3"
+    local command=("$browser" "${common[@]}" --app="$origin$path" --window-position="$position" --window-size="$size")
+    if $dry_run; then
+        echo "${command[*]}"
+    else
+        "${command[@]}" >/dev/null 2>&1 &
+        disown
+    fi
+}
+
+open_window /kasse "$kasse_at" "$KASSE_SIZE"
+# The second window joins the browser the first one started
+$dry_run || sleep 2
+open_window /kundeskjerm "$display_at" "$DISPLAY_SIZE"
+$dry_run || echo "Opened $origin/kasse and $origin/kundeskjerm"

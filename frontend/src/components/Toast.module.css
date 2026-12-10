@@ -57,6 +57,19 @@
   color: var(--text);
 }
 
+/* Centered at the top, clear of the kasse's buttons */
+.toast.top {
+  top: 0.75rem;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -0.75rem);
+}
+
+.toast.top.visible {
+  transform: translate(-50%, 0);
+}
+
 @media (max-width: 640px) {
   .toast {
     right: 1rem;

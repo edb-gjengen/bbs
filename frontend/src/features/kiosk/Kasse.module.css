@@ -1,0 +1,333 @@
+/* The kasse fills the cashier's touchscreen (designed for 1024×768); each column scrolls on its own */
+:global(html):has(.kasse) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.kasse {
+  position: fixed;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  -webkit-tap-highlight-color: transparent;
+  inset: 0;
+  text-shadow: none;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.kasse button {
+  min-height: 48px;
+  text-shadow: none;
+}
+
+.kasse button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.loading {
+  display: grid;
+  height: 100vh;
+  place-items: center;
+}
+
+.muted {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Top bar */
+.topBar {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgba(85, 109, 200, 0.5);
+  background: rgba(20, 6, 26, 0.9);
+  gap: 0.75rem;
+}
+
+.brand {
+  padding: 0 0.5rem;
+  color: var(--brand);
+  font-family:
+    Rocket Rinder,
+    monospace;
+  font-size: 1.75rem;
+  font-style: italic;
+  text-shadow:
+    0 0 4px rgba(243, 33, 61, 0.8),
+    0 0 11px rgba(243, 33, 61, 0.8);
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+}
+
+.tab {
+  min-width: 9rem;
+  font-size: 1.1rem;
+  text-transform: uppercase;
+}
+
+.kasse .activeTab {
+  border-color: var(--sun);
+  background: rgba(221, 81, 127, 0.2);
+  color: var(--text);
+}
+
+.small {
+  font-size: 0.9rem;
+}
+
+.exit {
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+
+/* Two columns: products (or the number pad) and the receipt */
+.main {
+  display: grid;
+  min-height: 0;
+  padding: 0.75rem;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 30%);
+}
+
+.middle,
+.side {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.more {
+  font-size: 0.9rem;
+}
+
+/* Products */
+.productGrid {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  /* Rows keep their natural height and the panel scrolls, instead of squeezing the tiles */
+  grid-auto-rows: max-content;
+}
+
+/* Receipt and deposit summary */
+.side {
+  padding: 0.75rem;
+  border: 1px solid rgba(85, 109, 200, 0.5);
+  border-radius: 4px;
+  background: rgba(20, 6, 26, 0.85);
+}
+
+.buyer {
+  display: flex;
+  min-height: 3.5rem;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(85, 109, 200, 0.4);
+  gap: 0.5rem;
+}
+
+.buyerChosen {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.buyerName {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.buyerName strong {
+  overflow: hidden;
+  color: var(--sun);
+  font-size: 1.2rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasse .clear {
+  width: 48px;
+  padding: 0;
+  font-size: 1.5rem;
+}
+
+.buyerButtons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.buyerButtons button {
+  flex: 1;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.lines {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 0.15rem 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.lineName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineSum {
+  text-align: right;
+}
+
+.lineButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  grid-column: 1 / -1;
+}
+
+.lineButtons button {
+  width: 52px;
+  padding: 0;
+  font-size: 1.3rem;
+}
+
+.totalRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(85, 109, 200, 0.4);
+}
+
+.total {
+  font-size: 1.75rem;
+  font-weight: bold;
+}
+
+.warning {
+  padding: 0.5rem;
+  border-left: 4px solid var(--brand);
+  background: rgba(243, 33, 61, 0.15);
+  font-size: 0.9rem;
+}
+
+.warning button {
+  min-height: 40px;
+  margin-top: 0.4rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.actions button {
+  min-height: 56px;
+  flex: 1;
+  font-size: 1.05rem;
+}
+
+.kasse .big {
+  flex: 2;
+  font-size: 1.3rem;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.depositInfo p {
+  margin: 0.5rem 0;
+}
+
+.depositInfo strong {
+  color: var(--sun);
+  font-size: 1.3rem;
+}
+
+/* Number pad, kept to a comfortable width now that it has the middle to itself */
+.numpadArea {
+  width: min(100%, 30rem);
+  justify-self: center;
+}
+
+.amount {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 2.5rem;
+  text-align: right;
+}
+
+.quick,
+.numpad {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.quick {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.numpad {
+  flex: 1;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.quick button,
+.numpad button {
+  color: var(--text);
+  font-size: 1.5rem;
+}
+
+/* Dialogs */
+.backdrop {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.6);
+  inset: 0;
+  place-items: center;
+}
+
+.dialog {
+  width: min(32rem, 100%);
+  padding: 1.5rem;
+  border: 1px solid var(--sun);
+  border-radius: 4px;
+  background: rgb(28, 10, 34);
+  box-shadow: 0 0 19px rgba(221, 81, 127, 0.5);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.dialog .actions {
+  margin-top: 1.5rem;
+}

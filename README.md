@@ -71,6 +71,18 @@ Card IDs are stored the way the reader reports them, without separators and in u
 
 To support a new kind of reader, add a driver implementing `Driver` in `frontend/src/scanner/types.ts`, give it a config in `scanner/config.ts`, and list it in `scanner/drivers/index.ts` and `ScannerProvider.tsx`. The pages only use `useScan` and don't depend on the hardware.
 
+## Kasse (POS mode)
+
+`/kasse` is a full-screen till for a touchscreen (designed for 1024×768), with a customer display at `/kundeskjerm` (designed for 800×400) on a second monitor. Both are in the Admin menu as Kassemodus.
+
+- **Salg**: scan the customer's card, or tap Ekstern, or "Velg person" for someone without their card (a list narrowed by first letter, no keyboard needed). Then scan or tap products, shown with their photo, or their initials on a colour of their own if they have none (photos are uploaded in the Django admin). The receipt on the right has − and + per line. If the buyer's balance is too low, Kjøp offers "Sett inn penger", which switches to Innskudd with that person and a round amount, and comes back to the same order afterwards.
+- **Innskudd**: scan a card or use "Velg person", then tap an amount (50, 100, 200, 500) or type it on the number pad. Every deposit needs a confirmation, and the customer display shows the amount as it's entered, so the customer can check it. Amounts that would take the balance over the maximum (`BBS_SALDO_MAX`) are refused.
+- **The customer display** greets the buyer and shows their balance, the order and the total as it's built, the deposit amount, and a thank-you with the new balance. It follows the kasse through the browser (BroadcastChannel), so both windows must run in the same browser profile on the same computer. It doesn't run the readers; the kasse does.
+
+On the till, run `bin/kasse` (after `sudo bin/setup-readers --url SITE`). It opens both as browser windows without address bars, placed for a 1024×768 monitor with the customer monitor to its right; `--kasse X,Y` and `--display X,Y` move them, `--fullscreen` fills each monitor, and `--url` opens another deployment. Tiling desktops place windows themselves, so add window rules there for the titles "BBS kasse" and "BBS kundeskjerm". The "Kundeskjerm" button in the kasse opens the display too, on another monitor if the browser is allowed to see them.
+
+To see and try it without the till, open **`/kasse/simulator`** on any computer: both screens side by side at their real sizes (scaled down on smaller screens), working together like on the till. Below them you can type a code and send it to the kasse as a test scan, as a barcode or as a card (the demo cards are `DE300001` and up), and connected readers work too while the kasse has focus. Each touch or click on the kasse shows as a fading ring, for screen recordings (turn it off with "Vis berøringer"); for touch without a touchscreen, turn on device emulation in the browser's developer tools.
+
 ## Deployment
 
 Every push to main that passes the tests is built into `git.neuf.no/edb/bbs:<sha>` and deployed to amiga by `.gitea/workflows/deploy.yml`, while the repository variable `DEPLOY_AMIGA` is `true`. The image runs with `bbs.settings_prod`: SQLite and uploads in `/data`, Django under `/api/` and the frontend at the root. The stacks on amiga, one per tenant, are the `bbs` role in [edb-infra](https://git.neuf.no/edb/edb-infra).

@@ -4,12 +4,20 @@ import React from "react";
 import styles from "./Toast.module.css";
 import { useToast } from "../hooks/useToast";
 
-export const Toast = (): React.JSX.Element => {
+type ToastProps = {
+  /** Corner suits normal pages; the kasse keeps its buttons at the bottom free and uses top. */
+  placement?: "corner" | "top";
+};
+
+export const Toast = ({ placement = "corner" }: ToastProps): React.JSX.Element => {
   const { hide, message, background, visible } = useToast();
 
   return (
     <div
-      className={clsx(styles.toast, styles[background], { [styles.visible]: visible })}
+      className={clsx(styles.toast, styles[background], {
+        [styles.visible]: visible,
+        [styles.top]: placement === "top",
+      })}
       role={background === "danger" ? "alert" : "status"}
       aria-live={background === "danger" ? "assertive" : "polite"}
       aria-atomic="true"

@@ -47,3 +47,7 @@ export type Driver<Options> = {
   description: string;
   start: (options: Options, callbacks: DriverCallbacks) => DriverHandle;
 };
+
+/** A message type the kasse simulator (/kasse/simulator) posts to the kasse in its frame, to fake a scan. */
+export const SIMULATED_SCAN = "bbs.simulated-scan";
+export type SimulatedScanMessage = { type: typeof SIMULATED_SCAN; code: string; role: ScanRole | null };

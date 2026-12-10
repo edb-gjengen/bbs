@@ -1,0 +1,307 @@
+import clsx from "clsx";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import styles from "./Kasse.module.css";
+import { PersonPicker } from "./PersonPicker";
+import { ProductTile } from "./ProductTile";
+import { QUICK_AMOUNTS } from "./deposit";
+import { EXTERNAL, fullName, useKasse } from "./useKasse";
+import { Toast } from "../../components/Toast";
+import { formatCurrency } from "../../utils/currency";
+
+const kr = (value: number) => `${formatCurrency(value)} kr`;
+
+type ScreenDetails = { screens: { availLeft: number; availTop: number }[]; currentScreen: unknown };
+type WindowWithScreens = Window & { getScreenDetails?: () => Promise<ScreenDetails> };
+
+/** Opens the customer display, on another monitor when the browser can tell where that is. */
+const openCustomerDisplay = async () => {
+  let placement = "";
+  const getScreenDetails = (window as WindowWithScreens).getScreenDetails;
+  if (getScreenDetails) {
+    try {
+      const details = await getScreenDetails.call(window);
+      const other = details.screens.find((screen) => screen !== details.currentScreen);
+      if (other) placement = `,left=${other.availLeft},top=${other.availTop}`;
+    } catch {
+      // Permission refused: open it here, to be dragged over
+    }
+  }
+  window.open("/kundeskjerm", "bbs-kundeskjerm", `popup,width=800,height=400${placement}`);
+};
+
+const NUMPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+const Kasse = (): React.JSX.Element => {
+  const kasse = useKasse();
+  const { tab, buyer, isExternal } = kasse;
+  const [picking, setPicking] = useState(false);
+
+  // Window rules on the kasse computer can match this title
+  useEffect(() => {
+    document.title = "BBS kasse";
+  }, []);
+
+  if (kasse.loading) return <div className={styles.loading}>Laster kassen …</div>;
+
+  /** Who's buying or depositing: chosen by card, or by hand with Ekstern or the person picker. */
+  const buyerBox = (
+    <div className={styles.buyer}>
+      {buyer || isExternal ? (
+        <div className={styles.buyerChosen}>
+          <div className={styles.buyerName}>
+            <strong>{buyer ? fullName(buyer) : "Ekstern"}</strong>
+            {buyer && <span>Saldo {kr(kasse.balance)}</span>}
+            {isExternal && <span className={styles.muted}>Eksterne priser</span>}
+          </div>
+          <button type="button" className={styles.clear} onClick={kasse.clearUser} aria-label="Fjern kunden">
+            ×
+          </button>
+        </div>
+      ) : (
+        <>
+          <span className={styles.muted}>{tab === "sale" ? "Skann kortet til kunden" : "Skann kortet"}</span>
+          <div className={styles.buyerButtons}>
+            {tab === "sale" && (
+              <button type="button" onClick={() => kasse.chooseUser(EXTERNAL)}>
+                Ekstern
+              </button>
+            )}
+            <button type="button" onClick={() => setPicking(true)}>
+              Velg person
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const products = (
+    <section className={styles.middle} aria-label="Varer">
+      <div className={clsx(styles.scroll, styles.productGrid)}>
+        {kasse.products.map((product) => (
+          <ProductTile
+            key={product.id}
+            name={product.name}
+            imageUrl={product.imageUrl}
+            price={kr(Number(isExternal ? product.salePriceExt : product.salePriceInt))}
+            count={kasse.order.find((line) => line.productId === product.id)?.amount ?? 0}
+            onTap={() => kasse.addProduct(product.id)}
+          />
+        ))}
+      </div>
+      <button type="button" className={styles.more} onClick={() => kasse.setShowAllProducts(!kasse.showAllProducts)}>
+        {kasse.showAllProducts ? "Skjul inaktive varer" : "Vis alle varer"}
+      </button>
+    </section>
+  );
+
+  const receipt = (
+    <section className={styles.side} aria-label="Handel">
+      {buyerBox}
+      <ul className={clsx(styles.scroll, styles.lines)}>
+        {kasse.lines.length === 0 && <li className={styles.muted}>Skann eller trykk på varer</li>}
+        {kasse.lines.map(({ product, amount, sum }) => (
+          <li key={product.id} className={styles.line}>
+            <span className={styles.lineName}>
+              {amount} × {product.name}
+            </span>
+            <span className={styles.lineSum}>{kr(sum)}</span>
+            <span className={styles.lineButtons}>
+              <button
+                type="button"
+                aria-label={`Én mindre ${product.name}`}
+                onClick={() => kasse.removeProduct(product.id)}
+              >
+                −
+              </button>
+              <button type="button" aria-label={`Én til ${product.name}`} onClick={() => kasse.addProduct(product.id)}>
+                +
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.totalRow}>
+        <span>Totalt</span>
+        <span className={styles.total}>{kr(kasse.total)}</span>
+      </div>
+      {kasse.shortBy > 0 && (
+        <div className={styles.warning}>
+          Mangler {kr(kasse.shortBy)}.{" "}
+          <button type="button" onClick={kasse.startTopUp}>
+            Sett inn penger
+          </button>
+        </div>
+      )}
+      <div className={styles.actions}>
+        <button type="button" onClick={kasse.resetSale}>
+          Tøm
+        </button>
+        <button type="button" className={clsx("primary", styles.big)} onClick={kasse.buy} disabled={kasse.buying}>
+          Kjøp
+        </button>
+      </div>
+    </section>
+  );
+
+  const numpad = (
+    <section className={clsx(styles.middle, styles.numpadArea)} aria-label="Beløp">
+      <div className={styles.amount} aria-live="polite">
+        {kasse.amount ? kr(kasse.depositAmount) : <span className={styles.muted}>0 kr</span>}
+      </div>
+      <div className={styles.quick}>
+        {QUICK_AMOUNTS.map((value) => (
+          <button
+            type="button"
+            key={value}
+            onClick={() => kasse.setAmount(String(value))}
+            disabled={!!buyer && value > kasse.room}
+          >
+            {value}
+          </button>
+        ))}
+      </div>
+      <div className={styles.numpad}>
+        {NUMPAD.map((digit) => (
+          <button type="button" key={digit} onClick={() => kasse.typeDigit(digit)}>
+            {digit}
+          </button>
+        ))}
+        <button type="button" onClick={() => kasse.setAmount("")} aria-label="Nullstill">
+          C
+        </button>
+        <button type="button" onClick={() => kasse.typeDigit("0")}>
+          0
+        </button>
+        <button type="button" onClick={kasse.eraseDigit} aria-label="Slett siste siffer">
+          ⌫
+        </button>
+      </div>
+    </section>
+  );
+
+  const depositSide = (
+    <section className={styles.side} aria-label="Innskudd">
+      {buyerBox}
+      <div className={clsx(styles.scroll, styles.depositInfo)}>
+        {buyer && (
+          <>
+            <p>
+              Ny saldo blir <strong>{kr(kasse.balance + kasse.depositAmount)}</strong>
+            </p>
+            <p className={styles.muted}>Kan sette inn opptil {kr(kasse.room)}.</p>
+          </>
+        )}
+        {kasse.returnToSale && <p className={styles.muted}>Handelen venter, og fortsetter etter innskuddet.</p>}
+      </div>
+      <div className={styles.actions}>
+        <button type="button" onClick={() => kasse.switchTab("sale")}>
+          Tilbake
+        </button>
+        <button
+          type="button"
+          className={clsx("primary", styles.big)}
+          onClick={kasse.requestDeposit}
+          disabled={!kasse.depositOk || kasse.depositing}
+        >
+          Sett inn
+        </button>
+      </div>
+    </section>
+  );
+
+  return (
+    <div className={styles.kasse}>
+      <header className={styles.topBar}>
+        <span className={styles.brand}>BBS</span>
+        <nav className={styles.tabs} aria-label="Kassemodus">
+          <button
+            type="button"
+            className={clsx(styles.tab, { [styles.activeTab]: tab === "sale" })}
+            aria-pressed={tab === "sale"}
+            onClick={() => kasse.switchTab("sale")}
+          >
+            Salg
+          </button>
+          <button
+            type="button"
+            className={clsx(styles.tab, { [styles.activeTab]: tab === "deposit" })}
+            aria-pressed={tab === "deposit"}
+            onClick={() => kasse.switchTab("deposit")}
+          >
+            Innskudd
+          </button>
+        </nav>
+        <button type="button" className={styles.small} onClick={openCustomerDisplay}>
+          Kundeskjerm
+        </button>
+        <Link to="/" className={styles.exit}>
+          Avslutt
+        </Link>
+      </header>
+      <main className={styles.main}>
+        {tab === "sale" ? products : numpad}
+        {tab === "sale" ? receipt : depositSide}
+      </main>
+
+      {kasse.lacking !== null && buyer && (
+        <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="lacking-title">
+          <div className={styles.dialog}>
+            <h2 id="lacking-title">Ikke nok penger</h2>
+            <p>
+              {fullName(buyer)} har {kr(kasse.balance)} og mangler <strong>{kr(kasse.lacking)}</strong> for denne
+              handelen.
+            </p>
+            <div className={styles.actions}>
+              <button type="button" onClick={kasse.dismissLacking}>
+                Avbryt
+              </button>
+              <button type="button" className={clsx("primary", styles.big)} onClick={kasse.startTopUp}>
+                Sett inn penger
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {kasse.confirmingDeposit && buyer && (
+        <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="deposit-title">
+          <div className={styles.dialog}>
+            <h2 id="deposit-title">Sett inn {kr(kasse.depositAmount)}?</h2>
+            <p>
+              På <strong>{fullName(buyer)}</strong>. Saldoen blir {kr(kasse.balance + kasse.depositAmount)}.
+            </p>
+            <p className={styles.muted}>Sjekk at beløpet er betalt.</p>
+            <div className={styles.actions}>
+              <button type="button" onClick={kasse.cancelDeposit}>
+                Avbryt
+              </button>
+              <button type="button" className={clsx("primary", styles.big)} onClick={kasse.deposit}>
+                Bekreft
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {picking && (
+        <PersonPicker
+          users={kasse.users}
+          showAll={kasse.showAllUsers}
+          onShowAll={kasse.setShowAllUsers}
+          onPick={(userId) => {
+            kasse.chooseUser(userId);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+
+      <Toast placement="top" />
+    </div>
+  );
+};
+
+export default Kasse;

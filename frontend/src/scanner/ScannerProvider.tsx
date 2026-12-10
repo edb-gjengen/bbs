@@ -4,7 +4,7 @@ import { ScanListener, ScannerContext } from "./ScannerContext";
 import { KeyboardDeviceConfig, ScannerConfig, loadConfig, saveConfig } from "./config";
 import { keyboardWedgeDriver, wcopyDriver, webSerialDriver, webSocketDriver } from "./drivers";
 import { routeKeyboardScan } from "./routing";
-import { DriverHandle, DriverStatus, SCAN_ROLES, Scan, ScanRole } from "./types";
+import { DriverHandle, DriverStatus, SCAN_ROLES, SIMULATED_SCAN, Scan, ScanRole } from "./types";
 
 const OFF: DriverStatus = { state: "off" };
 /** How long a scan waits for a page to listen, e.g. while the page is still loading. */
@@ -66,6 +66,19 @@ export const ScannerProvider = ({ children }: { children: ReactNode }): React.JS
           onStatus: setStatusOf(keyboardRoles),
         }),
       );
+    }
+
+    // The kasse simulator shows the kasse in a frame and sends it test scans. Only the page that framed it,
+    // on the same site, can do so.
+    if (window.parent !== window) {
+      const onMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin || event.source !== window.parent) return;
+        const data = event.data as { type?: unknown; code?: unknown; role?: unknown } | null;
+        if (data?.type !== SIMULATED_SCAN || typeof data.code !== "string") return;
+        emit({ code: data.code, role: data.role === "barcode" || data.role === "nfc" ? data.role : null });
+      };
+      window.addEventListener("message", onMessage);
+      handles.push({ stop: () => window.removeEventListener("message", onMessage) });
     }
 
     return () => handles.forEach((handle) => handle.stop());

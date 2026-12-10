@@ -1,0 +1,29 @@
+import clsx from "clsx";
+import React from "react";
+
+import styles from "./ProductTile.module.css";
+import { hue, initials } from "./productLook";
+
+type ProductTileProps = {
+  name: string;
+  price: string;
+  imageUrl?: string | null;
+  /** How many are in the order. */
+  count: number;
+  onTap: () => void;
+};
+
+export const ProductTile = ({ name, price, imageUrl, count, onTap }: ProductTileProps): React.JSX.Element => (
+  <button type="button" className={clsx(styles.tile, { [styles.inOrder]: count > 0 })} onClick={onTap} title={name}>
+    {imageUrl ? (
+      <img className={styles.photo} src={imageUrl} alt="" loading="lazy" draggable={false} />
+    ) : (
+      <span className={styles.photo} style={{ "--hue": hue(name) } as React.CSSProperties} aria-hidden="true">
+        {initials(name)}
+      </span>
+    )}
+    <span className={styles.name}>{name}</span>
+    <span className={styles.price}>{price}</span>
+    {count > 0 && <span className={styles.count}>{count}</span>}
+  </button>
+);
