@@ -2,15 +2,17 @@ import os
 import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
+from django.core.files import File
 from django.core.management import BaseCommand, CommandParser
 from django.db import transaction as db_transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from bbs.models import InventoryTransaction, Order, OrderLine, Product, Transaction, UserProfile
+from bbs.models import Card, InventoryTransaction, Order, OrderLine, Product, Transaction, UserProfile
 
 # Some users go by first name only, which the frontend handles differently.
 DEMO_USERS = (
@@ -77,6 +79,58 @@ DEMO_ORDERS = (
     (8, 2, (("Munkholm Alkoholfri", 3),)),
     (4, 1, (("Frydenlund Fatøl", 2),)),
 )
+
+# Demo barcodes are EAN-13 codes in the 200 range, which is reserved for in-store use and never on real
+# products, so they can't clash with a can scanned later. Demo cards get made-up UIDs.
+DEMO_BARCODE_PREFIX = "2000000"
+DEMO_CARD_PREFIX = "DE30"
+DEMO_CARD_LABEL = "Demokort"
+
+
+def ean13(first_twelve: str) -> str:
+    """Adds the check digit to a 12-digit EAN-13 code."""
+    total = sum(int(digit) * (3 if index % 2 else 1) for index, digit in enumerate(first_twelve))
+    return first_twelve + str(-total % 10)
+
+
+def demo_barcode(index: int) -> str:
+    return ean13(f"{DEMO_BARCODE_PREFIX}{index + 1:05d}")
+
+
+def demo_card_uid(index: int) -> str:
+    return f"{DEMO_CARD_PREFIX}{index + 1:04X}"
+
+
+# Photos for the demo beers, by style: public domain and CC0 pictures from Wikimedia Commons, credited in
+# bbs/demo_photos/CREDITS.md
+DEMO_PHOTO_DIR = Path(__file__).resolve().parents[2] / "demo_photos"
+DEMO_PHOTOS = {
+    "Frydenlund Fatøl": "lager-with-bread",
+    "Ringnes Pilsner": "lager-mug",
+    "Nøgne Ø India Pale Ale": "red-ale-pint",
+    "Lervig Lucky Jack": "amber-pint",
+    "Munkholm Alkoholfri": "coloured-bottles",
+    "Haandbryggeriet Mjød": "corked-bottle",
+    "Hansa Bayer": "amber-lager-tall",
+    "Aass Bayer": "bitter-mug",
+    "Mack Pilsner": "two-pints",
+    "Dahls Pils": "lager-with-bread",
+    "Borg Bryggeri Pils": "lager-mug",
+    "Grans Bare Pils": "two-pints",
+    "CB Pilsner": "lager-with-bread",
+    "7 Fjell Hopyards IPA": "red-ale-pint",
+    "Tuborg Grønn": "lager-mug",
+    "Carlsberg Pilsner": "two-pints",
+    "Frydenlund Bayer": "amber-lager-tall",
+    "Berentsens Julebrygg": "stout-pint",
+    "Ægir Sumble": "stout-on-bar",
+    "Kinn Vestkyst": "amber-pint",
+    "Trondhjem Pilsner": "lager-mug",
+    "Nøgne Ø Pale Ale": "bitter-mug",
+    "Voss Bryggeri Pils": "two-pints",
+    "Lervig Pils": "lager-with-bread",
+}
+
 
 # Extra random users for --size
 FIRST_NAMES = (
@@ -146,6 +200,13 @@ class Command(BaseCommand):
                 f"Generated {generator.n_users} random users and {generator.n_orders} random orders "
                 f"over {generator.days} days.",
             )
+
+        barcodes = self.seed_barcodes()
+        cards = self.seed_cards(users)
+        pictures = self.seed_pictures()
+        self.stdout.write(
+            f"Demo barcodes on {barcodes} products, demo cards for {cards} people, and photos for {pictures} products.",
+        )
 
         self.stdout.write(self.style.SUCCESS("Demo data is ready."))
         if not os.environ.get("BBS_SEED_ADMIN_PASSWORD"):
@@ -227,6 +288,48 @@ class Command(BaseCommand):
                     )
                     product.inventory_amount -= amount
                     product.save(update_fields=["inventory_amount"])
+
+    @staticmethod
+    def seed_barcodes() -> int:
+        """Gives each demo beer that exists and has no barcode its own demo barcode."""
+        count = 0
+        for index, (name, *_) in enumerate(BEERS):
+            barcode = demo_barcode(index)
+            product = Product.objects.filter(name=name).first()
+            if product is None or (product.barcode and product.barcode != barcode):
+                continue
+            if Product.objects.filter(barcode=barcode).exclude(pk=product.pk).exists():
+                continue
+            if product.barcode != barcode:
+                product.barcode = barcode
+                product.save(update_fields=["barcode"])
+            count += 1
+        return count
+
+    @staticmethod
+    def seed_pictures() -> int:
+        """Gives each demo beer without a picture a photo, so the kasse's product photos can be seen."""
+        count = 0
+        for name, *_ in BEERS:
+            product = Product.objects.filter(name=name).first()
+            if product is None or product.image:
+                continue
+            with (DEMO_PHOTO_DIR / f"{DEMO_PHOTOS[name]}.jpg").open("rb") as photo:
+                product.image.save(f"demo-{ascii_name(name).replace(' ', '-')}.jpg", File(photo))
+            count += 1
+        return count
+
+    @staticmethod
+    def seed_cards(users) -> int:
+        """Gives each demo user a demo card, leaving cards registered by hand alone."""
+        count = 0
+        for index, (user, _) in enumerate(users):
+            card, _ = Card.objects.get_or_create(
+                uid=demo_card_uid(index),
+                defaults={"user": user, "label": DEMO_CARD_LABEL},
+            )
+            count += card.user_id == user.pk
+        return count
 
     @staticmethod
     def update_balances(users):
