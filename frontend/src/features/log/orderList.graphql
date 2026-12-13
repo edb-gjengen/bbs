@@ -4,6 +4,8 @@ query orderList($limit: Int = 10, $offset: Int = 0) {
     isExternal
     created
     orderSum
+    bongSum
+    paymentMethod
     customer {
       id
       firstName
@@ -17,6 +19,7 @@ query orderList($limit: Int = 10, $offset: Int = 0) {
       id
       amount
       unitPrice
+      bonger
       product {
         id
         name

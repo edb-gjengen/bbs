@@ -4,8 +4,9 @@ import { describe, it } from "node:test";
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit.ts";
 import { IDLE, MIN_THANKS_MS, START, THANKS_MS, nextShown, thanksEnd } from "./display.ts";
 import type { DisplayBuyer, DisplayState } from "./display.ts";
+import { cashSuggestions } from "./payment.ts";
 import { hue, initials } from "./productLook.ts";
-import { addLine, orderTotal, removeLine } from "../../utils/order.ts";
+import { addBong, addLine, bongCover, orderTotal, priceOrder, removeBong, removeLine } from "../../utils/order.ts";
 
 describe("order lines", () => {
   const products = [
@@ -43,6 +44,55 @@ describe("order lines", () => {
   });
 });
 
+describe("bonger", () => {
+  const products = [
+    { id: "beer", salePriceInt: "30.00", salePriceExt: "45.00" },
+    { id: "special", salePriceInt: "60.00", salePriceExt: "75.00" },
+  ];
+
+  it("pays for one unit, up to the bong's value, giving no change", () => {
+    assert.equal(bongCover(30, 50), 30);
+    assert.equal(bongCover(60, 50), 50);
+  });
+
+  it("never has more bonger on a line than units", () => {
+    const order = addBong(addBong(addLine([], "beer"), "beer"), "beer");
+    assert.deepEqual(order, [{ productId: "beer", amount: 1, bonger: 1 }]);
+    assert.deepEqual(removeBong(order, "beer"), [{ productId: "beer", amount: 1, bonger: 0 }]);
+    const two = [{ productId: "beer", amount: 2, bonger: 2 }];
+    assert.deepEqual(removeLine(two, "beer"), [{ productId: "beer", amount: 1, bonger: 1 }]);
+  });
+
+  it("takes what bonger cover off what is to pay, like the server", () => {
+    const order = [
+      { productId: "beer", amount: 2, bonger: 1 },
+      { productId: "special", amount: 1, bonger: 1 },
+    ];
+    const priced = priceOrder(products, order, false, 50);
+    assert.deepEqual(
+      priced.lines.map(({ amount, bonger, sum, bongSum }) => ({ amount, bonger, sum, bongSum })),
+      [
+        { amount: 2, bonger: 1, sum: 60, bongSum: 30 },
+        { amount: 1, bonger: 1, sum: 60, bongSum: 50 },
+      ],
+    );
+    assert.deepEqual(
+      { total: priced.total, bongSum: priced.bongSum, toPay: priced.toPay },
+      { total: 120, bongSum: 80, toPay: 40 },
+    );
+    assert.equal(priceOrder(products, order, true, 50).toPay, 70);
+  });
+});
+
+describe("cash", () => {
+  it("suggests the exact amount and the notes likely handed over", () => {
+    assert.deepEqual(cashSuggestions(61.5), [61.5, 100, 200, 500]);
+    assert.deepEqual(cashSuggestions(28), [28, 50, 100, 200]);
+    assert.deepEqual(cashSuggestions(150), [150, 200, 500, 1000]);
+    assert.deepEqual(cashSuggestions(1200), [1200]);
+  });
+});
+
 describe("deposit amounts", () => {
   it("types digits on the number pad", () => {
     assert.equal(appendDigit("", "2"), "2");
@@ -77,10 +127,12 @@ describe("customer display", () => {
     kind: "sale",
     buyer,
     external: false,
-    lines: Array.from({ length: lines }, () => ({ name: "Aass Bayer", amount: 1, sum: 45 })),
+    lines: Array.from({ length: lines }, () => ({ name: "Aass Bayer", amount: 1, bonger: 0, sum: 45 })),
     total: lines * 45,
+    bongSum: 0,
+    toPay: lines * 45,
   });
-  const thanked = nextShown(START, { kind: "sold", buyer: ada, total: 90 }, 1000);
+  const thanked = nextShown(START, { kind: "sold", buyer: ada, total: 90, paidWith: "SALDO", change: null }, 1000);
 
   it("shows the kasse's state", () => {
     assert.deepEqual(nextShown(START, sale(1), 0).state, sale(1));

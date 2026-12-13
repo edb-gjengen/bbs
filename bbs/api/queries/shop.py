@@ -24,6 +24,10 @@ class ShopQueries:
     def saldo_max(self) -> int:
         return settings.BBS_SALDO_MAX
 
+    @strawberry.field(description="What one bong pays for: one product, up to this much. Set in the Django admin.")
+    def bong_value(self) -> int:
+        return models.BarSettings.current().bong_value
+
     @strawberry.field
     def order_stats(self) -> OrderStats:
         return OrderStats(

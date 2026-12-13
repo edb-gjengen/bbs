@@ -4,9 +4,17 @@ import { useUrlSearchParams } from "use-url-search-params";
 
 import styles from "./Log.module.css";
 import { OrderListDocument, TransactionListDocument } from "../../types";
+import type { PaymentMethod } from "../../types";
 import { formatTime } from "../../utils/time";
 
 const PAGE_SIZE = 10;
+
+const PAID_WITH: Record<PaymentMethod, string> = {
+  SALDO: "Saldo",
+  KONTANT: "Kontant",
+  VIPPS: "Vipps",
+  BONG: "Bong",
+};
 
 const Log = () => {
   const types = {
@@ -41,6 +49,7 @@ const Log = () => {
                 <th scope="col">Hvem</th>
                 <th scope="col">Hva</th>
                 <th scope="col">Sum</th>
+                <th scope="col">Betalt med</th>
               </tr>
             </thead>
             <tbody>
@@ -52,10 +61,15 @@ const Log = () => {
                     {(order.orderlines ?? []).map((line) => (
                       <div key={line.id}>
                         {Number(line.amount)}x {line.product.name}
+                        {line.bonger > 0 && ` (${line.bonger} med bong)`}
                       </div>
                     ))}
                   </td>
                   <td>{Number(order.orderSum)}</td>
+                  <td>
+                    {PAID_WITH[order.paymentMethod]}
+                    {order.paymentMethod !== "BONG" && Number(order.bongSum) > 0 && " og bong"}
+                  </td>
                 </tr>
               ))}
             </tbody>

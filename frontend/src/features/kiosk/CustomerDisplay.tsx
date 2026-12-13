@@ -1,13 +1,22 @@
 import React, { useEffect } from "react";
 
 import styles from "./CustomerDisplay.module.css";
-import type { DisplayState } from "./display";
+import type { DisplayState, PaidWith } from "./display";
 import { useDisplayState } from "./useDisplayChannel";
 import { formatCurrency } from "../../utils/currency";
 
 const kr = (value: number) => `${formatCurrency(value)} kr`;
 // The last lines of a long order; earlier ones are summed up in a note
 const MAX_LINES = 5;
+
+const bongerText = (count: number) => (count === 1 ? "1 bong" : `${count} bonger`);
+
+const PAID_WITH: Record<PaidWith, (total: number) => string> = {
+  SALDO: (total) => `Betalt ${kr(total)}`,
+  KONTANT: (total) => `Betalt ${kr(total)} kontant`,
+  VIPPS: (total) => `Betalt ${kr(total)} med Vipps`,
+  BONG: () => "Betalt med bong",
+};
 
 const Idle = () => (
   <div className={styles.idle}>
@@ -24,9 +33,9 @@ const Content = ({ state }: { state: DisplayState }) => {
       return <Idle />;
 
     case "sale": {
-      const { buyer, lines, total } = state;
+      const { buyer, lines, bongSum, toPay } = state;
       const hidden = lines.length - MAX_LINES;
-      const after = buyer?.balance != null ? buyer.balance - total : null;
+      const after = buyer?.balance != null ? buyer.balance - toPay : null;
       return (
         <div className={styles.sale}>
           <div className={styles.who}>
@@ -46,14 +55,21 @@ const Content = ({ state }: { state: DisplayState }) => {
                 <li key={line.name}>
                   <span>
                     {line.amount} × {line.name}
+                    {line.bonger > 0 && <span className={styles.muted}> · {bongerText(line.bonger)}</span>}
                   </span>
                   <span>{kr(line.sum)}</span>
                 </li>
               ))}
             </ul>
+            {bongSum > 0 && (
+              <p className={styles.bongRow}>
+                <span>Bonger</span>
+                <span>−{kr(bongSum)}</span>
+              </p>
+            )}
             <div className={styles.total}>
-              <span>Totalt</span>
-              <span>{kr(total)}</span>
+              <span>{bongSum > 0 ? "Å betale" : "Totalt"}</span>
+              <span>{kr(toPay)}</span>
             </div>
             {after !== null && lines.length > 0 && (
               <p className={after < 0 ? styles.short : styles.muted}>
@@ -61,6 +77,22 @@ const Content = ({ state }: { state: DisplayState }) => {
               </p>
             )}
           </div>
+        </div>
+      );
+    }
+
+    case "pay": {
+      const { method, amount, received } = state;
+      const change = received !== null ? received - amount : null;
+      return (
+        <div className={styles.message}>
+          <p>{method === "VIPPS" ? "Betal med Vipps" : "Å betale"}</p>
+          <p className={styles.big}>{kr(amount)}</p>
+          {received !== null && change !== null && change >= 0 && (
+            <p>
+              Mottatt {kr(received)} · <strong>Tilbake {kr(change)}</strong>
+            </p>
+          )}
         </div>
       );
     }
@@ -76,13 +108,24 @@ const Content = ({ state }: { state: DisplayState }) => {
       );
     }
 
-    case "sold":
+    case "sold": {
+      const { buyer, paidWith, change, total } = state;
       return (
         <div className={styles.message}>
-          <p className={styles.big}>{state.buyer ? `Takk, ${state.buyer.firstName}!` : "Takk!"}</p>
-          <p>{state.buyer?.balance != null ? `Ny saldo ${kr(state.buyer.balance)}` : `Totalt ${kr(state.total)}`}</p>
+          <p className={styles.big}>{buyer ? `Takk, ${buyer.firstName}!` : "Takk!"}</p>
+          {paidWith === "SALDO" && buyer?.balance != null ? (
+            <p>Ny saldo {kr(buyer.balance)}</p>
+          ) : (
+            <p>{PAID_WITH[paidWith](total)}</p>
+          )}
+          {change !== null && change > 0 && (
+            <p>
+              <strong>Tilbake {kr(change)}</strong>
+            </p>
+          )}
         </div>
       );
+    }
 
     case "deposited":
       return (

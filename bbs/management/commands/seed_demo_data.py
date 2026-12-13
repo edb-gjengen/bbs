@@ -12,7 +12,7 @@ from django.db import transaction as db_transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from bbs.models import Card, InventoryTransaction, Order, OrderLine, Product, Transaction, UserProfile
+from bbs.models import Card, InventoryTransaction, Order, OrderLine, PaymentMethod, Product, Transaction, UserProfile
 
 # Some users go by first name only, which the frontend handles differently.
 DEMO_USERS = (
@@ -151,7 +151,7 @@ SIZE_PRESETS = {
     "large": {"users": 40, "orders": 1500, "days": 365},
 }
 FIRST_NAME_ONLY_PROB = 0.35  # users registered with just a first name
-EXTERNAL_ORDER_PROB = 0.10  # orders with no customer (paid in cash)
+EXTERNAL_ORDER_PROB = 0.10  # orders with no customer (Ekstern), paid in cash or, every third, by Vipps
 WITHDRAWAL_PROB = 0.10  # users who have had money paid back out
 
 
@@ -335,7 +335,9 @@ class Command(BaseCommand):
     def update_balances(users):
         for user, _ in users:
             deposits = Transaction.objects.filter(user=user).aggregate(total=Sum("amount"))["total"] or Decimal(0)
-            purchases = Order.objects.filter(customer=user).aggregate(total=Sum("order_sum"))["total"] or Decimal(0)
+            purchases = Order.objects.filter(customer=user, payment_method=PaymentMethod.SALDO).aggregate(
+                total=Sum("order_sum")
+            )["total"] or Decimal(0)
             profile = user.profile
             profile.balance = deposits - purchases
             profile.save(update_fields=["balance"])
@@ -442,7 +444,7 @@ class RandomData:
 
     def create_orders(self, users: list, products: list, n_orders: int) -> dict:
         spent = {user.pk: Decimal(0) for user in users}
-        for _ in range(n_orders):
+        for i in range(n_orders):
             customer = None if self.rng.random() < EXTERNAL_ORDER_PROB else self.rng.choice(users)
             # Mostly a single product, occasionally two or three
             n_lines = self.rng.choices([1, 2, 3], weights=[60, 30, 10])[0]
@@ -455,7 +457,10 @@ class RandomData:
                 order_sum += unit_price * amount
                 product.inventory_amount = max(0, product.inventory_amount - amount)
 
-            order = Order.objects.create(customer=customer, order_sum=order_sum)
+            # Ekstern's method doesn't draw from rng, so --seed gives the same people and products as before
+            ekstern_method = PaymentMethod.VIPPS if i % 3 == 0 else PaymentMethod.KONTANT
+            method = PaymentMethod.SALDO if customer else ekstern_method
+            order = Order.objects.create(customer=customer, order_sum=order_sum, payment_method=method)
             for line in lines:
                 line.order = order
             OrderLine.objects.bulk_create(lines)

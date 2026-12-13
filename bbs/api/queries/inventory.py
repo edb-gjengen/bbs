@@ -17,6 +17,10 @@ from bbs.api.types.inventory import (
 )
 
 
+def _total(queryset, field: str) -> Decimal:
+    return queryset.aggregate(total=Sum(field))["total"] or Decimal(0)
+
+
 @strawberry.type
 class InventoryQueries:
     transaction_list: list[Transaction] = strawberry_django.field(pagination=True, ordering=TransactionOrdering)
@@ -75,31 +79,28 @@ class InventoryQueries:
         inventory_purchases = sum((product["purchase_value"] for product in product_data), Decimal(0))
         product_sales = sum((product["sales_value"] for product in product_data), Decimal(0))
 
-        deposits = models.Transaction.objects.filter(created__range=(start_time, end_time)).aggregate(
-            total=Sum("amount")
-        )["total"] or Decimal(0)
-        order_purchases = models.Order.objects.filter(created__range=(start_time, end_time)).aggregate(
-            total=Sum("order_sum")
-        )["total"] or Decimal(0)
-        deposits_start = models.Transaction.objects.filter(created__lt=start_time).aggregate(total=Sum("amount"))[
-            "total"
-        ] or Decimal(0)
-        orders_start = models.Order.objects.filter(created__lt=start_time).aggregate(total=Sum("order_sum"))[
-            "total"
-        ] or Decimal(0)
-        deposits_end = models.Transaction.objects.filter(created__lte=end_time).aggregate(total=Sum("amount"))[
-            "total"
-        ] or Decimal(0)
-        orders_end = models.Order.objects.filter(created__lte=end_time).aggregate(total=Sum("order_sum"))[
-            "total"
-        ] or Decimal(0)
+        deposits = _total(models.Transaction.objects.filter(created__range=(start_time, end_time)), "amount")
+        orders = models.Order.objects.filter(created__range=(start_time, end_time))
+        by_method = dict(orders.values_list("payment_method").annotate(total=Sum("order_sum")))
+        # Only purchases paid from the balance change what people have on it
+        balance_orders = models.Order.objects.filter(payment_method=models.PaymentMethod.SALDO)
+
+        def balance_at(**created) -> Decimal:
+            return _total(models.Transaction.objects.filter(**created), "amount") - _total(
+                balance_orders.filter(**created), "order_sum"
+            )
 
         return InventoryReport(
             products=[InventoryReportProduct(**product) for product in product_data],
             inventory_purchases=inventory_purchases,
             product_sales=product_sales,
             deposits=deposits,
-            order_purchases=order_purchases,
-            balance_at_start=deposits_start - orders_start,
-            balance_at_end=deposits_end - orders_end,
+            order_purchases=_total(orders, "order_sum"),
+            balance_purchases=by_method.get(models.PaymentMethod.SALDO) or Decimal(0),
+            cash_sales=by_method.get(models.PaymentMethod.KONTANT) or Decimal(0),
+            vipps_sales=by_method.get(models.PaymentMethod.VIPPS) or Decimal(0),
+            bonger=models.OrderLine.objects.filter(order__in=orders).aggregate(total=Sum("bonger"))["total"] or 0,
+            bong_sum=_total(orders, "bong_sum"),
+            balance_at_start=balance_at(created__lt=start_time),
+            balance_at_end=balance_at(created__lte=end_time),
         )

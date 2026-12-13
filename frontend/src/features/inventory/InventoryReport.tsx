@@ -95,6 +95,41 @@ const InventoryReport = () => {
             </div>
           </section>
           <section className={styles.report}>
+            <h3>Salg etter betaling</h3>
+            <div className={styles.tableWrap}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Betalt med</th>
+                    <th scope="col">Beløp</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Saldo</th>
+                    <td>{formatCurrency(Number(report.balancePurchases))} kr</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Kontant</th>
+                    <td>{formatCurrency(Number(report.cashSales))} kr</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Vipps</th>
+                    <td>{formatCurrency(Number(report.vippsSales))} kr</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Bonger ({report.bonger} stk)</th>
+                    <td>{formatCurrency(Number(report.bongSum))} kr</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Totalt</th>
+                    <td>{formatCurrency(Number(report.orderPurchases) + Number(report.bongSum))} kr</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section className={styles.report}>
             <h3>Innskudd og kjøp</h3>
             <div className={styles.tableWrap}>
               <table>
@@ -117,7 +152,7 @@ const InventoryReport = () => {
                     <th scope="row">Endring i perioden</th>
                     <td>{formatCurrency(balanceChange)} kr</td>
                     <td>{formatCurrency(Number(report.deposits))} kr</td>
-                    <td>{formatCurrency(Number(report.orderPurchases))} kr</td>
+                    <td>{formatCurrency(Number(report.balancePurchases))} kr</td>
                   </tr>
                   <tr>
                     <th scope="row">Saldo ved periodeslutt</th>

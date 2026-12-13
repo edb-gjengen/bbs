@@ -17,14 +17,29 @@ export type DisplayBuyer = {
   balance: number | null;
 };
 
-export type DisplayLine = { name: string; amount: number; sum: number };
+/** A line of the order: `sum` is its full price, `bonger` how many of its units are paid by bong. */
+export type DisplayLine = { name: string; amount: number; bonger: number; sum: number };
+
+/** The API's PaymentMethod; declared here so the tests needn't load the generated types. */
+export type PaidWith = "SALDO" | "KONTANT" | "VIPPS" | "BONG";
 
 export type DisplayState =
   | { kind: "idle" }
-  | { kind: "sale"; buyer: DisplayBuyer | null; external: boolean; lines: DisplayLine[]; total: number }
+  | {
+      kind: "sale";
+      buyer: DisplayBuyer | null;
+      external: boolean;
+      lines: DisplayLine[];
+      /** The lines' full price, what bonger cover of it, and the rest. */
+      total: number;
+      bongSum: number;
+      toPay: number;
+    }
+  /** Waiting for cash or Vipps; `received` is the cash handed over, once the kasse has entered it. */
+  | { kind: "pay"; buyer: DisplayBuyer | null; method: "KONTANT" | "VIPPS"; amount: number; received: number | null }
   | { kind: "deposit"; buyer: DisplayBuyer | null; amount: number }
-  /** After a purchase; the buyer's balance is the new one. */
-  | { kind: "sold"; buyer: DisplayBuyer | null; total: number }
+  /** After a purchase; the buyer's balance is the new one. `change` is cash to give back. */
+  | { kind: "sold"; buyer: DisplayBuyer | null; total: number; paidWith: PaidWith; change: number | null }
   /** After a deposit; the buyer's balance is the new one. */
   | { kind: "deposited"; buyer: DisplayBuyer; amount: number };
 

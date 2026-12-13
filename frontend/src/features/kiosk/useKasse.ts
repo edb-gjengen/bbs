@@ -16,14 +16,25 @@ import {
   KasseSettingsDocument,
   OrderLineInput,
 } from "../../types";
-import type { AllUsersQuery } from "../../types";
-import { addLine, orderTotal, removeLine } from "../../utils/order";
+import type { AllUsersQuery, PaymentMethod } from "../../types";
+import { addBong, addLine, priceOrder, removeBong, removeLine } from "../../utils/order";
 import { activeUserFilter } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
 
 export const EXTERNAL = "external";
+
+const SOLD_WITH: Record<PaymentMethod, string> = {
+  SALDO: "",
+  KONTANT: ", betalt kontant",
+  VIPPS: ", betalt med Vipps",
+  BONG: ", betalt med bong",
+};
 // Until the server says otherwise; matches the backend's default
 const FALLBACK_SALDO_MAX = 1000;
+const FALLBACK_BONG_VALUE = 50;
+
+/** Paid at the bar rather than from the balance: confirmed by hand once the money is there. */
+export type PaidOnTheSpot = "KONTANT" | "VIPPS";
 
 export type KasseTab = "sale" | "deposit";
 type User = AllUsersQuery["allUsers"][number];
@@ -49,22 +60,27 @@ export const useKasse = () => {
   /** The low-balance prompt, with how much the purchase lacks. */
   const [lacking, setLacking] = useState<number | null>(null);
   const [confirmingDeposit, setConfirmingDeposit] = useState(false);
+  /** Cash or Vipps being paid, waiting for the kasse to confirm it; with the cash handed over, if entered. */
+  const [paying, setPaying] = useState<PaidOnTheSpot | null>(null);
+  const [received, setReceived] = useState<number | null>(null);
 
   const { data: usersData, loading: usersLoading } = useQuery(AllUsersDocument);
   const { data: productsData, loading: productsLoading } = useQuery(AllProductsDocument);
-  const { data: settingsData } = useQuery(KasseSettingsDocument);
+  // The bong value is changed in the Django admin; a minute later the open kasse has it too
+  const { data: settingsData } = useQuery(KasseSettingsDocument, { pollInterval: 60_000 });
   const [createOrder, { loading: buying }] = useMutation(CreateOrderDocument);
   const [createDeposit, { loading: depositing }] = useMutation(CreateDepositDocument);
 
   const allUsers = usersData?.allUsers ?? [];
   const allProducts = productsData?.allProducts ?? [];
   const saldoMax = settingsData?.saldoMax ?? FALLBACK_SALDO_MAX;
+  const bongValue = settingsData?.bongValue ?? FALLBACK_BONG_VALUE;
 
   const isExternal = selectedUser === EXTERNAL;
   const buyer = allUsers.find((user) => user.id === selectedUser);
   const balance = balanceOf(buyer);
-  const total = orderTotal(allProducts, order, isExternal);
-  const shortBy = buyer && !isExternal ? Math.max(0, total - balance) : 0;
+  const { lines, total, bongSum, toPay } = priceOrder(allProducts, order, isExternal, bongValue);
+  const shortBy = buyer && !isExternal ? Math.max(0, toPay - balance) : 0;
 
   // People who scanned a card, and products in the order, show even when hidden as inactive
   const users = [...allUsers]
@@ -77,24 +93,20 @@ export const useKasse = () => {
   const depositAmount = Number(amount) || 0;
   const depositOk = !!buyer && depositAllowed(balance, depositAmount, saldoMax);
 
-  const lines = order.flatMap((line) => {
-    const product = allProducts.find((product) => product.id === line.productId);
-    if (!product) return [];
-    const price = Number(isExternal ? product.salePriceExt : product.salePriceInt);
-    return [{ product, amount: line.amount, sum: line.amount * price }];
-  });
-
   const liveDisplay = (): DisplayState => {
     if (tab === "deposit") {
       return buyer ? { kind: "deposit", buyer: displayBuyer(buyer)!, amount: depositAmount } : IDLE;
     }
+    if (paying) return { kind: "pay", buyer: displayBuyer(buyer), method: paying, amount: toPay, received };
     if (!selectedUser && order.length === 0) return IDLE;
     return {
       kind: "sale",
       buyer: displayBuyer(buyer),
       external: isExternal,
-      lines: lines.map(({ product, amount, sum }) => ({ name: product.name, amount, sum })),
+      lines: lines.map(({ product, amount, bonger, sum }) => ({ name: product.name, amount, bonger, sum })),
       total,
+      bongSum,
+      toPay,
     };
   };
   const announce = useDisplayPublisher(liveDisplay());
@@ -115,19 +127,52 @@ export const useKasse = () => {
   const clearUser = () => setSelectedUser("");
   const addProduct = (productId: string) => setOrder((current) => addLine(current, productId));
   const removeProduct = (productId: string) => setOrder((current) => removeLine(current, productId));
+  const addBongTo = (productId: string) => setOrder((current) => addBong(current, productId));
+  const removeBongFrom = (productId: string) => setOrder((current) => removeBong(current, productId));
 
-  const buy = async () => {
+  const readyToSell = () => {
     if (!selectedUser) {
       showToast("Velg hvem som kjøper, eller Ekstern.", "danger");
-      return;
+      return false;
     }
     if (order.length === 0) {
       showToast("Legg til varer først.", "danger");
+      return false;
+    }
+    return true;
+  };
+
+  /**
+   * Pays the order: from the balance at once, or in cash or by Vipps once the kasse confirms the money is there.
+   * When bonger cover all of it, there is nothing to wait for.
+   */
+  const checkout = (method: PaymentMethod) => {
+    if (!readyToSell()) return;
+    setLacking(null);
+    if ((method === "KONTANT" || method === "VIPPS") && toPay > 0) {
+      setReceived(null);
+      setPaying(method);
       return;
     }
+    void sell(method);
+  };
+
+  const cancelPayment = () => {
+    setPaying(null);
+    setReceived(null);
+  };
+
+  const confirmPayment = () => {
+    if (paying) void sell(paying);
+  };
+
+  const sell = async (method: PaymentMethod) => {
+    const change = method === "KONTANT" && received !== null ? Math.max(0, received - toPay) : null;
     let response;
     try {
-      const result = await createOrder({ variables: { customerId: selectedUser, isExternal, orderLines: order } });
+      const result = await createOrder({
+        variables: { customerId: selectedUser, isExternal, orderLines: order, paymentMethod: method },
+      });
       response = result.data?.createOrder;
     } catch (error) {
       console.error("Purchase failed", error);
@@ -139,14 +184,23 @@ export const useKasse = () => {
       return;
     }
     if (response?.__typename === "FormErrors") {
+      cancelPayment();
       showToast(response.message, "danger");
       return;
     }
     if (response?.__typename === "CreateOrderSuccess") {
-      const customer = response.order.customer;
+      const { customer, paymentMethod } = response.order;
       const newBalance = customer?.profile ? Number(customer.profile.balance) : undefined;
-      announce({ kind: "sold", buyer: isExternal ? null : displayBuyer(buyer, newBalance), total });
-      showToast(isExternal ? "Solgt til Ekstern." : `Solgt til ${buyer ? fullName(buyer) : "kunden"}.`);
+      announce({
+        kind: "sold",
+        buyer: isExternal ? null : displayBuyer(buyer, newBalance),
+        total: Number(response.order.orderSum),
+        paidWith: paymentMethod,
+        change,
+      });
+      const who = isExternal ? "Ekstern" : buyer ? fullName(buyer) : "kunden";
+      showToast(`Solgt til ${who}${SOLD_WITH[paymentMethod]}.`);
+      cancelPayment();
       resetSale();
     }
   };
@@ -258,12 +312,22 @@ export const useKasse = () => {
     order,
     lines,
     total,
+    bongSum,
+    toPay,
+    bongValue,
     shortBy,
     addProduct,
     removeProduct,
+    addBong: addBongTo,
+    removeBong: removeBongFrom,
     resetSale,
-    buy,
+    checkout,
     buying,
+    paying,
+    received,
+    setReceived,
+    cancelPayment,
+    confirmPayment,
     lacking,
     dismissLacking: () => setLacking(null),
     startTopUp,

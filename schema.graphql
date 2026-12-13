@@ -73,7 +73,26 @@ type InventoryReport {
   inventoryPurchases: Decimal!
   productSales: Decimal!
   deposits: Decimal!
+
+  """Paid for orders in the period, by any method."""
   orderPurchases: Decimal!
+
+  """Paid from people's balances in the period."""
+  balancePurchases: Decimal!
+
+  """Paid in cash in the period."""
+  cashSales: Decimal!
+
+  """Paid by Vipps in the period."""
+  vippsSales: Decimal!
+
+  """Bonger taken in the period."""
+  bonger: Int!
+
+  """What the bonger taken in the period paid for."""
+  bongSum: Decimal!
+
+  """What people had on their balances at the start."""
   balanceAtStart: Decimal!
   balanceAtEnd: Decimal!
 }
@@ -120,7 +139,7 @@ type Mutation {
   Give a product a barcode, or remove it with an empty barcode. Staff only.
   """
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
-  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false): CreateOrderResponse!
+  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!): CreateDepositResponse!
   createUser(input: UserInput!): User!
 
@@ -140,9 +159,11 @@ type Order {
   id: ID!
   customer: User
   orderSum: Decimal!
+  bongSum: Decimal!
   created: DateTime!
   orderlines: [OrderLine!]!
   isExternal: Boolean!
+  paymentMethod: PaymentMethod!
 }
 
 type OrderLine {
@@ -151,11 +172,15 @@ type OrderLine {
   product: Product!
   amount: Int!
   unitPrice: Decimal!
+  bonger: Int!
 }
 
 input OrderLineInput {
   productId: ID!
   amount: Int!
+
+  """How many of the units are paid with a bong."""
+  bonger: Int! = 0
 }
 
 input OrderOrdering @oneOf {
@@ -181,6 +206,16 @@ enum Ordering {
   DESC
   DESC_NULLS_FIRST
   DESC_NULLS_LAST
+}
+
+"""
+How an order was paid. Bonger can also pay part of an order of another kind.
+"""
+enum PaymentMethod {
+  SALDO
+  KONTANT
+  VIPPS
+  BONG
 }
 
 type Point {
@@ -227,6 +262,11 @@ type Query {
 
   """The highest balance a deposit may bring someone to."""
   saldoMax: Int!
+
+  """
+  What one bong pays for: one product, up to this much. Set in the Django admin.
+  """
+  bongValue: Int!
   orderStats: OrderStats!
   productStats: [ProductOrderStat!]!
   allUsers: [User!]!

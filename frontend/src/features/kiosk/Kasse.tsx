@@ -6,6 +6,8 @@ import styles from "./Kasse.module.css";
 import { PersonPicker } from "./PersonPicker";
 import { ProductTile } from "./ProductTile";
 import { QUICK_AMOUNTS } from "./deposit";
+import { cashSuggestions } from "./payment";
+import { vippsLogo } from "./paymentLogos";
 import { EXTERNAL, fullName, useKasse } from "./useKasse";
 import { Toast } from "../../components/Toast";
 import { formatCurrency } from "../../utils/currency";
@@ -32,6 +34,33 @@ const openCustomerDisplay = async () => {
 };
 
 const NUMPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+type PayButtonProps = {
+  method: "KONTANT" | "VIPPS";
+  onClick: () => void;
+  disabled?: boolean;
+  /** The main buttons at the bottom of the receipt, rather than a row of choices. */
+  big?: boolean;
+};
+
+/** Cash in green with a coin, Vipps in its orange with its logo: unlike any other button in the kasse. */
+const PayButton = ({ method, onClick, disabled, big }: PayButtonProps) => (
+  <button
+    type="button"
+    className={clsx(styles.pay, method === "KONTANT" ? styles.cash : styles.vipps, big && styles.payBig)}
+    onClick={onClick}
+    disabled={disabled}
+  >
+    {method === "KONTANT" ? (
+      <span className={styles.payIcon} aria-hidden="true">
+        🪙
+      </span>
+    ) : (
+      vippsLogo && <img className={styles.payLogo} src={vippsLogo} alt="" />
+    )}
+    <span>{method === "KONTANT" ? "Kontant" : "Vipps"}</span>
+  </button>
+);
 
 const Kasse = (): React.JSX.Element => {
   const kasse = useKasse();
@@ -102,13 +131,38 @@ const Kasse = (): React.JSX.Element => {
       {buyerBox}
       <ul className={clsx(styles.scroll, styles.lines)}>
         {kasse.lines.length === 0 && <li className={styles.muted}>Skann eller trykk på varer</li>}
-        {kasse.lines.map(({ product, amount, sum }) => (
+        {kasse.lines.map(({ product, amount, bonger, sum, bongSum }) => (
           <li key={product.id} className={styles.line}>
             <span className={styles.lineName}>
               {amount} × {product.name}
             </span>
             <span className={styles.lineSum}>{kr(sum)}</span>
+            {bonger > 0 && (
+              <>
+                <span className={clsx(styles.bongNote, styles.bongLabel)}>
+                  {bonger === 1 ? "1 bong" : `${bonger} bonger`}
+                  <button
+                    type="button"
+                    className={styles.unbong}
+                    aria-label={`Én bong mindre på ${product.name}`}
+                    onClick={() => kasse.removeBong(product.id)}
+                  >
+                    ×
+                  </button>
+                </span>
+                <span className={clsx(styles.lineSum, styles.bongNote)}>−{kr(bongSum)}</span>
+              </>
+            )}
             <span className={styles.lineButtons}>
+              <button
+                type="button"
+                className={styles.bongButton}
+                aria-label={`Betal én ${product.name} med bong`}
+                onClick={() => kasse.addBong(product.id)}
+                disabled={bonger >= amount}
+              >
+                Bong
+              </button>
               <button
                 type="button"
                 aria-label={`Én mindre ${product.name}`}
@@ -123,9 +177,15 @@ const Kasse = (): React.JSX.Element => {
           </li>
         ))}
       </ul>
+      {kasse.bongSum > 0 && (
+        <div className={styles.bongTotal}>
+          <span>Bonger ({kr(kasse.bongValue)} per)</span>
+          <span>−{kr(kasse.bongSum)}</span>
+        </div>
+      )}
       <div className={styles.totalRow}>
-        <span>Totalt</span>
-        <span className={styles.total}>{kr(kasse.total)}</span>
+        <span>{kasse.bongSum > 0 ? "Å betale" : "Totalt"}</span>
+        <span className={styles.total}>{kr(kasse.toPay)}</span>
       </div>
       {kasse.shortBy > 0 && (
         <div className={styles.warning}>
@@ -135,13 +195,41 @@ const Kasse = (): React.JSX.Element => {
           </button>
         </div>
       )}
+      {buyer && kasse.toPay > 0 && (
+        <div className={styles.payOther}>
+          <span className={styles.muted}>Betal på stedet:</span>
+          <PayButton method="KONTANT" onClick={() => kasse.checkout("KONTANT")} disabled={kasse.buying} />
+          <PayButton method="VIPPS" onClick={() => kasse.checkout("VIPPS")} disabled={kasse.buying} />
+        </div>
+      )}
       <div className={styles.actions}>
         <button type="button" onClick={kasse.resetSale}>
           Tøm
         </button>
-        <button type="button" className={clsx("primary", styles.big)} onClick={kasse.buy} disabled={kasse.buying}>
-          Kjøp
-        </button>
+        {kasse.lines.length > 0 && kasse.toPay === 0 ? (
+          <button
+            type="button"
+            className={clsx("primary", styles.big)}
+            onClick={() => kasse.checkout(buyer ? "SALDO" : "KONTANT")}
+            disabled={kasse.buying}
+          >
+            Fullfør
+          </button>
+        ) : isExternal ? (
+          <>
+            <PayButton method="KONTANT" big onClick={() => kasse.checkout("KONTANT")} disabled={kasse.buying} />
+            <PayButton method="VIPPS" big onClick={() => kasse.checkout("VIPPS")} disabled={kasse.buying} />
+          </>
+        ) : (
+          <button
+            type="button"
+            className={clsx("primary", styles.big)}
+            onClick={() => kasse.checkout("SALDO")}
+            disabled={kasse.buying}
+          >
+            Kjøp
+          </button>
+        )}
       </div>
     </section>
   );
@@ -254,12 +342,68 @@ const Kasse = (): React.JSX.Element => {
               {fullName(buyer)} har {kr(kasse.balance)} og mangler <strong>{kr(kasse.lacking)}</strong> for denne
               handelen.
             </p>
+            <div className={styles.payOther}>
+              <span className={styles.muted}>Eller betal hele handelen på stedet:</span>
+              <PayButton method="KONTANT" onClick={() => kasse.checkout("KONTANT")} />
+              <PayButton method="VIPPS" onClick={() => kasse.checkout("VIPPS")} />
+            </div>
             <div className={styles.actions}>
               <button type="button" onClick={kasse.dismissLacking}>
                 Avbryt
               </button>
               <button type="button" className={clsx("primary", styles.big)} onClick={kasse.startTopUp}>
                 Sett inn penger
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {kasse.paying && (
+        <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="pay-title">
+          <div className={styles.dialog}>
+            <h2 id="pay-title">
+              {kasse.paying === "KONTANT" ? "Kontant" : "Vipps"}: {kr(kasse.toPay)}
+            </h2>
+            {kasse.paying === "KONTANT" ? (
+              <>
+                <p className={styles.muted}>Hvor mye fikk du? Trykk for å se hva kunden skal ha tilbake.</p>
+                <div className={styles.cashOptions}>
+                  {cashSuggestions(kasse.toPay).map((value) => (
+                    <button
+                      type="button"
+                      key={value}
+                      className={clsx({ [styles.activeTab]: kasse.received === value })}
+                      aria-pressed={kasse.received === value}
+                      onClick={() => kasse.setReceived(value)}
+                    >
+                      {value === kasse.toPay ? "Nøyaktig" : kr(value)}
+                    </button>
+                  ))}
+                </div>
+                {kasse.received !== null && (
+                  <p className={styles.change}>
+                    Tilbake: <strong>{kr(kasse.received - kasse.toPay)}</strong>
+                  </p>
+                )}
+              </>
+            ) : (
+              <p>
+                Be kunden betale <strong>{kr(kasse.toPay)}</strong> med Vipps. Trykk Mottatt når du har sett at
+                betalingen har kommet.
+              </p>
+            )}
+            <div className={styles.actions}>
+              <button type="button" onClick={kasse.cancelPayment}>
+                Avbryt
+              </button>
+              <button
+                type="button"
+                className={clsx("primary", styles.big)}
+                onClick={kasse.confirmPayment}
+                disabled={kasse.buying}
+              >
+                Mottatt
               </button>
             </div>
           </div>

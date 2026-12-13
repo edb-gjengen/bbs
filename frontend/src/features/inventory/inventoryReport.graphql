@@ -12,6 +12,11 @@ query inventoryReport($startTime: DateTime!, $endTime: DateTime!) {
     productSales
     deposits
     orderPurchases
+    balancePurchases
+    cashSales
+    vippsSales
+    bonger
+    bongSum
     balanceAtStart
     balanceAtEnd
   }

@@ -5,6 +5,7 @@ from decimal import Decimal
 from itertools import groupby
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Count, F, Sum
 from django.db.models.functions import (
@@ -151,6 +152,43 @@ class OrderManager(models.Manager):
         return self.count_by_created(periods[period])
 
 
+class BarSettings(models.Model):
+    """Settings the bar changes itself, in the Django admin. There is only ever one row."""
+
+    bong_value = models.PositiveIntegerField(
+        default=50,
+        validators=[MinValueValidator(1)],
+        verbose_name="Verdi på en bong (kr)",
+        help_text="En bong betaler én vare, opp til dette beløpet. En endring gjelder salg fra nå av.",
+    )
+
+    class Meta:
+        verbose_name = "innstillinger"
+        verbose_name_plural = "innstillinger"
+
+    def __str__(self):
+        return "Innstillinger"
+
+    def save(self, **kwargs):
+        self.pk = 1
+        super().save(**kwargs)
+
+    @classmethod
+    def current(cls) -> BarSettings:
+        """The settings, or the defaults until someone saves them."""
+        return cls.objects.filter(pk=1).first() or cls()
+
+
+class PaymentMethod(models.TextChoices):
+    """How an order was paid. Bonger can also pay part of an order; see OrderLine.bonger."""
+
+    SALDO = "saldo", "Saldo"
+    KONTANT = "kontant", "Kontant"
+    VIPPS = "vipps", "Vipps"
+    # Only when bonger paid the whole order
+    BONG = "bong", "Bong"
+
+
 class Order(models.Model):
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -159,7 +197,15 @@ class Order(models.Model):
         blank=True,
         related_name="orders",
     )
+    # What was paid, by payment_method: the lines' prices less what bonger covered
     order_sum = models.DecimalField(db_column="sum", max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
+    payment_method = models.CharField(
+        max_length=16, choices=PaymentMethod.choices, default=PaymentMethod.SALDO, verbose_name="Betaling"
+    )
+    # What the order's bonger covered, at the bong value when it was sold
+    bong_sum = models.DecimalField(
+        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="Betalt med bonger"
+    )
     created = models.DateTimeField(auto_now_add=True)
 
     objects = OrderManager()
@@ -202,6 +248,8 @@ class OrderLine(models.Model):
     amount = models.IntegerField()
     # FIXME: rename to price
     unit_price = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="Enhetspris")
+    # How many of the units were paid with a bong
+    bonger = models.PositiveIntegerField(default=0, verbose_name="Bonger")
 
     objects = OrderLineManager.as_manager()
 

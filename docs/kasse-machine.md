@@ -58,7 +58,7 @@ it needs is on this page.
    repository so Chrome gets updates:
 
    ```sh
-   sudo apt install sway greetd fonts-noto-core git
+   sudo apt install sway greetd fonts-noto-core fonts-noto-color-emoji git
    wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
    sudo apt install ./google-chrome-stable_current_amd64.deb
    ```

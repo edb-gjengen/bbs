@@ -1,5 +1,10 @@
-mutation CreateOrder($customerId: ID!, $orderLines:[OrderLineInput!]!, $isExternal: Boolean!) {
-  createOrder(customerId: $customerId, orderLines: $orderLines, isExternal: $isExternal) {
+mutation CreateOrder(
+  $customerId: ID!
+  $orderLines: [OrderLineInput!]!
+  $isExternal: Boolean!
+  $paymentMethod: PaymentMethod
+) {
+  createOrder(customerId: $customerId, orderLines: $orderLines, isExternal: $isExternal, paymentMethod: $paymentMethod) {
     ... on CreateOrderSuccess {
       order {
         id
@@ -17,6 +22,7 @@ mutation CreateOrder($customerId: ID!, $orderLines:[OrderLineInput!]!, $isExtern
           id
           amount
           unitPrice
+          bonger
           product {
             id
             name
@@ -27,6 +33,8 @@ mutation CreateOrder($customerId: ID!, $orderLines:[OrderLineInput!]!, $isExtern
           }
         }
         orderSum
+        bongSum
+        paymentMethod
       }
     }
     ... on InsufficientFunds {

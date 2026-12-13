@@ -1,7 +1,12 @@
+import importlib
+import re
+from decimal import Decimal
+
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from bbs.models import InventoryTransaction, Order, OrderLine, Transaction, UserProfile
+from bbs.models import BarSettings, InventoryTransaction, Order, OrderLine, Product, Transaction, UserProfile
 
 CREATE_ORDER = """
 mutation CreateOrder($customerId: ID!, $isExternal: Boolean!, $orderLines: [OrderLineInput!]!) {
@@ -411,3 +416,148 @@ def test_create_user(db, gql_client):  # noqa: ARG001
     assert not res.errors
     assert get_user_model().objects.filter(username="new@example.com").exists()
     assert UserProfile.objects.count() == 1
+
+
+PAY = """
+mutation Pay($customerId: ID!, $isExternal: Boolean!, $orderLines: [OrderLineInput!]!, $method: PaymentMethod) {
+  createOrder(customerId: $customerId, isExternal: $isExternal, orderLines: $orderLines, paymentMethod: $method) {
+    ... on CreateOrderSuccess {
+      order { orderSum bongSum paymentMethod orderlines { amount bonger unitPrice } }
+    }
+    ... on InsufficientFunds { amountLacking }
+    ... on FormErrors { message }
+  }
+}
+"""
+
+
+def pay(gql_client, customer, lines, method=None):
+    variables = {
+        "customerId": str(customer.id) if customer else "external",
+        "isExternal": customer is None,
+        "orderLines": lines,
+        "method": method,
+    }
+    res = gql_client.query(PAY, variables)
+    assert not res.errors
+    return as_numbers(res.data["createOrder"])
+
+
+def as_numbers(value):
+    """The result with amounts as numbers, so "35.0" and "35" compare equal."""
+    if isinstance(value, dict):
+        return {key: as_numbers(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [as_numbers(item) for item in value]
+    if isinstance(value, str) and re.fullmatch(r"-?\d+(\.\d+)?", value):
+        return Decimal(value)
+    return value
+
+
+def test_ekstern_pays_cash_by_default(product, gql_client):
+    result = pay(gql_client, None, [{"productId": product.id, "amount": 2}])
+    assert result["order"] == {
+        "orderSum": 70,
+        "bongSum": 0,
+        "paymentMethod": "KONTANT",
+        "orderlines": [{"amount": 2, "bonger": 0, "unitPrice": 35}],
+    }
+
+
+def test_ekstern_can_pay_by_vipps_but_not_from_a_balance(product, gql_client):
+    assert pay(gql_client, None, [{"productId": product.id, "amount": 1}], "VIPPS")["order"]["paymentMethod"] == "VIPPS"
+    assert "saldo" in pay(gql_client, None, [{"productId": product.id, "amount": 1}], "SALDO")["message"]
+
+
+def test_a_person_paying_by_vipps_keeps_their_balance(user, product, gql_client):
+    result = pay(gql_client, user, [{"productId": product.id, "amount": 1}], "VIPPS")
+    assert result["order"]["paymentMethod"] == "VIPPS"
+    assert result["order"]["orderSum"] == 30  # still the internal price
+    user.profile.refresh_from_db()
+    assert user.profile.balance == 10
+    assert Order.objects.get().customer == user
+
+
+def test_bonger_alone_pay_for_cheap_products(product, gql_client):
+    BarSettings.objects.create(bong_value=50)
+    result = pay(gql_client, None, [{"productId": product.id, "amount": 2, "bonger": 2}], "KONTANT")
+    assert result["order"]["paymentMethod"] == "BONG"
+    assert result["order"]["orderSum"] == 0
+    assert result["order"]["bongSum"] == 70  # what the products cost; no change is given
+
+
+def test_a_bong_pays_up_to_its_value(user, gql_client):
+    BarSettings.objects.create(bong_value=50)
+    pricey = Product.objects.create(name="Julebrygg", sale_price_int=60, sale_price_ext=70)
+    result = pay(gql_client, user, [{"productId": pricey.id, "amount": 2, "bonger": 1}])
+    # 2 x 60, less one bong of 50, from a balance of 10: 60 lacking
+    assert result["amountLacking"] == 60
+
+    user.profile.balance = 100
+    user.profile.save()
+    result = pay(gql_client, user, [{"productId": pricey.id, "amount": 1, "bonger": 1}])
+    assert result["order"] == {
+        "orderSum": 10,
+        "bongSum": 50,
+        "paymentMethod": "SALDO",
+        "orderlines": [{"amount": 1, "bonger": 1, "unitPrice": 60}],
+    }
+    user.profile.refresh_from_db()
+    assert user.profile.balance == 90
+
+
+def test_bonger_are_checked(product, gql_client):
+    assert "bonger" in pay(gql_client, None, [{"productId": product.id, "amount": 1, "bonger": 2}])["message"]
+    assert "bonger" in pay(gql_client, None, [{"productId": product.id, "amount": 1, "bonger": -1}])["message"]
+    assert "Bongene" in pay(gql_client, None, [{"productId": product.id, "amount": 1}], "BONG")["message"]
+    assert "minst 1" in pay(gql_client, None, [{"productId": product.id, "amount": 0}])["message"]
+    assert Order.objects.count() == 0
+
+
+def test_bong_value_setting(gql_client, db):  # noqa: ARG001
+    BarSettings.objects.create(bong_value=60)
+    assert gql_client.query("{ bongValue }").data == {"bongValue": 60}
+
+
+def test_inventory_report_splits_payments(user, product, gql_client):
+    BarSettings.objects.create(bong_value=50)
+    Transaction.objects.create(user=user, amount=100)
+    user.profile.balance = 100
+    user.profile.save()
+    pay(gql_client, user, [{"productId": product.id, "amount": 1}])  # 30 from the balance
+    pay(gql_client, None, [{"productId": product.id, "amount": 1}])  # 35 in cash
+    pay(gql_client, None, [{"productId": product.id, "amount": 2, "bonger": 1}], "VIPPS")  # 35 by Vipps, one bong
+    start_time = timezone.make_naive(timezone.now() - timezone.timedelta(days=1))
+    end_time = timezone.make_naive(timezone.now() + timezone.timedelta(days=1))
+
+    result = gql_client.query(
+        """
+        query Report($startTime: DateTime!, $endTime: DateTime!) {
+          inventoryReport(startTime: $startTime, endTime: $endTime) {
+            orderPurchases balancePurchases cashSales vippsSales bonger bongSum balanceAtEnd
+            products { salesUnits }
+          }
+        }
+        """,
+        {"startTime": start_time.isoformat(), "endTime": end_time.isoformat()},
+    )
+
+    assert not result.errors
+    assert result.data["inventoryReport"] == {
+        "orderPurchases": "100",
+        "balancePurchases": "30",
+        "cashSales": "35",
+        "vippsSales": "35",
+        "bonger": 1,
+        "bongSum": "35",
+        # Deposits of 100, less only what was paid from the balance
+        "balanceAtEnd": "70",
+        "products": [{"salesUnits": 4}],
+    }
+
+
+def test_migration_marks_ekstern_orders_as_cash(user):
+    Order.objects.create(customer=user, order_sum=30)
+    Order.objects.create(order_sum=35)
+    importlib.import_module("bbs.migrations.0006_order_payment_method").ekstern_paid_cash(django_apps, None)
+    assert dict(Order.objects.values_list("order_sum", "payment_method")) == {30: "saldo", 35: "kontant"}

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from enum import Enum
 from typing import TYPE_CHECKING, Annotated
 
 import strawberry
@@ -35,6 +36,14 @@ class Product:
     user_counts: JSON
 
 
+@strawberry.enum(description="How an order was paid. Bonger can also pay part of an order of another kind.")
+class PaymentMethod(Enum):
+    SALDO = models.PaymentMethod.SALDO.value
+    KONTANT = models.PaymentMethod.KONTANT.value
+    VIPPS = models.PaymentMethod.VIPPS.value
+    BONG = models.PaymentMethod.BONG.value
+
+
 @strawberry_django.order_type(models.Order)
 class OrderOrdering:
     created: auto
@@ -45,9 +54,14 @@ class Order:
     id: auto
     customer: Annotated["User", strawberry.lazy(".users")] | None
     order_sum: auto
+    bong_sum: auto
     created: auto
     orderlines: list["OrderLine"]
     is_external: bool
+
+    @strawberry_django.field(only=["payment_method"])
+    def payment_method(self, root: models.Order) -> PaymentMethod:
+        return PaymentMethod(root.payment_method)
 
 
 @strawberry_django.type(models.OrderLine)
@@ -57,6 +71,7 @@ class OrderLine:
     product: Product
     amount: auto
     unit_price: auto
+    bonger: auto
 
 
 @strawberry.type
