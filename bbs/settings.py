@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     "django_extensions",
     "easy_thumbnails",
     "corsheaders",
+    "django_countries",
 ]
 LOCAL_APPS = [
     "bbs",

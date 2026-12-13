@@ -17,6 +17,7 @@ from django.db.models.functions import (
     TruncDay,
     TruncMonth,
 )
+from django_countries.fields import CountryField
 
 EXTERNAL_USER = "Ekstern"
 MAX_DIGITS = 9
@@ -59,6 +60,7 @@ class Product(models.Model):
     description = models.CharField(max_length=256, blank=True)
     volume_liter = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, null=True)
     alcohol_percent = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, null=True)
+    country = CountryField(blank=True, blank_label="(ukjent)", verbose_name="Opprinnelsesland")
     image = models.ImageField(upload_to="products", blank=True)
     barcode = models.CharField(
         max_length=64,

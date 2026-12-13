@@ -15,6 +15,17 @@ type Card {
   user: User!
 }
 
+"""
+A country, by its ISO 3166-1 code, with its name in Norwegian and its flag.
+"""
+type Country {
+  code: String!
+  name: String!
+
+  """The flag as an emoji."""
+  flag: String!
+}
+
 union CreateDepositResponse = CreateDepositSuccess | AboveMaxSaldo | FormErrors
 
 type CreateDepositSuccess {
@@ -236,6 +247,9 @@ type Product {
   wholesaleUnitPrice: Decimal!
   wholesaleValue: Decimal!
   userCounts: JSON!
+
+  """Where the product comes from, if that has been set."""
+  country: Country
 }
 
 input ProductFilter {

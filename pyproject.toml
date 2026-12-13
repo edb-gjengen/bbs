@@ -7,6 +7,7 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "django-cors-headers>=4.9.0,<5",
+    "django-countries>=9.1,<10",
     "django-extensions>=4.1,<5",
     "Django>=6.0,<7",
     "easy-thumbnails>=2.8.1,<3",

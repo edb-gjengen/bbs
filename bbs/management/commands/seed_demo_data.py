@@ -55,6 +55,14 @@ BEERS = (
     ("Lervig Pils", "0.33", "4.7", "30", "40"),
 )
 DEMO_PRODUCTS = BEERS[:6]
+# Where the demo beers come from, as ISO country codes; the rest are Norwegian
+DEMO_COUNTRIES = {"Carlsberg Pilsner": "DK", "Tuborg Grønn": "DK"}
+
+
+def demo_country(name: str) -> str:
+    return DEMO_COUNTRIES.get(name, "NO")
+
+
 DEMO_STOCK = 30
 
 DESCRIPTIONS = (
@@ -204,8 +212,10 @@ class Command(BaseCommand):
         barcodes = self.seed_barcodes()
         cards = self.seed_cards(users)
         pictures = self.seed_pictures()
+        countries = self.seed_countries()
         self.stdout.write(
-            f"Demo barcodes on {barcodes} products, demo cards for {cards} people, and photos for {pictures} products.",
+            f"Demo barcodes on {barcodes} products, demo cards for {cards} people, photos for {pictures} products, "
+            f"and countries for {countries} products.",
         )
 
         self.stdout.write(self.style.SUCCESS("Demo data is ready."))
@@ -304,6 +314,14 @@ class Command(BaseCommand):
                 product.barcode = barcode
                 product.save(update_fields=["barcode"])
             count += 1
+        return count
+
+    @staticmethod
+    def seed_countries() -> int:
+        """Gives each demo beer without a country of origin its own."""
+        count = 0
+        for name, *_ in BEERS:
+            count += Product.objects.filter(name=name, country="").update(country=demo_country(name))
         return count
 
     @staticmethod
@@ -421,6 +439,7 @@ class RandomData:
                     "volume_liter": Decimal(volume),
                     "alcohol_percent": Decimal(alcohol),
                     "description": self.rng.choice(DESCRIPTIONS),
+                    "country": demo_country(name),
                 },
             )
             products.append(product)

@@ -13,6 +13,13 @@ if TYPE_CHECKING:
     from .users import User
 
 
+@strawberry.type(description="A country, by its ISO 3166-1 code, with its name in Norwegian and its flag.")
+class Country:
+    code: str
+    name: str
+    flag: str = strawberry.field(description="The flag as an emoji.")
+
+
 @strawberry_django.filter_type(models.Product)
 class ProductFilter:
     id: auto
@@ -34,6 +41,12 @@ class Product:
     wholesale_value: Decimal
     # FIXME: stricter types
     user_counts: JSON
+
+    @strawberry_django.field(only=["country"], description="Where the product comes from, if that has been set.")
+    def country(self, root: models.Product) -> Country | None:
+        if not root.country:
+            return None
+        return Country(code=root.country.code, name=str(root.country.name), flag=root.country.unicode_flag)
 
 
 @strawberry.enum(description="How an order was paid. Bonger can also pay part of an order of another kind.")

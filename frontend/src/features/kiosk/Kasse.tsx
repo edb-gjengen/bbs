@@ -114,6 +114,7 @@ const Kasse = (): React.JSX.Element => {
             key={product.id}
             name={product.name}
             imageUrl={product.imageUrl}
+            country={product.country}
             price={kr(Number(isExternal ? product.salePriceExt : product.salePriceInt))}
             count={kasse.order.find((line) => line.productId === product.id)?.amount ?? 0}
             onTap={() => kasse.addProduct(product.id)}

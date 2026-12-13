@@ -3,6 +3,11 @@ query allProducts {
     id
     name
     imageUrl
+    country {
+      code
+      name
+      flag
+    }
     barcode
     salePriceExt
     salePriceInt

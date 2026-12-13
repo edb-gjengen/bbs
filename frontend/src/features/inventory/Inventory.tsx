@@ -49,6 +49,7 @@ const Inventory = () => {
             <thead>
               <tr>
                 <th scope="col">Vare</th>
+                <th scope="col">Land</th>
                 <th scope="col">Beholdning</th>
                 <th scope="col">Innkjøpspris</th>
                 <th scope="col">Verdi</th>
@@ -60,6 +61,7 @@ const Inventory = () => {
               {products.map((product) => (
                 <tr key={product.id} className={!product.active ? styles.inactive : undefined}>
                   <td>{product.name}</td>
+                  <td>{product.country && `${product.country.flag} ${product.country.name}`}</td>
                   <td>{product.inventoryAmount}</td>
                   <td>{formatCurrency(Number(product.wholesaleUnitPrice))} kr</td>
                   <td>{formatCurrency(Number(product.wholesaleValue))} kr</td>

@@ -176,3 +176,14 @@ def test_every_demo_beer_has_a_credited_photo():
     for photo in set(DEMO_PHOTOS.values()):
         assert (DEMO_PHOTO_DIR / f"{photo}.jpg").is_file()
         assert f"| {photo}.jpg |" in credit_list
+
+
+@pytest.mark.django_db
+def test_seed_demo_data_sets_countries_but_keeps_ones_set_by_hand():
+    Product.objects.create(name="Aass Bayer", sale_price_int=28, sale_price_ext=38, country="DE")
+    call_command("seed_demo_data", size="small", seed=1, users=2, orders=2)
+
+    countries = dict(Product.objects.values_list("name", "country"))
+    assert countries["Aass Bayer"] == "DE"
+    assert countries["Tuborg Grønn"] == "DK"
+    assert countries["Ringnes Pilsner"] == "NO"

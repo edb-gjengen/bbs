@@ -2,6 +2,10 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
   allProducts {
     id
     name
+    country {
+      name
+      flag
+    }
     active
     inventoryAmount
     updated

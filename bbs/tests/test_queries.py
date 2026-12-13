@@ -68,3 +68,16 @@ def test_saldo_max(gql_client, settings):
     res = gql_client.query("query { saldoMax }")
     assert not res.errors
     assert res.data["saldoMax"] == 750
+
+
+def test_product_country(product, gql_client):
+    query = "{ allProducts { name country { code name flag } } }"
+    assert gql_client.query(query).data["allProducts"] == [{"name": "borg", "country": None}]
+
+    product.country = "DK"
+    product.save()
+    result = gql_client.query(query)
+    assert not result.errors
+    assert result.data["allProducts"] == [
+        {"name": "borg", "country": {"code": "DK", "name": "Danmark", "flag": "\U0001f1e9\U0001f1f0"}}
+    ]

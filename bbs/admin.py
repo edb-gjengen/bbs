@@ -17,8 +17,8 @@ from bbs.models import (
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ["name", "active", "inventory_amount", "barcode"]
-    list_filter = ["active"]
+    list_display = ["name", "country", "active", "inventory_amount", "barcode"]
+    list_filter = ["active", "country"]
     search_fields = ["name", "barcode"]
 
 
