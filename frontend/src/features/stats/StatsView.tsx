@@ -1,8 +1,10 @@
+import type { ErrorLike } from "@apollo/client";
 import clsx from "clsx";
 import React from "react";
 import { NavLink } from "react-router-dom";
 
 import styles from "./Stats.module.css";
+import { GQLError } from "../../components/GQLError";
 
 const navLinkStyles = ({ isActive }: { isActive: boolean }) => clsx(styles.navLink, { [styles.active]: isActive });
 
@@ -33,11 +35,22 @@ export const StatsNav = () => (
   </nav>
 );
 
-export const StatsView = ({ children, loading }: { children: React.ReactNode; loading: boolean }) => (
+export const NoPurchases = () => <p>Ingen kjøp å vise ennå.</p>;
+
+type StatsViewProps = {
+  children: React.ReactNode;
+  loading: boolean;
+  error?: ErrorLike;
+  /** Nothing has been bought, so there is nothing to draw */
+  empty: boolean;
+};
+
+export const StatsView = ({ children, loading, error, empty }: StatsViewProps) => (
   <div className={styles.stats}>
     <h2>Statistikk</h2>
     <StatsNav />
     {loading && <div>Loading...</div>}
-    {!loading && children}
+    {error && <GQLError error={error} />}
+    {!loading && !error && (empty ? <NoPurchases /> : children)}
   </div>
 );

@@ -61,10 +61,10 @@ const OrderBar = ({ data }: { data: OrderDatum[] }) => (
 );
 
 const OrderStats = () => {
-  const { data, loading } = useQuery(OrderStatsDocument);
+  const { data, loading, error } = useQuery(OrderStatsDocument);
 
   return (
-    <StatsView loading={loading}>
+    <StatsView loading={loading} error={error} empty={!data?.orderStats.yearly.length}>
       <h3>Ordre per time</h3>
       <OrderBar
         data={(data?.orderStats?.hourly || []).map((stat: SchemaOrderStatsByTime) => ({

@@ -1,4 +1,4 @@
-import { addMonths, format, parseISO, startOfMonth } from "date-fns";
+import { addMonths, format, parseISO, startOfMonth, subDays } from "date-fns";
 import { Area, AreaChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 
 import { ChartTooltip } from "./ChartTooltip";
@@ -64,6 +64,11 @@ const toChart = (stats: ProductOrderStat[]): { bands: Band[]; rows: Row[] } => {
     if (others.length) values.push(current.slice(shown.length).reduce((sum, value) => sum + value, 0));
     return { date, values, total: values.reduce((sum, value) => sum + value, 0) };
   });
+
+  // An area needs two days to be drawn between. With sales on only one, it rises from nothing the day before.
+  if (rows.length === 1) {
+    rows.unshift({ date: subDays(rows[0].date, 1).getTime(), values: bands.map(() => 0), total: 0 });
+  }
 
   return { bands, rows };
 };

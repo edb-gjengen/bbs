@@ -53,20 +53,28 @@ const renderLabel = ({
 };
 
 const ProductStats = () => {
-  const { data, loading } = useQuery(AllProductStatsDocument, {
+  const { data, loading, error } = useQuery(AllProductStatsDocument, {
     variables: { active: true },
   });
 
+  const products = (data?.allProducts || []).map(({ id, name, userCounts }) => ({
+    id,
+    name,
+    userCounts: userCounts as UserCount[],
+  }));
+  const sold = products.filter((product) => product.userCounts.length);
+  const unsold = products.filter((product) => !product.userCounts.length);
+
   return (
-    <StatsView loading={loading}>
+    <StatsView loading={loading} error={error} empty={!sold.length}>
       <div className={styles.products}>
-        {(data?.allProducts || []).map((product) => (
+        {sold.map((product) => (
           <div key={product.id}>
             {product.name}
             <div className={styles.productChart}>
               <PieChart responsive style={chartStyle} margin={{ top: 30, right: 50, bottom: 30, left: 50 }}>
                 <Pie
-                  data={product.userCounts as UserCount[]}
+                  data={product.userCounts}
                   dataKey="count"
                   nameKey="name"
                   outerRadius="80%"
@@ -78,7 +86,7 @@ const ProductStats = () => {
                   content={({ active, payload }) => {
                     const entry = payload[0];
                     if (!active || !entry) return null;
-                    const index = (product.userCounts as UserCount[]).findIndex((uc) => uc.name === entry.name);
+                    const index = product.userCounts.findIndex((uc) => uc.name === entry.name);
                     return <ChartTooltip rows={[{ name: entry.name, value: entry.value, color: chartColor(index) }]} />;
                   }}
                 />
@@ -87,6 +95,16 @@ const ProductStats = () => {
           </div>
         ))}
       </div>
+      {unsold.length > 0 && (
+        <section>
+          <h3>Ikke solgt ennå</h3>
+          <ul className={styles.unsold}>
+            {unsold.map((product) => (
+              <li key={product.id}>{product.name}</li>
+            ))}
+          </ul>
+        </section>
+      )}
     </StatsView>
   );
 };
