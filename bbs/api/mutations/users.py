@@ -4,6 +4,7 @@ import strawberry
 import strawberry_django
 from django.contrib.auth.models import User as DjangoUser
 from django.db import transaction
+from graphql import GraphQLError
 from strawberry import ID, Info, auto
 
 from bbs import models
@@ -24,6 +25,10 @@ class UserInput:
 @strawberry.mutation
 @transaction.atomic
 def register_mutation(input: UserInput) -> User:  # noqa: A002
+    # The email is also the username, which has to be unique
+    if DjangoUser.objects.filter(username__iexact=input.email).exists():
+        message = "Det finnes allerede en person med denne e-posten."
+        raise GraphQLError(message, extensions={"code": "EMAIL_TAKEN"})
     user = DjangoUser.objects.create_user(
         first_name=input.first_name,
         last_name=input.last_name,

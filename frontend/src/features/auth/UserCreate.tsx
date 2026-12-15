@@ -1,48 +1,75 @@
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { useMutation } from "@apollo/client/react";
-import { SubmitHandler, useForm } from "react-hook-form";
+import React, { useState } from "react";
 
 import styles from "./UserCreate.module.css";
+import { useToast } from "../../hooks/useToast";
 import { CreateUserDocument } from "../../types";
 
-type FormValues = {
-  firstName: string;
-  lastName: string;
-  email: string;
-};
+const EMPTY = { firstName: "", lastName: "", email: "" };
+
+const emailTaken = (error: unknown) =>
+  CombinedGraphQLErrors.is(error) && error.errors.some(({ extensions }) => extensions?.code === "EMAIL_TAKEN");
 
 const UserCreate = () => {
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<FormValues>();
-  const [createUser, { loading: creating }] = useMutation(CreateUserDocument);
+  const [person, setPerson] = useState(EMPTY);
+  /** Whether to point out the empty fields: not before someone has tried to submit the form. */
+  const [checked, setChecked] = useState(false);
+  const [createUser, { loading: creating }] = useMutation(CreateUserDocument, {
+    // So that the new person is there to choose on the other pages
+    update: (cache) => {
+      cache.evict({ fieldName: "allUsers" });
+    },
+  });
+  const { showToast } = useToast();
 
-  const onSubmit: SubmitHandler<FormValues> = async (data) => {
-    try {
-      await createUser({ variables: data });
-    } catch (err) {
-      console.error("woops", err);
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const firstName = person.firstName.trim();
+    const lastName = person.lastName.trim();
+    const email = person.email.trim();
+    if (!firstName || !lastName || !email) {
+      setChecked(true);
       return;
     }
-    reset();
+    try {
+      await createUser({ variables: { firstName, lastName, email } });
+    } catch (error) {
+      console.error("Creating a person failed", error);
+      showToast(
+        emailTaken(error)
+          ? "Det finnes allerede en person med denne e-posten."
+          : "Kunne ikke opprette personen. Prøv igjen.",
+        "danger",
+      );
+      return;
+    }
+    showToast(`${firstName} ${lastName} er opprettet.`);
+    setPerson(EMPTY);
+    setChecked(false);
   };
+
+  const field = (name: keyof typeof EMPTY, label: string, type = "text") => (
+    <label>
+      {label}
+      <input
+        name={name}
+        type={type}
+        value={person[name]}
+        onChange={(event) => setPerson({ ...person, [name]: event.target.value })}
+      />
+      {checked && !person[name].trim() && <span>Må fylles ut.</span>}
+    </label>
+  );
 
   return (
     <div>
       <h2>Opprett ny</h2>
-      <form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
-        <label>Fornavn</label>
-        <input {...register("firstName", { required: true })} />
-        {errors.firstName && <span>This field is required</span>}
-        <label>Etternavn</label>
-        <input {...register("lastName", { required: true })} />
-        {errors.lastName && <span>This field is required</span>}
-        <label>E-post</label>
-        <input type="email" {...register("email", { required: true })} />
-        {errors.email && <span>This field is required</span>}
-        <input type="submit" disabled={creating} className="btn-primary" />
+      <form onSubmit={onSubmit} className={styles.form}>
+        {field("firstName", "Fornavn")}
+        {field("lastName", "Etternavn")}
+        {field("email", "E-post", "email")}
+        <input type="submit" value="Opprett" disabled={creating} className="btn-primary" />
       </form>
     </div>
   );

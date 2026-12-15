@@ -419,6 +419,15 @@ def test_create_user(db, gql_client):  # noqa: ARG001
     assert UserProfile.objects.count() == 1
 
 
+def test_create_user_with_an_email_in_use(user, gql_client):
+    for email in (user.username, user.username.upper()):
+        res = gql_client.query(
+            CREATE_USER, {"input": {"email": email, "firstName": "New", "lastName": "User"}}, assert_no_errors=False
+        )
+        assert res.errors[0]["extensions"]["code"] == "EMAIL_TAKEN"
+    assert get_user_model().objects.count() == 1
+
+
 PAY = """
 mutation Pay($customerId: ID!, $isExternal: Boolean!, $orderLines: [OrderLineInput!]!, $method: PaymentMethod) {
   createOrder(customerId: $customerId, isExternal: $isExternal, orderLines: $orderLines, paymentMethod: $method) {
