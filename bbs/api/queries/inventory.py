@@ -5,6 +5,7 @@ import strawberry
 import strawberry_django
 from django.db.models import F, Sum
 from django.utils import timezone
+from strawberry import ID
 
 from bbs import models
 from bbs.api.types.inventory import (
@@ -28,6 +29,12 @@ class InventoryQueries:
         pagination=True,
         ordering=InventoryTransactionOrdering,
     )
+
+    @strawberry.field(description="The last time a product was bought at a price, to compare a new purchase with.")
+    def last_purchase(self, product_id: ID) -> InventoryTransaction | None:
+        # Corrections take from the stock, or add to it for free
+        purchases = models.InventoryTransaction.objects.filter(product_id=product_id, amount__gt=0, unit_price__gt=0)
+        return purchases.order_by("-created", "-pk").first()
 
     @strawberry.field
     def inventory_report(self, start_time: datetime, end_time: datetime) -> InventoryReport:

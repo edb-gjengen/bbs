@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import styles from "./Inventory.module.css";
+import { perPack } from "./purchase";
 import { GQLError } from "../../components/GQLError";
 import { InventoryPageDocument } from "../../types";
 import { formatCurrency } from "../../utils/currency";
@@ -93,7 +94,15 @@ const Inventory = () => {
                   <td>{formatTime(transaction.created)}</td>
                   <td>{transaction.product.name}</td>
                   <td>{transaction.amount}</td>
-                  <td>{formatCurrency(Number(transaction.unitPrice))} kr</td>
+                  <td>
+                    {formatCurrency(Number(transaction.unitPrice))} kr
+                    {transaction.packSize > 1 && (
+                      <small className={styles.packPrice}>
+                        {formatCurrency(Number(transaction.unitPrice) * transaction.packSize)} kr{" "}
+                        {perPack(transaction.packSize)}
+                      </small>
+                    )}
+                  </td>
                   <td>
                     {transaction.user.firstName} {transaction.user.lastName}
                   </td>

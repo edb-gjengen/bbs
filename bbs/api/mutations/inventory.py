@@ -15,9 +15,10 @@ from bbs.api.types.shop import Product
 @strawberry.input
 class InventoryTransactionInput:
     product_id: ID
-    amount: int
+    amount: int = strawberry.field(description="Units, not packs.")
     unit_price: Decimal
     comment: str = ""
+    pack_size: int = strawberry.field(default=1, description="How many units came in each pack, 1 if bought singly.")
 
 
 @strawberry.type
@@ -48,12 +49,17 @@ def create_inventory_transaction(
         message = "Velg et produkt."
         return FormErrors(message=message, fields=[FieldError(field="product_id", message=message)])
 
+    if data.pack_size < 1:
+        message = "En pakke må ha minst én enhet."
+        return FormErrors(message=message, fields=[FieldError(field="pack_size", message=message)])
+
     product.adjust_inventory(data.amount)
     inventory_transaction = models.InventoryTransaction.objects.create(
         user=user,
         product=product,
         amount=data.amount,
         unit_price=data.unit_price,
+        pack_size=data.pack_size,
         comment=data.comment,
     )
     return CreateInventoryTransactionSuccess(inventory_transaction=inventory_transaction)

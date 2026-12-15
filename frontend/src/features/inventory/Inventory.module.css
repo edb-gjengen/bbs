@@ -50,6 +50,59 @@
   min-height: 6rem;
 }
 
+/* Inputs with more than a label and a field */
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.packSizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.packSizes input {
+  width: 6rem;
+}
+
+.packSizes .chosen {
+  border-color: var(--sun);
+  color: var(--text);
+}
+
+.form p {
+  margin: 0;
+}
+
+.lastPrice {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* What will be registered, to check against the receipt */
+.check {
+  display: grid;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgb(35, 15, 41);
+  gap: 0.35rem;
+}
+
+.check.suspicious {
+  border: 2px solid var(--sun-end);
+}
+
+.suspicious p:last-child {
+  color: var(--sun-end);
+  font-weight: bold;
+}
+
+.packPrice {
+  display: block;
+  opacity: 0.75;
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;

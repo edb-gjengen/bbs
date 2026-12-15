@@ -85,6 +85,12 @@ On the till, run `bin/kasse` (after `sudo bin/setup-readers --url SITE`). It ope
 
 To see and try it without the till, open **`/kasse/simulator`** on any computer: both screens side by side at their real sizes (scaled down on smaller screens), working together like on the till. Below them you can type a code and send it to the kasse as a test scan, as a barcode or as a card (the demo cards are `DE300001` and up), and connected readers work too while the kasse has focus. Each touch or click on the kasse shows as a fading ring, for screen recordings (turn it off with "Vis berøringer"); for touch without a touchscreen, turn on device emulation in the browser's developer tools.
 
+## Registering purchases
+
+**Registrer varetransaksjon** (on the Varebeholdning page) takes prices the way the receipt has them. For beer bought in six-packs, choose 6-pk, then enter the number of packs and the price of one pack; BBS works out the number of units and the price of each, and shows the total to compare with the receipt. Any other pack size can be typed, and Enkeltvis is for single units.
+
+When a product is chosen, the form shows what it cost last time, per unit and per pack, and starts with the same pack size. It says how much the new price differs, and warns when it's more than 25 % off, which usually means a pack's price was entered as a unit's. The warning doesn't stop you from registering it.
+
 ## Menu screen
 
 `/meny` (Menyskjerm in the Admin menu) is a menu for people to look at, on a screen on the wall, in landscape or portrait. It lists the products that are for sale (active), cheapest first, with the country's flag, an icon for what it's served in, volume, alcohol and the external price. It picks the number of columns and the text size so that everything fits, since nobody can scroll it.

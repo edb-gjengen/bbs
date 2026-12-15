@@ -72,6 +72,7 @@ DEMO_PRODUCTS = (
 DEMO_INTERNAL_SHARE = Decimal("0.8")
 
 DEMO_STOCK = 30
+DEMO_PACK_SIZE = 6
 
 # user index, days ago, (product name, amount) lines
 DEMO_ORDERS = (
@@ -250,6 +251,7 @@ class Command(BaseCommand):
                     comment="Demo opening stock",
                     amount=DEMO_STOCK,
                     unit_price=sale_price_int * Decimal("0.6"),
+                    pack_size=DEMO_PACK_SIZE,
                 )
         return products
 

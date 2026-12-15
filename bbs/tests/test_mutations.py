@@ -561,3 +561,59 @@ def test_migration_marks_ekstern_orders_as_cash(user):
     Order.objects.create(order_sum=35)
     importlib.import_module("bbs.migrations.0006_order_payment_method").ekstern_paid_cash(django_apps, None)
     assert dict(Order.objects.values_list("order_sum", "payment_method")) == {30: "saldo", 35: "kontant"}
+
+
+REGISTER_PURCHASE = """
+    mutation CreateInventoryTransaction($data: InventoryTransactionInput!) {
+      createInventoryTransaction(data: $data) {
+        __typename
+        ... on FormErrors { message }
+      }
+    }
+"""
+LAST_PURCHASE = "query($id: ID!) { lastPurchase(productId: $id) { amount unitPrice packSize } }"
+
+
+def test_pack_price_survives_being_stored_per_unit(product, user, gql_client, client):
+    client.force_login(user)
+    # Two six-packs at 119.90
+    data = {"productId": str(product.id), "amount": 12, "unitPrice": "19.9833", "packSize": 6}
+    result = gql_client.query(REGISTER_PURCHASE, variables={"data": data})
+    assert result.data["createInventoryTransaction"]["__typename"] == "CreateInventoryTransactionSuccess"
+
+    product.refresh_from_db()
+    assert product.inventory_amount == 12
+    purchase = gql_client.query(LAST_PURCHASE, variables={"id": str(product.id)}).data["lastPurchase"]
+    assert (purchase["amount"], purchase["packSize"]) == (12, 6)
+    assert round(float(purchase["unitPrice"]) * purchase["packSize"], 2) == 119.90
+
+
+def test_purchase_without_pack_size_is_of_single_units(product, user, gql_client, client):
+    client.force_login(user)
+    data = {"productId": str(product.id), "amount": 3, "unitPrice": "12.5"}
+    gql_client.query(REGISTER_PURCHASE, variables={"data": data})
+    assert InventoryTransaction.objects.get().pack_size == 1
+
+
+def test_pack_size_must_be_positive(product, user, gql_client, client):
+    client.force_login(user)
+    data = {"productId": str(product.id), "amount": 3, "unitPrice": "12.5", "packSize": 0}
+    result = gql_client.query(REGISTER_PURCHASE, variables={"data": data})
+    assert result.data["createInventoryTransaction"]["message"] == "En pakke må ha minst én enhet."
+    product.refresh_from_db()
+    assert product.inventory_amount == 0
+
+
+def test_last_purchase_skips_corrections_and_other_products(product, user, gql_client):
+    def last_purchase():
+        return gql_client.query(LAST_PURCHASE, variables={"id": str(product.id)}).data["lastPurchase"]
+
+    other = Product.objects.create(name="other", sale_price_ext=35, sale_price_int=30)
+    InventoryTransaction.objects.create(user=user, product=other, amount=6, unit_price=99)
+    assert last_purchase() is None
+
+    InventoryTransaction.objects.create(user=user, product=product, amount=6, unit_price=10)
+    InventoryTransaction.objects.create(user=user, product=product, amount=24, unit_price=11, pack_size=24)
+    InventoryTransaction.objects.create(user=user, product=product, amount=-2, unit_price=50)
+    InventoryTransaction.objects.create(user=user, product=product, amount=2, unit_price=0)
+    assert (last_purchase()["amount"], last_purchase()["packSize"]) == (24, 24)

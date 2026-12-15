@@ -1,0 +1,9 @@
+query lastPurchase($productId: ID!) {
+  lastPurchase(productId: $productId) {
+    id
+    created
+    amount
+    unitPrice
+    packSize
+  }
+}

@@ -17,6 +17,7 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
     created
     amount
     unitPrice
+    packSize
     comment
     product {
       name

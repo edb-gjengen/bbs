@@ -1,14 +1,42 @@
 import { useMutation, useQuery } from "@apollo/client/react";
+import clsx from "clsx";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import styles from "./Inventory.module.css";
+import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 import { GQLError } from "../../components/GQLError";
 import { useToast } from "../../hooks/useToast";
-import { CreateInventoryTransactionDocument, InventoryProductsDocument } from "../../types";
+import { CreateInventoryTransactionDocument, InventoryProductsDocument, LastPurchaseDocument } from "../../types";
+import type { LastPurchaseQuery } from "../../types";
 import { djangoUrl } from "../../utils/api";
+import { formatCurrency } from "../../utils/currency";
+import { formatDate } from "../../utils/time";
 
 const LOGIN_URL = djangoUrl("/accounts/login/?next=/inventory/add");
+
+const kr = (value: number) => `${formatCurrency(value)} kr`;
+
+type LastPurchase = NonNullable<LastPurchaseQuery["lastPurchase"]>;
+
+/** What the product cost last time, per unit and per pack, to check a new price against. */
+const LastPrice = ({ last, packSize }: { last: LastPurchase; packSize: number }) => {
+  const unitPrice = Number(last.unitPrice);
+  // In the packs being bought now, or else the ones it came in then
+  const size = packSize > 1 ? packSize : last.packSize;
+  return (
+    <p className={styles.lastPrice}>
+      Forrige pris: <strong>{kr(unitPrice)} per stk</strong>
+      {size > 1 && (
+        <>
+          {" "}
+          · <strong>{`${kr(unitPrice * size)} ${perPack(size)}`}</strong>
+        </>
+      )}{" "}
+      ({last.amount} stk, {formatDate(last.created)})
+    </p>
+  );
+};
 
 const InventoryAdd = () => {
   const navigate = useNavigate();
@@ -17,29 +45,51 @@ const InventoryAdd = () => {
   const [createInventoryTransaction, { loading: saving }] = useMutation(CreateInventoryTransactionDocument);
   const [productId, setProductId] = useState("");
   const [amount, setAmount] = useState("");
-  const [unitPrice, setUnitPrice] = useState("");
+  const [packPrice, setPackPrice] = useState("");
+  /** Null until it's chosen: then it's the size of the last purchase's packs. */
+  const [chosenPackSize, setChosenPackSize] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const products = data?.allProducts || [];
+  // Always from the server, so a purchase registered a moment ago counts
+  const { data: lastData, loading: lastLoading } = useQuery(LastPurchaseDocument, {
+    variables: { productId },
+    skip: !productId,
+    fetchPolicy: "network-only",
+  });
+  const last = (productId && lastData?.lastPurchase) || null;
+
+  const packSize = chosenPackSize ?? String(last?.packSize ?? 1);
+  const inPacks = Number(packSize) > 1;
+  const purchase = purchaseFromPacks(packSize, amount, packPrice);
+  const comparison =
+    purchase && purchase.units > 0 && last ? comparePrice(purchase.unitPrice, Number(last.unitPrice)) : null;
+
+  const chooseProduct = (id: string) => {
+    setProductId(id);
+    setChosenPackSize(null);
+  };
 
   if (loading) return <div>Loading...</div>;
   if (error) return <GQLError error={error} />;
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!purchase) return;
     try {
       const result = await createInventoryTransaction({
         variables: {
           data: {
             productId,
-            amount: Number(amount),
-            unitPrice,
+            amount: purchase.units,
+            unitPrice: unitPriceForApi(purchase.unitPrice),
+            packSize: Number(packSize),
             comment,
           },
         },
       });
       const response = result.data?.createInventoryTransaction;
       if (response?.__typename === "CreateInventoryTransactionSuccess") {
-        showToast(`Registrerte ${amount} stk ${response.inventoryTransaction.product.name}.`);
+        showToast(`Registrerte ${purchase.units} stk ${response.inventoryTransaction.product.name}.`);
         navigate("/inventory");
       } else if (response?.__typename === "FormErrors") {
         showToast(response.message, "danger");
@@ -63,7 +113,7 @@ const InventoryAdd = () => {
       <form className={styles.form} onSubmit={onSubmit}>
         <label>
           Vare
-          <select required value={productId} onChange={(event) => setProductId(event.target.value)}>
+          <select required value={productId} onChange={(event) => chooseProduct(event.target.value)}>
             <option value="">Velg vare</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
@@ -72,20 +122,66 @@ const InventoryAdd = () => {
             ))}
           </select>
         </label>
+        {last && <LastPrice last={last} packSize={Number(packSize)} />}
+        {productId && !last && !lastLoading && <p className={styles.lastPrice}>Ingen tidligere pris på denne varen.</p>}
+        <div className={styles.field}>
+          <label htmlFor="pack-size">Enheter per pakke</label>
+          <div className={styles.packSizes}>
+            <input
+              id="pack-size"
+              required
+              type="number"
+              min="1"
+              step="1"
+              value={packSize}
+              onChange={(event) => setChosenPackSize(event.target.value)}
+            />
+            {COMMON_PACK_SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                className={clsx({ [styles.chosen]: Number(packSize) === size })}
+                aria-pressed={Number(packSize) === size}
+                onClick={() => setChosenPackSize(String(size))}
+              >
+                {size === 1 ? "Enkeltvis" : `${size}-pk`}
+              </button>
+            ))}
+          </div>
+        </div>
         <label>
-          Antall
+          {inPacks ? "Antall pakker" : "Antall"}
           <input required type="number" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} />
         </label>
         <label>
-          Innkjøpspris per enhet (kr)
+          Innkjøpspris {perPack(Number(packSize))} (kr)
           <input
             required
-            step="0.1"
+            step="0.01"
             type="number"
-            value={unitPrice}
-            onChange={(event) => setUnitPrice(event.target.value)}
+            value={packPrice}
+            onChange={(event) => setPackPrice(event.target.value)}
           />
         </label>
+        {purchase && (
+          <div className={clsx(styles.check, { [styles.suspicious]: comparison?.suspicious })} role="status">
+            <p>
+              <strong>
+                {purchase.units} stk à {kr(purchase.unitPrice)}
+              </strong>{" "}
+              · totalt {kr(purchase.total)}
+            </p>
+            {comparison && (
+              <p>
+                {comparison.percent === 0
+                  ? "Samme pris som sist."
+                  : `${Math.abs(comparison.percent)} % ${comparison.percent > 0 ? "dyrere" : "billigere"} enn sist.`}
+                {comparison.suspicious &&
+                  ` Sjekk at prisen gjelder ${perPack(Number(packSize)).replace("per ", "én ")}.`}
+              </p>
+            )}
+          </div>
+        )}
         <label>
           Kommentar
           <textarea value={comment} onChange={(event) => setComment(event.target.value)} />

@@ -32,6 +32,7 @@ class InventoryTransaction:
     product: Annotated["Product", strawberry.lazy(".shop")]
     amount: auto
     unit_price: auto
+    pack_size: auto
     comment: auto
     created: auto
 

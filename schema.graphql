@@ -123,15 +123,21 @@ type InventoryTransaction {
   product: Product!
   amount: Int!
   unitPrice: Decimal!
+  packSize: Int!
   comment: String!
   created: DateTime!
 }
 
 input InventoryTransactionInput {
   productId: ID!
+
+  """Units, not packs."""
   amount: Int!
   unitPrice: Decimal!
   comment: String! = ""
+
+  """How many units came in each pack, 1 if bought singly."""
+  packSize: Int! = 1
 }
 
 input InventoryTransactionOrdering @oneOf {
@@ -285,6 +291,11 @@ enum ProductType {
 type Query {
   transactionList(ordering: [TransactionOrdering!]! = [], pagination: OffsetPaginationInput): [Transaction!]!
   inventoryTransactionList(ordering: [InventoryTransactionOrdering!]! = [], pagination: OffsetPaginationInput): [InventoryTransaction!]!
+
+  """
+  The last time a product was bought at a price, to compare a new purchase with.
+  """
+  lastPurchase(productId: ID!): InventoryTransaction
   inventoryReport(startTime: DateTime!, endTime: DateTime!): InventoryReport!
   allProducts(filters: ProductFilter): [Product!]!
   allOrders: [Order!]!

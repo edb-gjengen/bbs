@@ -24,6 +24,8 @@ MAX_DIGITS = 9
 DECIMAL_PLACES = 1
 # Bottles come in 0.275 l and cans in 0.187 l
 VOLUME_DECIMAL_PLACES = 3
+# A pack's price divided by its units, exact enough that multiplying gives the pack's price back
+PURCHASE_DECIMAL_PLACES = 4
 
 
 def _format_counts(per_user):
@@ -327,9 +329,17 @@ class InventoryTransaction(models.Model):
         verbose_name="Produkt",
     )
     # FIXME: rename to quantity
-    amount = models.IntegerField(verbose_name="Antall")
+    amount = models.IntegerField(verbose_name="Antall", help_text="Antall enheter, ikke pakker.")
     # FIXME: rename to price
-    unit_price = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="Enhetspris")
+    unit_price = models.DecimalField(
+        max_digits=MAX_DIGITS, decimal_places=PURCHASE_DECIMAL_PLACES, verbose_name="Enhetspris"
+    )
+    pack_size = models.PositiveIntegerField(
+        default=1,
+        validators=[MinValueValidator(1)],
+        verbose_name="Enheter per pakke",
+        help_text="6 for en sekspakning. Antall og enhetspris gjelder likevel én enhet.",
+    )
     comment = models.TextField(verbose_name="Kommentar", blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
