@@ -228,3 +228,43 @@ def test_set_barcode_replace_moves_it(product, staff_gql):
 def test_set_barcode_unknown_product(db, staff_gql):  # noqa: ARG001
     assert set_barcode(staff_gql, "999", "1234")["fields"] == [{"field": "product_id"}]
     assert set_barcode(staff_gql, "nope", "1234")["fields"] == [{"field": "product_id"}]
+
+
+CREATE_WITH_CARD = """
+mutation Create($input: UserInput!, $cardUid: String!, $cardLabel: String!) {
+  createUser(input: $input, cardUid: $cardUid, cardLabel: $cardLabel) { id firstName }
+}
+"""
+
+
+def create_with_card(client, uid, label=""):
+    person = {"email": "new@example.com", "firstName": "New", "lastName": "Person"}
+    return client.query(CREATE_WITH_CARD, {"input": person, "cardUid": uid, "cardLabel": label}, assert_no_errors=False)
+
+
+def test_create_user_with_card(staff_gql):
+    res = create_with_card(staff_gql, "04:a2:3b:c1", " Studentkort ")
+    assert not res.errors
+    card = Card.objects.get()
+    assert card.uid == "04A23BC1"
+    assert card.label == "Studentkort"
+    assert str(card.user_id) == res.data["createUser"]["id"]
+
+
+def test_create_user_without_card_needs_no_login(db, gql_client):  # noqa: ARG001
+    assert not create_with_card(gql_client, " ").errors
+    assert DjangoUser.objects.filter(username="new@example.com").exists()
+    assert not Card.objects.exists()
+
+
+def test_create_user_with_card_requires_staff(db, gql_client):  # noqa: ARG001
+    assert create_with_card(gql_client, "04a23bc1").errors[0]["extensions"]["code"] == "STAFF_ONLY"
+    assert not DjangoUser.objects.exists()
+
+
+def test_create_user_with_a_taken_card_creates_nobody(user, staff_gql):
+    Card.objects.create(uid="04A23BC1", user=user)
+    error = create_with_card(staff_gql, "04a23bc1").errors[0]
+    assert error["extensions"]["code"] == "CARD_TAKEN"
+    assert "Test User" in error["message"]
+    assert not DjangoUser.objects.filter(username="new@example.com").exists()

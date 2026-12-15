@@ -142,7 +142,7 @@ const Cards = (): React.JSX.Element => {
           </select>
         </label>
         <label>
-          Beskrivelse (valgfri)
+          Beskrivelse (valgfritt)
           <input
             value={label}
             onChange={(event) => setLabel(event.target.value)}

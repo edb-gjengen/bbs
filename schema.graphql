@@ -166,7 +166,11 @@ type Mutation {
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
   createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
-  createUser(input: UserInput!): User!
+
+  """
+  Create a person, with their card if card_uid is given. Only staff may register cards. When the card can't be registered, the person isn't created either.
+  """
+  createUser(input: UserInput!, cardUid: String! = "", cardLabel: String! = ""): User!
 
   """Connect a card to a person. Staff only."""
   registerCard(uid: String!, userId: ID!, label: String! = ""): RegisterCardResponse!

@@ -13,3 +13,7 @@
   display: grid;
   gap: 0.35rem;
 }
+
+.form input:disabled {
+  opacity: 0.5;
+}

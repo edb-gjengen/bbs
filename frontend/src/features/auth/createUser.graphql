@@ -1,5 +1,15 @@
-mutation CreateUser($firstName: String!, $lastName: String!, $email: String!) {
-  createUser(input: {firstName: $firstName, lastName: $lastName, email: $email}) {
+mutation CreateUser(
+  $firstName: String!
+  $lastName: String!
+  $email: String!
+  $cardUid: String! = ""
+  $cardLabel: String! = ""
+) {
+  createUser(
+    input: { firstName: $firstName, lastName: $lastName, email: $email }
+    cardUid: $cardUid
+    cardLabel: $cardLabel
+  ) {
     id
     firstName
     lastName

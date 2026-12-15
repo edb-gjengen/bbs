@@ -22,13 +22,35 @@ class UserInput:
     last_name: auto
 
 
-@strawberry.mutation
+def _card_taken(uid: str) -> str | None:
+    """Why the card can't be registered, if it already is. The uid has to be normalized."""
+    existing = models.Card.objects.select_related("user").filter(uid=uid).first()
+    if not existing:
+        return None
+    owner = existing.user.get_full_name() or existing.user.get_username()
+    return f"Kortet er allerede registrert på {owner}. Fjern det først."
+
+
+def _refusal(code: str, message: str) -> GraphQLError:
+    return GraphQLError(message, extensions={"code": code})
+
+
+@strawberry.mutation(
+    description="Create a person, with their card if card_uid is given. Only staff may register cards. "
+    "When the card can't be registered, the person isn't created either."
+)
 @transaction.atomic
-def register_mutation(input: UserInput) -> User:  # noqa: A002
+def register_mutation(info: Info, input: UserInput, card_uid: str = "", card_label: str = "") -> User:  # noqa: A002
     # The email is also the username, which has to be unique
     if DjangoUser.objects.filter(username__iexact=input.email).exists():
-        message = "Det finnes allerede en person med denne e-posten."
-        raise GraphQLError(message, extensions={"code": "EMAIL_TAKEN"})
+        raise _refusal("EMAIL_TAKEN", "Det finnes allerede en person med denne e-posten.")
+    card_uid = models.normalize_scan(card_uid)
+    if card_uid:
+        if not is_staff(info):
+            raise _refusal("STAFF_ONLY", STAFF_ONLY_MESSAGE)
+        if taken := _card_taken(card_uid):
+            raise _refusal("CARD_TAKEN", taken)
+
     user = DjangoUser.objects.create_user(
         first_name=input.first_name,
         last_name=input.last_name,
@@ -36,6 +58,8 @@ def register_mutation(input: UserInput) -> User:  # noqa: A002
         username=input.email,
     )
     models.UserProfile.objects.create(user=user)
+    if card_uid:
+        models.Card.objects.create(uid=card_uid, user=user, label=card_label.strip())
     return user
 
 
@@ -66,10 +90,8 @@ def register_card(info: Info, uid: str, user_id: ID, label: str = "") -> Registe
     except DjangoUser.DoesNotExist, ValueError:
         return _form_error("user_id", "Velg hvem kortet tilhører.")
 
-    existing = models.Card.objects.select_related("user").filter(uid=uid).first()
-    if existing:
-        owner = existing.user.get_full_name() or existing.user.get_username()
-        return _form_error("uid", f"Kortet er allerede registrert på {owner}. Fjern det først.")
+    if taken := _card_taken(uid):
+        return _form_error("uid", taken)
 
     card = models.Card.objects.create(uid=uid, user=user, label=label.strip())
     return RegisterCardSuccess(card=card)

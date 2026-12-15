@@ -48,7 +48,7 @@ mise run test
 BBS works with a barcode reader and an NFC/RFID card reader, and fully without them. In the register, a scanned barcode adds the product to the order and a scanned card selects the person buying. "Ekstern" and clicking a name still work as before. On the deposit page a card selects the person.
 
 - **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one in the admin with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
-- **Cards** are linked to people on the **Kort** page (`/cards`), which needs a login with staff status. Scan the card, pick the person, save. A person can have several cards. Cards can also be managed in the Django admin.
+- **Cards** are linked to people on the **Kort** page (`/cards`), which needs a login with staff status. Scan the card, pick the person, save. A new person can get their card right away, in the form for creating them. A person can have several cards. Cards can also be managed in the Django admin.
 - **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, in the Admin menu). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.
 
 Each reader uses one of these drivers (`frontend/src/scanner/drivers/`):
