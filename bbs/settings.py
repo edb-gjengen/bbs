@@ -23,8 +23,6 @@ LANGUAGE_CODE = "nb"
 USE_I18N = True
 USE_TZ = True
 
-SITE_ID = 1
-
 # Media and uploads
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")  # noqa: PTH118
 MEDIA_URL = "/media/"
@@ -80,7 +78,6 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
-    "django.contrib.sites",
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.admin",
