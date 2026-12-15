@@ -16,3 +16,6 @@ static/index.html
 .python-version
 .env
 .coverage
+
+# Database dumps hold real people and balances
+*.sql.gz
