@@ -1,5 +1,4 @@
-import { addMonths, format, parseISO, startOfMonth, subDays } from "date-fns";
-import { nb } from "date-fns/locale/nb";
+import { format, parseISO, subDays } from "date-fns";
 import { Area, AreaChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 
 import { ChartTooltip } from "./ChartTooltip";
@@ -13,6 +12,7 @@ import {
   chartColors,
   otherColor,
 } from "./chartTheme";
+import { dateTicks } from "./dateTicks";
 
 type ProductOrderStat = {
   productName: string;
@@ -74,27 +74,12 @@ const toChart = (stats: ProductOrderStat[]): { bands: Band[]; rows: Row[] } => {
   return { bands, rows };
 };
 
-// A tick on the first of each month, so each month is labelled once. Spans too short to have
-// two of them get Recharts' own ticks, labelled with the full date.
-const monthTicks = (rows: Row[]): number[] | undefined => {
-  if (!rows.length) return undefined;
-  const ticks = [];
-  for (
-    let month = startOfMonth(addMonths(rows[0].date, 1));
-    month.getTime() <= rows[rows.length - 1].date;
-    month = addMonths(month, 1)
-  ) {
-    ticks.push(month.getTime());
-  }
-  return ticks.length >= 2 ? ticks : undefined;
-};
-
 const percent = (value: number, total: number) => `${total ? Math.round((value / total) * 100) : 0} %`;
 
 // Total units sold over time, stacked by product, so each band's thickness is that product's share
 export const PurchasesOverTimeChart = ({ stats }: { stats: ProductOrderStat[] }) => {
   const { bands, rows } = toChart(stats);
-  const ticks = monthTicks(rows);
+  const dates = rows.length ? dateTicks(rows[0].date, rows[rows.length - 1].date) : undefined;
   return (
     <AreaChart responsive style={chartStyle} data={rows} margin={{ top: 20, right: 30, bottom: 30, left: 10 }}>
       <CartesianGrid stroke={gridStroke} />
@@ -104,8 +89,11 @@ export const PurchasesOverTimeChart = ({ stats }: { stats: ProductOrderStat[] })
         type="number"
         scale="time"
         domain={["dataMin", "dataMax"]}
-        ticks={ticks}
-        tickFormatter={(date: number) => format(date, ticks ? "MMM yyyy" : "yyyy-MM-dd", { locale: nb })}
+        ticks={dates?.ticks}
+        tickFormatter={dates?.label}
+        // On a narrow screen, leave out every other one or more, so that the rest are evenly spaced
+        interval="equidistantPreserveStart"
+        minTickGap={20}
         label={{ value: "Dato", position: "bottom", offset: 10, style: axisLabelStyle }}
       />
       <YAxis
