@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { useUrlSearchParams } from "use-url-search-params";
 
 import styles from "./Log.module.css";
+import { GQLError } from "../../components/GQLError";
 import { OrderListDocument, TransactionListDocument } from "../../types";
 import type { PaymentMethod } from "../../types";
 import { formatTime } from "../../utils/time";
@@ -24,15 +25,25 @@ const Log = () => {
   const [params, setParams] = useUrlSearchParams({}, types);
   const orderOffset = Number(params.orderOffset) || 0;
   const transactionOffset = Number(params.transactionOffset) || 0;
-  const { data: ordersData, loading: ordersLoading } = useQuery(OrderListDocument, {
+  const {
+    data: ordersData,
+    loading: ordersLoading,
+    error: ordersError,
+  } = useQuery(OrderListDocument, {
     variables: { offset: orderOffset },
   });
-  const { data: transactionsData, loading: transactionsLoading } = useQuery(TransactionListDocument, {
+  const {
+    data: transactionsData,
+    loading: transactionsLoading,
+    error: transactionsError,
+  } = useQuery(TransactionListDocument, {
     variables: { offset: transactionOffset },
   });
   const loading = ordersLoading || transactionsLoading;
+  const error = ordersError || transactionsError;
 
   if (loading) return <div>Loading...</div>;
+  if (error) return <GQLError error={error} />;
 
   const orders = ordersData?.orderList || [];
   const transactions = transactionsData?.transactionList || [];
@@ -72,6 +83,11 @@ const Log = () => {
                   </td>
                 </tr>
               ))}
+              {!orders.length && (
+                <tr>
+                  <td colSpan={5}>{orderOffset ? "Ingen flere ordre." : "Ingen ordre ennå."}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -123,6 +139,11 @@ const Log = () => {
                   <td>{Number(trans.amount)}</td>
                 </tr>
               ))}
+              {!transactions.length && (
+                <tr>
+                  <td colSpan={3}>{transactionOffset ? "Ingen flere innskudd." : "Ingen innskudd ennå."}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
