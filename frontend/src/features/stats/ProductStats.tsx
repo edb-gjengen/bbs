@@ -4,8 +4,9 @@ import { Pie, PieChart, PieLabelRenderProps, Sector, Tooltip } from "recharts";
 import { ChartTooltip } from "./ChartTooltip";
 import styles from "./Stats.module.css";
 import { StatsView } from "./StatsView";
-import { chartColor, chartStyle, chartTextColor, labelColorOn } from "./chartTheme";
+import { chartCharWidth, chartColor, chartStyle, chartTextColor, labelColorOn } from "./chartTheme";
 import { AllProductStatsDocument } from "../../types";
+import { wrapText } from "../../utils/wrap";
 
 type UserCount = {
   name: string;
@@ -15,6 +16,7 @@ type UserCount = {
 const RADIAN = Math.PI / 180;
 // Slices narrower than this are too small to hold their count
 const MIN_VALUE_LABEL_ANGLE = 8;
+const LABEL_LINE_HEIGHT = 15;
 
 // The user's name goes outside the slice, at the end of its label line, and the count inside it
 const renderLabel = ({
@@ -32,11 +34,24 @@ const renderLabel = ({
   index,
 }: PieLabelRenderProps) => {
   const radius = Number(innerRadius) + (Number(outerRadius) - Number(innerRadius)) / 2;
+  // The pie is in the middle of the chart, so the chart is twice as wide as cx. What is outside it is cut off.
+  const chartWidth = 2 * Number(cx);
+  const room = { start: chartWidth - x, end: x }[String(textAnchor)] ?? 2 * Math.min(x, chartWidth - x);
+  const lines = wrapText(String(name), Math.floor(room / chartCharWidth));
   return (
     <g>
-      <text x={x} y={y} textAnchor={textAnchor} dominantBaseline="central" fill={chartTextColor}>
-        {name}
-      </text>
+      {lines.map((line, lineIndex) => (
+        <text
+          key={lineIndex}
+          x={x}
+          y={y + (lineIndex - (lines.length - 1) / 2) * LABEL_LINE_HEIGHT}
+          textAnchor={textAnchor}
+          dominantBaseline="central"
+          fill={chartTextColor}
+        >
+          {line}
+        </text>
+      ))}
       {percent * 360 >= MIN_VALUE_LABEL_ANGLE && (
         <text
           x={Number(cx) + radius * Math.cos(-midAngle * RADIAN)}

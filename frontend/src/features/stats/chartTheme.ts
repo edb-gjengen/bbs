@@ -36,12 +36,16 @@ export const otherColor = "#a89cae";
 // The darkest background colour, used to separate touching bands
 export const chartSurfaceColor = "#0e0610";
 
+const chartFontSize = 13;
+// Every character of IBM Plex Mono is this wide
+export const chartCharWidth = chartFontSize * 0.6;
+
 // Recharts draws plain SVG; give it the app font and fill its container
 export const chartStyle: CSSProperties = {
   width: "100%",
   height: "100%",
   fontFamily: '"IBM Plex Mono", monospace',
-  fontSize: 13,
+  fontSize: chartFontSize,
 };
 
 export const axisProps = {
