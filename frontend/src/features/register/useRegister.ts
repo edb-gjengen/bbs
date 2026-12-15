@@ -114,9 +114,9 @@ export const useRegister = () => {
     let res;
     try {
       res = await createOrderMutation();
-    } catch {
-      showToast("Whoops");
-      console.log("woops");
+    } catch (error) {
+      console.error("Purchase failed", error);
+      showToast("Kunne ikke registrere kjøpet. Prøv igjen.", "danger");
       return;
     }
     const { data } = res;

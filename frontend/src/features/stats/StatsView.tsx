@@ -49,7 +49,7 @@ export const StatsView = ({ children, loading, error, empty }: StatsViewProps) =
   <div className={styles.stats}>
     <h2>Statistikk</h2>
     <StatsNav />
-    {loading && <div>Loading...</div>}
+    {loading && <div>Laster …</div>}
     {error && <GQLError error={error} />}
     {!loading && !error && (empty ? <NoPurchases /> : children)}
   </div>

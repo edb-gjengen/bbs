@@ -34,7 +34,7 @@ const WithScanners = () => (
 );
 
 export const Routes = (): React.JSX.Element => (
-  <React.Suspense fallback={<div>Loading...</div>}>
+  <React.Suspense fallback={<div>Laster …</div>}>
     <ReactRouterRoutes>
       <Route path="/kundeskjerm" element={<CustomerDisplay />} />
       <Route path="/meny" element={<Menu />} />

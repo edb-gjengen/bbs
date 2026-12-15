@@ -20,7 +20,7 @@ const Deposit = (): React.JSX.Element => {
   } = useDeposit();
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <div>Laster …</div>;
   }
 
   return (

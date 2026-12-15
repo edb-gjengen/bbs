@@ -51,7 +51,7 @@ const InventoryReport = () => {
         </button>
       </form>
       {invalidRange && <p className={styles.error}>Startdato må være før eller lik sluttdato.</p>}
-      {loading && <div>Loading...</div>}
+      {loading && <div>Laster …</div>}
       {report && (
         <>
           <section className={styles.report}>

@@ -17,7 +17,7 @@ const Inventory = () => {
     variables: { limit: PAGE_SIZE, offset },
   });
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
 
   const products = [...(data?.allProducts || [])].sort(

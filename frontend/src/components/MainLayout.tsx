@@ -12,7 +12,7 @@ export const MainLayout = (): React.JSX.Element => (
   <>
     <Header />
     <div className={styles.app}>
-      <React.Suspense fallback={<div>Loading...</div>}>
+      <React.Suspense fallback={<div>Laster …</div>}>
         <Outlet />
       </React.Suspense>
       <Wireframe />

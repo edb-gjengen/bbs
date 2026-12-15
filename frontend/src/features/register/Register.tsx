@@ -36,7 +36,7 @@ const Register = (): React.JSX.Element => {
   } = useRegister();
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <div>Laster …</div>;
   }
 
   return (

@@ -42,7 +42,7 @@ const Log = () => {
   const loading = ordersLoading || transactionsLoading;
   const error = ordersError || transactionsError;
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
 
   const orders = ordersData?.orderList || [];
@@ -91,7 +91,7 @@ const Log = () => {
             </tbody>
           </table>
         </div>
-        <nav aria-label="Order pagination">
+        <nav aria-label="Bla i ordre">
           <ul className={styles.pagination}>
             <li className={clsx({ [styles.disabled]: orderOffset <= 0 })}>
               <a
@@ -147,7 +147,7 @@ const Log = () => {
             </tbody>
           </table>
         </div>
-        <nav aria-label="Transaction pagination">
+        <nav aria-label="Bla i transaksjoner">
           <ul className={styles.pagination}>
             <li className={clsx({ [styles.disabled]: transactionOffset <= 0 })}>
               <a

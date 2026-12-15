@@ -1,4 +1,5 @@
 import { addMonths, format, parseISO, startOfMonth, subDays } from "date-fns";
+import { nb } from "date-fns/locale/nb";
 import { Area, AreaChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 
 import { ChartTooltip } from "./ChartTooltip";
@@ -104,13 +105,13 @@ export const PurchasesOverTimeChart = ({ stats }: { stats: ProductOrderStat[] })
         scale="time"
         domain={["dataMin", "dataMax"]}
         ticks={ticks}
-        tickFormatter={(date: number) => format(date, ticks ? "MMM yyyy" : "yyyy-MM-dd")}
-        label={{ value: "Date", position: "bottom", offset: 10, style: axisLabelStyle }}
+        tickFormatter={(date: number) => format(date, ticks ? "MMM yyyy" : "yyyy-MM-dd", { locale: nb })}
+        label={{ value: "Dato", position: "bottom", offset: 10, style: axisLabelStyle }}
       />
       <YAxis
         {...axisProps}
         allowDecimals={false}
-        label={{ value: "Purchases", angle: -90, position: "insideLeft", style: axisLabelStyle }}
+        label={{ value: "Kjøp", angle: -90, position: "insideLeft", style: axisLabelStyle }}
       />
       <Tooltip
         cursor={{ stroke: chartTextColor, strokeOpacity: 0.4 }}

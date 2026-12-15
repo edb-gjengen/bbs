@@ -36,7 +36,7 @@ const Barcodes = (): React.JSX.Element => {
     setProductId("");
   });
 
-  if (loading && !data) return <div>Loading...</div>;
+  if (loading && !data) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
   if (!data?.viewer.isStaff) {
     return <StaffOnly title="Strekkoder" action="endre strekkoder" next="/barcodes" viewer={data?.viewer} />;

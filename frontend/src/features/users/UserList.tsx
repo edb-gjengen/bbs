@@ -9,7 +9,7 @@ const UserList = () => {
   const { data, loading } = useQuery(AllUsersDocument);
   const [showAll, setShowAll] = useState(false);
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div>Laster …</div>;
 
   const allUsers = data?.allUsers || [];
   const users = showAll ? allUsers : allUsers.filter((u) => activeUserFilter(u));

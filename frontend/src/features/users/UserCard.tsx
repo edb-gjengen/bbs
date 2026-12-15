@@ -19,7 +19,7 @@ export const UserCard = ({ user, onUser, active = false }: UserCardProps): React
     <button className={classes} onClick={onUser} type="button" title={user?.firstName || "Ekstern"}>
       <div className={styles.avatarWrap}>
         {user?.profile?.image && (
-          <img src={user.profile?.image} alt={`Profile for ${user.firstName}`} className={styles.avatar} />
+          <img src={user.profile?.image} alt={`Profilbilde av ${user.firstName}`} className={styles.avatar} />
         )}
         {!user?.profile?.image && (
           <span className={styles.avatar}>

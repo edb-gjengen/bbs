@@ -12,7 +12,7 @@ const UserDetail = () => {
   const { userId } = useParams();
   const { data, loading, error } = useQuery(UserDetailDocument, { variables: { userId: userId || "" }, skip: !userId });
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div>Laster …</div>;
 
   if (error) return <GQLError error={error} />;
 
@@ -35,10 +35,10 @@ const UserDetail = () => {
     <div className={styles.userDetail}>
       <div>
         <h1>
-          {profile.image && <img src={profile.image} alt={`${user.firstName}s profile picture`} />} {user.firstName}
+          {profile.image && <img src={profile.image} alt={`Profilbilde av ${user.firstName}`} />} {user.firstName}
         </h1>
         <div>
-          <div>Stats</div>
+          <div>Statistikk</div>
           <ul>
             <li>
               Saldo: <strong>{Number(profile.balance).toLocaleString("no")} kr</strong>
@@ -53,7 +53,7 @@ const UserDetail = () => {
         </div>
         <br />
         <div>
-          <div>Top 5 måneder</div>
+          <div>Topp 5 måneder</div>
           {hasPurchases ? (
             <ul>
               {profile.topMonths.map((topMonth) => (

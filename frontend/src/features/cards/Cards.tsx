@@ -40,7 +40,7 @@ const Cards = (): React.JSX.Element => {
     setLabel((current) => (current.endsWith(code) ? current.slice(0, -code.length) : current));
   });
 
-  if (loading && !data) return <div>Loading...</div>;
+  if (loading && !data) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
 
   if (!data?.viewer.isStaff) {
