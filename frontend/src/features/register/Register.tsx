@@ -3,6 +3,7 @@ import React from "react";
 import { ProductCard } from "./ProductCard";
 import styles from "./Register.module.css";
 import { useRegister } from "./useRegister";
+import { SearchField } from "../../components/SearchField";
 import { AllProductsQuery, OrderLineInput } from "../../types";
 import { UserCard } from "../users/UserCard";
 
@@ -18,6 +19,13 @@ const Register = (): React.JSX.Element => {
     setShowAll,
     showAllProducts,
     setShowAllProducts,
+    userSearch,
+    setUserSearch,
+    productSearch,
+    setProductSearch,
+    showExternal,
+    noUsersFound,
+    noProductsFound,
     toggleSelectedUser,
     selectedUser,
     addToOrder,
@@ -36,13 +44,17 @@ const Register = (): React.JSX.Element => {
       <section>
         <h2>Hvem kjøper?</h2>
         {cardReaderEnabled && <p className={styles.hint}>Skann kortet ditt, eller trykk på navnet ditt.</p>}
+        <SearchField label="Søk etter person" placeholder="Søk på navn" value={userSearch} onChange={setUserSearch} />
+        {noUsersFound && <p>Fant ingen med det navnet.</p>}
         <div className={styles.userList}>
-          <UserCard
-            key={USER_EXTERNAL}
-            user={null}
-            onUser={() => toggleSelectedUser(USER_EXTERNAL)}
-            active={selectedUser == USER_EXTERNAL}
-          />
+          {showExternal && (
+            <UserCard
+              key={USER_EXTERNAL}
+              user={null}
+              onUser={() => toggleSelectedUser(USER_EXTERNAL)}
+              active={selectedUser == USER_EXTERNAL}
+            />
+          )}
           {users.map((user) => (
             <UserCard
               key={user.id}
@@ -52,12 +64,24 @@ const Register = (): React.JSX.Element => {
             />
           ))}
         </div>
-        <button type="button" onClick={() => setShowAll(!showAll)} className={styles.showAll}>
-          {showAll ? "Skjul gamliser" : "Vis alle"}
-        </button>
+        {/* A search is for everyone already */}
+        {!userSearch.trim() && (
+          <button type="button" onClick={() => setShowAll(!showAll)} className={styles.showAll}>
+            {showAll ? "Skjul gamliser" : "Vis alle"}
+          </button>
+        )}
       </section>
       <section className={styles.productListSection}>
         <h2>Kjøper hva?</h2>
+        <SearchField
+          label="Søk etter vare"
+          placeholder="Søk på vare"
+          value={productSearch}
+          onChange={setProductSearch}
+        />
+        {noProductsFound && productSearch.trim() && (
+          <p>Fant ingen slik vare.{!showAllProducts && " Trykk «Vis alle varer» for å søke blant de inaktive også."}</p>
+        )}
         <div className={styles.productList}>
           {products.map((product: AllProductsQuery["allProducts"][number]) => (
             <ProductCard

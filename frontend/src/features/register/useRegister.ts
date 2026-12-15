@@ -7,6 +7,7 @@ import { normalizeScan } from "../../scanner/normalize";
 import { AllProductsDocument, AllUsersDocument, CreateOrderDocument, OrderLineInput } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { addLine, orderTotal } from "../../utils/order";
+import { matchesSearch } from "../../utils/search";
 import { activeUserFilter } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
 
@@ -15,6 +16,8 @@ const USER_EXTERNAL = "external";
 export const useRegister = () => {
   const [showAll, setShowAll] = useState(false);
   const [showAllProducts, setShowAllProducts] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [productSearch, setProductSearch] = useState("");
   const [selectedUser, setSelectedUser] = useState("");
   const [order, setOrder] = useState<OrderLineInput[]>([]);
   const { showToast } = useToast();
@@ -23,23 +26,40 @@ export const useRegister = () => {
 
   const { data, loading } = useQuery(AllProductsDocument);
   const allProducts = data?.allProducts || [];
-  // A product in the order shows even when it is inactive (sold out on paper), so its count is visible
+  const foundProducts = allProducts.filter(
+    (product) => (showAllProducts || product.active) && matchesSearch(product.name, productSearch),
+  );
+  // A product in the order always shows, so its count is visible: also when it is inactive
+  // (sold out on paper) or isn't what is searched for
   const products = allProducts.filter(
-    (product) => showAllProducts || product.active || order.some((orderLine) => orderLine.productId === product.id),
+    (product) => foundProducts.includes(product) || order.some((orderLine) => orderLine.productId === product.id),
   );
 
   const { data: usersData, loading: usersLoading } = useQuery(AllUsersDocument);
   const allUsers = usersData?.allUsers || [];
-  // Someone who scanned their card shows even if they are hidden as inactive
-  const users = allUsers.filter((user) => showAll || activeUserFilter(user) || user.id === selectedUser);
+  // A search is for everyone, also those hidden as inactive
+  const foundUsers = allUsers.filter((user) =>
+    userSearch.trim()
+      ? matchesSearch(`${user.firstName} ${user.lastName}`, userSearch)
+      : showAll || activeUserFilter(user),
+  );
+  // Whoever is buying always shows
+  const users = allUsers.filter((user) => foundUsers.includes(user) || user.id === selectedUser);
+  const externalFound = matchesSearch("Ekstern", userSearch);
 
   const [createOrderMutation] = useMutation(CreateOrderDocument, {
     variables: { customerId: selectedUser, isExternal: selectedUser === USER_EXTERNAL, orderLines: order },
   });
 
+  const clearSearches = () => {
+    setUserSearch("");
+    setProductSearch("");
+  };
+
   const reset = () => {
     setOrder([]);
     setSelectedUser("");
+    clearSearches();
   };
 
   const toggleSelectedUser = (userId: string) => {
@@ -53,6 +73,9 @@ export const useRegister = () => {
 
   /** A barcode picks a product, a card picks who is buying. */
   useScan(async ({ code, role }) => {
+    // The reader may have typed the code into a search field
+    clearSearches();
+
     if (role !== "nfc") {
       const barcode = normalizeScan(code);
       const product = allProducts.find((product) => product.barcode && product.barcode === barcode);
@@ -127,6 +150,13 @@ export const useRegister = () => {
     setShowAll,
     showAllProducts,
     setShowAllProducts,
+    userSearch,
+    setUserSearch,
+    productSearch,
+    setProductSearch,
+    showExternal: externalFound || selectedUser === USER_EXTERNAL,
+    noUsersFound: !externalFound && foundUsers.length === 0,
+    noProductsFound: foundProducts.length === 0,
     toggleSelectedUser,
     selectedUser,
     addToOrder,
