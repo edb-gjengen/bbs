@@ -15,6 +15,9 @@ generates:
             JSON:
               input: unknown
               output: "Array<{ name: string; count: number }>"
+            UUID:
+              input: string
+              output: string
       - typescript-operations:
           nonOptionalTypename: true
           scalars:
@@ -27,4 +30,7 @@ generates:
             JSON:
               input: unknown
               output: "Array<{ name: string; count: number }>"
+            UUID:
+              input: string
+              output: string
       - typed-document-node

@@ -32,6 +32,7 @@ const Register = (): React.JSX.Element => {
     order,
     total,
     onSubmit,
+    buying,
     reset,
   } = useRegister();
 
@@ -101,7 +102,7 @@ const Register = (): React.JSX.Element => {
         <span className={styles.total}>
           Totalt: <span>{total}</span>
         </span>
-        <button type="button" onClick={onSubmit} className="primary">
+        <button type="button" onClick={onSubmit} className="primary" disabled={buying}>
           Kjøp
         </button>{" "}
         <button type="button" onClick={reset}>

@@ -249,6 +249,8 @@ class Order(models.Model):
     bong_sum = models.DecimalField(
         max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="covered by vouchers (kr)"
     )
+    # Chosen by whoever sends the request, so that a second try isn't registered twice
+    request_id = models.UUIDField(null=True, unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     objects = OrderManager()
@@ -316,6 +318,8 @@ class Transaction(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transactions", verbose_name="person"
     )
     amount = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="amount (kr)")
+    # Chosen by whoever sends the request, so that a second try isn't registered twice
+    request_id = models.UUIDField(null=True, unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

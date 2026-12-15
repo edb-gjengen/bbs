@@ -17,6 +17,7 @@ const Deposit = (): React.JSX.Element => {
     selectedUserDetails,
     reset,
     onSubmit,
+    depositing,
   } = useDeposit();
 
   if (loading) {
@@ -67,7 +68,7 @@ const Deposit = (): React.JSX.Element => {
           <span>kr</span>
         </div>
         <div className={styles.checkout}>
-          <button type="button" onClick={onSubmit} className="primary">
+          <button type="button" onClick={onSubmit} className="primary" disabled={depositing}>
             Sett inn
           </button>
           <button type="button" onClick={reset}>

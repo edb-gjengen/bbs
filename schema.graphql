@@ -7,6 +7,14 @@ type AboveMaxSaldo implements Error {
   above: Float!
 }
 
+"""
+The request ID was used before, for something else. That went through, and nothing more was registered.
+"""
+type AlreadyRegistered implements Error {
+  message: String!
+  error: Boolean!
+}
+
 type Card {
   id: ID!
   uid: String!
@@ -26,7 +34,7 @@ type Country {
   flag: String!
 }
 
-union CreateDepositResponse = CreateDepositSuccess | AboveMaxSaldo | FormErrors
+union CreateDepositResponse = CreateDepositSuccess | AboveMaxSaldo | AlreadyRegistered | FormErrors
 
 type CreateDepositSuccess {
   transaction: Transaction!
@@ -38,7 +46,7 @@ type CreateInventoryTransactionSuccess {
   inventoryTransaction: InventoryTransaction!
 }
 
-union CreateOrderResponse = CreateOrderSuccess | InsufficientFunds | FormErrors
+union CreateOrderResponse = CreateOrderSuccess | InsufficientFunds | AlreadyRegistered | FormErrors
 
 type CreateOrderSuccess {
   order: Order!
@@ -156,8 +164,8 @@ type Mutation {
   Give a product a barcode, or remove it with an empty barcode. Staff only.
   """
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
-  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null): CreateOrderResponse!
-  createDeposit(userId: ID!, amount: Int!): CreateDepositResponse!
+  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null): CreateOrderResponse!
+  createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
   createUser(input: UserInput!): User!
 
   """Connect a card to a person. Staff only."""
@@ -350,6 +358,8 @@ type Transaction {
 input TransactionOrdering @oneOf {
   created: Ordering
 }
+
+scalar UUID
 
 type User {
   id: ID!

@@ -5,6 +5,8 @@ import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./depo
 import { IDLE } from "./display";
 import type { DisplayBuyer, DisplayState } from "./display";
 import { useDisplayPublisher } from "./useDisplayChannel";
+import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
+import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
@@ -68,6 +70,8 @@ export const useKasse = () => {
   const { data: productsData, loading: productsLoading } = useQuery(AllProductsDocument);
   // The bong value is changed in the Django admin; a minute later the open kasse has it too
   const { data: settingsData } = useQuery(KasseSettingsDocument, { pollInterval: 60_000 });
+  const orderRequestId = useRequestId();
+  const depositRequestId = useRequestId();
   const [createOrder, { loading: buying }] = useMutation(CreateOrderDocument);
   const [createDeposit, { loading: depositing }] = useMutation(CreateDepositDocument);
 
@@ -115,6 +119,7 @@ export const useKasse = () => {
     setOrder([]);
     setSelectedUser("");
     setReturnToSale(false);
+    orderRequestId.renew();
   };
 
   const switchTab = (next: KasseTab) => {
@@ -147,7 +152,7 @@ export const useKasse = () => {
    * When bonger cover all of it, there is nothing to wait for.
    */
   const checkout = (method: PaymentMethod) => {
-    if (!readyToSell()) return;
+    if (orderRequestId.justRenewed() || !readyToSell()) return;
     setLacking(null);
     if ((method === "KONTANT" || method === "VIPPS") && toPay > 0) {
       setReceived(null);
@@ -171,7 +176,13 @@ export const useKasse = () => {
     let response;
     try {
       const result = await createOrder({
-        variables: { customerId: selectedUser, isExternal, orderLines: order, paymentMethod: method },
+        variables: {
+          customerId: selectedUser,
+          isExternal,
+          orderLines: order,
+          paymentMethod: method,
+          requestId: orderRequestId.current(),
+        },
       });
       response = result.data?.createOrder;
     } catch (error) {
@@ -181,6 +192,13 @@ export const useKasse = () => {
     }
     if (response?.__typename === "InsufficientFunds") {
       setLacking(response.amountLacking);
+      return;
+    }
+    if (response?.__typename === "AlreadyRegistered") {
+      // What was sent now is something else. Starting over keeps what did go through from being registered again.
+      showToast(response.message, "danger", ALREADY_REGISTERED_MS);
+      cancelPayment();
+      resetSale();
       return;
     }
     if (response?.__typename === "FormErrors") {
@@ -233,11 +251,20 @@ export const useKasse = () => {
     if (!buyer) return;
     let response;
     try {
-      const result = await createDeposit({ variables: { userId: buyer.id, amount: depositAmount } });
+      const result = await createDeposit({
+        variables: { userId: buyer.id, amount: depositAmount, requestId: depositRequestId.current() },
+      });
       response = result.data?.createDeposit;
     } catch (error) {
       console.error("Deposit failed", error);
       showToast("Kunne ikke sette inn penger. Prøv igjen.", "danger");
+      return;
+    }
+    if (response?.__typename === "AlreadyRegistered") {
+      // What was sent now is something else. Starting over keeps what did go through from being registered again.
+      showToast(response.message, "danger", ALREADY_REGISTERED_MS);
+      setAmount("");
+      depositRequestId.renew();
       return;
     }
     if (response?.__typename === "AboveMaxSaldo") {
@@ -252,6 +279,7 @@ export const useKasse = () => {
       const newBalance = Number(response.transaction.user.profile?.balance);
       announce({ kind: "deposited", buyer: displayBuyer(buyer, newBalance)!, amount: depositAmount });
       setAmount("");
+      depositRequestId.renew();
       if (returnToSale) {
         showToast(`Satt inn ${depositAmount} kr. Trykk Kjøp for å fullføre.`);
         setTab("sale");

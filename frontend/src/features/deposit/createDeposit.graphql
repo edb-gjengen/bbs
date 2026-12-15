@@ -1,5 +1,5 @@
-mutation CreateDeposit($userId: ID!, $amount: Int!) {
-  createDeposit(userId: $userId, amount:$amount) {
+mutation CreateDeposit($userId: ID!, $amount: Int!, $requestId: UUID) {
+  createDeposit(userId: $userId, amount: $amount, requestId: $requestId) {
     ... on CreateDepositSuccess {
       transaction {
         id
@@ -20,6 +20,10 @@ mutation CreateDeposit($userId: ID!, $amount: Int!) {
       message
       maxSaldo
       above
+    }
+    ... on AlreadyRegistered {
+      error
+      message
     }
     ... on FormErrors {
       error

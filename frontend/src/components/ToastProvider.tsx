@@ -22,13 +22,17 @@ export const ToastProvider = ({ children }: ToastProviderProps): React.JSX.Eleme
     setVisible(false);
   };
 
-  const showToast = (newMessage: string, newBackground: Background = "primary") => {
+  const showToast = (
+    newMessage: string,
+    newBackground: Background = "primary",
+    duration = DURATION_MS[newBackground],
+  ) => {
     setMessage(newMessage);
     setBackground(newBackground);
     setVisible(true);
     // Each message gets its full time, also when it replaces one still showing
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setVisible(false), DURATION_MS[newBackground]);
+    timer.current = setTimeout(() => setVisible(false), duration);
   };
 
   return (

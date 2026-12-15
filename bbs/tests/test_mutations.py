@@ -1,6 +1,7 @@
 import importlib
 import re
 from decimal import Decimal
+from uuid import uuid4
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
@@ -617,3 +618,122 @@ def test_last_purchase_skips_corrections_and_other_products(product, user, gql_c
     InventoryTransaction.objects.create(user=user, product=product, amount=-2, unit_price=50)
     InventoryTransaction.objects.create(user=user, product=product, amount=2, unit_price=0)
     assert (last_purchase()["amount"], last_purchase()["packSize"]) == (24, 24)
+
+
+SEND_ORDER = """
+mutation Send(
+  $customerId: ID!, $isExternal: Boolean!, $orderLines: [OrderLineInput!]!, $method: PaymentMethod, $requestId: UUID
+) {
+  createOrder(
+    customerId: $customerId, isExternal: $isExternal, orderLines: $orderLines, paymentMethod: $method,
+    requestId: $requestId
+  ) {
+    __typename
+    ... on CreateOrderSuccess { order { id } }
+    ... on AlreadyRegistered { message }
+    ... on FormErrors { message }
+  }
+}
+"""
+
+SEND_DEPOSIT = """
+mutation Send($userId: ID!, $amount: Int!, $requestId: UUID) {
+  createDeposit(userId: $userId, amount: $amount, requestId: $requestId) {
+    __typename
+    ... on CreateDepositSuccess { transaction { id } }
+    ... on AlreadyRegistered { message }
+  }
+}
+"""
+
+
+def send_order(gql_client, customer, lines, request_id, method=None):
+    variables = {
+        "customerId": str(customer.id) if customer else "external",
+        "isExternal": customer is None,
+        "orderLines": lines,
+        "method": method,
+        "requestId": request_id and str(request_id),
+    }
+    res = gql_client.query(SEND_ORDER, variables)
+    assert not res.errors
+    return res.data["createOrder"]
+
+
+def send_deposit(gql_client, user, amount, request_id):
+    res = gql_client.query(SEND_DEPOSIT, {"userId": str(user.id), "amount": amount, "requestId": str(request_id)})
+    assert not res.errors
+    return res.data["createDeposit"]
+
+
+def test_an_order_sent_twice_is_registered_once(user, product, gql_client):
+    UserProfile.objects.filter(user=user).update(balance=30)
+    Product.objects.filter(pk=product.pk).update(inventory_amount=1)
+    lines = [{"productId": product.id, "amount": 1}]
+    request_id = uuid4()
+
+    first = send_order(gql_client, user, lines, request_id)
+    # The balance and the stock are used up by now, which mustn't matter
+    assert send_order(gql_client, user, lines, request_id) == first
+    assert Order.objects.count() == 1
+    assert UserProfile.objects.get(user=user).balance == 0
+    assert Product.objects.get(pk=product.pk).inventory_amount == 0
+
+
+def test_equal_orders_with_their_own_ids_or_none_are_all_registered(product, gql_client):
+    for request_id in (uuid4(), uuid4(), None, None):
+        send_order(gql_client, None, [{"productId": product.id, "amount": 1}], request_id)
+    assert Order.objects.count() == 4
+
+
+def test_an_order_paid_with_bonger_can_be_sent_again(product, gql_client):
+    product.sale_price_ext = 40
+    product.save()
+    lines = [{"productId": product.id, "amount": 1, "bonger": 1}]
+    request_id = uuid4()
+    first = send_order(gql_client, None, lines, request_id, "VIPPS")
+    assert first["__typename"] == "CreateOrderSuccess"
+    assert send_order(gql_client, None, lines, request_id, "VIPPS") == first
+
+
+def test_an_order_changed_before_it_is_sent_again(user, product, gql_client):
+    UserProfile.objects.filter(user=user).update(balance=500)
+    one = [{"productId": product.id, "amount": 1}]
+    request_id = uuid4()
+    send_order(gql_client, user, one, request_id)
+
+    changed = [
+        (user, [{"productId": product.id, "amount": 2}], None),
+        (user, [{"productId": product.id, "amount": 1, "bonger": 1}], None),
+        (user, one, "VIPPS"),
+        (None, one, None),
+        (user, [], None),
+    ]
+    for customer, lines, method in changed:
+        assert send_order(gql_client, customer, lines, request_id, method) == {
+            "__typename": "AlreadyRegistered",
+            "message": "Forrige forsøk gikk gjennom likevel: Test kjøpte 1 borg. Registrer bare det som mangler.",
+        }
+    assert Order.objects.count() == 1
+    assert UserProfile.objects.get(user=user).balance == 470
+
+
+def test_an_id_can_be_used_again_after_a_refusal(user, product, gql_client):
+    lines = [{"productId": product.id, "amount": 1}]
+    request_id = uuid4()
+    assert send_order(gql_client, user, lines, request_id)["__typename"] == "InsufficientFunds"
+    UserProfile.objects.filter(user=user).update(balance=100)
+    assert send_order(gql_client, user, lines, request_id)["__typename"] == "CreateOrderSuccess"
+
+
+def test_a_deposit_sent_twice_is_registered_once(user, gql_client):
+    request_id = uuid4()
+    first = send_deposit(gql_client, user, 600, request_id)
+    # A second one would go above the highest balance, if it counted
+    assert send_deposit(gql_client, user, 600, request_id) == first
+    assert send_deposit(gql_client, user, 50, request_id) == {
+        "__typename": "AlreadyRegistered",
+        "message": "Forrige forsøk gikk gjennom likevel: Test satte inn 600 kr. Registrer bare det som mangler.",
+    }
+    assert Transaction.objects.count() == 1
+    assert UserProfile.objects.get(user=user).balance == 610

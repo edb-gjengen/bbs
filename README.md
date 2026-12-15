@@ -89,6 +89,10 @@ On the till, run `bin/kasse` (after `sudo bin/setup-readers --url SITE`). It ope
 
 To see and try it without the till, open **`/kasse/simulator`** on any computer: both screens side by side at their real sizes (scaled down on smaller screens), working together like on the till. Below them you can type a code and send it to the kasse as a test scan, as a barcode or as a card (the demo cards are `DE300001` and up), and connected readers work too while the kasse has focus. Each touch or click on the kasse shows as a fading ring, for screen recordings (turn it off with "Vis berøringer"); for touch without a touchscreen, turn on device emulation in the browser's developer tools.
 
+## When no answer comes
+
+If the connection drops right after a purchase or deposit has been registered, the page can't know that it was. So each one is sent with an ID of its own (`requestId`), the same on every try, and the server registers it only once. If the order or the amount was changed before the second try, nothing more is registered: the message says what went through the first time, and the form is cleared so that only the rest is added.
+
 ## Registering purchases
 
 **Registrer varetransaksjon** (on the Varebeholdning page) takes prices the way the receipt has them. For beer bought in six-packs, choose 6-pk, then enter the number of packs and the price of one pack; BBS works out the number of units and the price of each, and shows the total to compare with the receipt. Any other pack size can be typed, and Enkeltvis is for single units.

@@ -3,8 +3,15 @@ mutation CreateOrder(
   $orderLines: [OrderLineInput!]!
   $isExternal: Boolean!
   $paymentMethod: PaymentMethod
+  $requestId: UUID
 ) {
-  createOrder(customerId: $customerId, orderLines: $orderLines, isExternal: $isExternal, paymentMethod: $paymentMethod) {
+  createOrder(
+    customerId: $customerId
+    orderLines: $orderLines
+    isExternal: $isExternal
+    paymentMethod: $paymentMethod
+    requestId: $requestId
+  ) {
     ... on CreateOrderSuccess {
       order {
         id
@@ -41,6 +48,10 @@ mutation CreateOrder(
       error
       message
       amountLacking
+    }
+    ... on AlreadyRegistered {
+      error
+      message
     }
     ... on FormErrors {
       error

@@ -1,5 +1,6 @@
 from decimal import Decimal
 from typing import Annotated, Union
+from uuid import UUID
 
 import strawberry
 from django.conf import settings
@@ -33,8 +34,20 @@ class InsufficientFunds(Error):  # noqa: N818
     amount_lacking: float
 
 
+@strawberry.type(
+    description="The request ID was used before, for something else. That went through, and nothing more was registered."
+)
+class AlreadyRegistered(Error):  # noqa: N818
+    pass
+
+
+def _already_registered(what: str) -> AlreadyRegistered:
+    return AlreadyRegistered(message=f"Forrige forsøk gikk gjennom likevel: {what}. Registrer bare det som mangler.")
+
+
 CreateOrderResponse = Annotated[
-    Union[CreateOrderSuccess, InsufficientFunds, FormErrors], strawberry.union("CreateOrderResponse")  # noqa: UP007
+    Union[CreateOrderSuccess, InsufficientFunds, AlreadyRegistered, FormErrors],  # noqa: UP007
+    strawberry.union("CreateOrderResponse"),
 ]
 
 
@@ -91,6 +104,25 @@ def _payment_method(requested: PaymentMethod | None, user, to_pay: Decimal, bong
     return method
 
 
+def _is_same_order(
+    order: models.Order,
+    customer_id: ID,
+    order_lines: list[OrderLineInput],
+    is_external: bool,  # noqa: FBT001
+    requested: PaymentMethod | None,
+) -> bool:
+    if is_external != (order.customer_id is None) or not (is_external or str(order.customer_id) == customer_id):
+        return False
+    default = models.PaymentMethod.KONTANT if is_external else models.PaymentMethod.SALDO
+    method = models.PaymentMethod(requested.value) if requested else default
+    # An order that bonger covered all of was registered as paid with them, whatever was asked for
+    if order.payment_method not in (method, models.PaymentMethod.BONG):
+        return False
+    return {(str(line.product_id), line.amount, line.bonger) for line in order.orderlines.all()} == {
+        (str(line.product_id), line.amount, line.bonger) for line in order_lines
+    }
+
+
 @strawberry.mutation
 @transaction.atomic
 def create_order(
@@ -98,12 +130,22 @@ def create_order(
     order_lines: list[OrderLineInput],
     is_external: bool = False,  # noqa: FBT001
     payment_method: PaymentMethod | None = None,
+    request_id: UUID | None = None,
 ) -> CreateOrderResponse:
     """
     Sells the order lines, at external prices for Ekstern. A person pays from their balance by default, and
     Ekstern in cash; both can pay in cash or by Vipps instead. Bonger pay for single units, each up to the
     bong value, and the rest is paid by the payment method.
+
+    With a request ID, the same order can safely be sent again when no answer came: it is only registered once.
     """
+    if request_id and (earlier := models.Order.objects.filter(request_id=request_id).first()):
+        if _is_same_order(earlier, customer_id, order_lines, is_external, payment_method):
+            return CreateOrderSuccess(order=earlier)
+        who = earlier.customer.first_name if earlier.customer else models.EXTERNAL_USER
+        what = ", ".join(f"{line.amount} {line.product.name}" for line in earlier.orderlines.all())
+        return _already_registered(f"{who} kjøpte {what}")
+
     try:
         user = _customer(customer_id, is_external)
         lines, total, bong_sum = _priced_lines(order_lines, is_external)
@@ -120,7 +162,9 @@ def create_order(
 
     for line in lines:
         line.product.adjust_inventory(-line.amount)
-    order = models.Order.objects.create(customer=user, order_sum=to_pay, payment_method=method, bong_sum=bong_sum)
+    order = models.Order.objects.create(
+        customer=user, order_sum=to_pay, payment_method=method, bong_sum=bong_sum, request_id=request_id
+    )
     for line in lines:
         line.order = order
     models.OrderLine.objects.bulk_create(lines)
@@ -144,13 +188,20 @@ class AboveMaxSaldo(Error):  # noqa: N818
 
 
 CreateDepositResponse = Annotated[
-    Union[CreateDepositSuccess, AboveMaxSaldo, FormErrors], strawberry.union("CreateDepositResponse")  # noqa: UP007
+    Union[CreateDepositSuccess, AboveMaxSaldo, AlreadyRegistered, FormErrors],  # noqa: UP007
+    strawberry.union("CreateDepositResponse"),
 ]
 
 
 @strawberry.mutation
 @transaction.atomic
-def create_deposit(user_id: ID, amount: int) -> CreateDepositResponse:
+def create_deposit(user_id: ID, amount: int, request_id: UUID | None = None) -> CreateDepositResponse:
+    """With a request ID, the same deposit can safely be sent again when no answer came: it is only registered once."""
+    if request_id and (earlier := models.Transaction.objects.filter(request_id=request_id).first()):
+        if str(earlier.user_id) == user_id and earlier.amount == amount:
+            return CreateDepositSuccess(transaction=earlier)
+        return _already_registered(f"{earlier.user.first_name} satte inn {earlier.amount:.0f} kr")
+
     # clean and validate
     try:
         user = UserModel.objects.get(pk=user_id)
@@ -174,7 +225,7 @@ def create_deposit(user_id: ID, amount: int) -> CreateDepositResponse:
             above=float(amount + user.profile.balance - settings.BBS_SALDO_MAX),
         )
 
-    trans = models.Transaction.objects.create(user=user, amount=amount)
+    trans = models.Transaction.objects.create(user=user, amount=amount, request_id=request_id)
     profile = trans.user.profile
     profile.balance += trans.amount
     profile.save()

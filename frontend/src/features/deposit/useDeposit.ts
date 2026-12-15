@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 
+import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
+import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { AllUsersDocument, CreateDepositDocument } from "../../types";
@@ -8,7 +10,7 @@ import { useCardLookup } from "../cards/useCardLookup";
 
 export const useDeposit = () => {
   const { data, loading } = useQuery(AllUsersDocument);
-  const [createDeposit] = useMutation(CreateDepositDocument);
+  const [createDeposit, { loading: depositing }] = useMutation(CreateDepositDocument);
   const [selectedUser, setSelectedUser] = useState("");
   const [amount, setAmount] = useState("");
   const [userQuery, setUserQuery] = useState("");
@@ -20,6 +22,7 @@ export const useDeposit = () => {
   );
   const selectedUserDetails = data?.allUsers.find((user) => user.id === selectedUser);
   const { showToast } = useToast();
+  const requestId = useRequestId();
   const lookupCard = useCardLookup();
 
   /** A scanned card picks who is depositing. */
@@ -43,14 +46,15 @@ export const useDeposit = () => {
   });
 
   const onSubmit = async () => {
+    if (requestId.justRenewed()) return;
     const amountInt = parseInt(amount, 10) || 0;
-    const variables = { userId: selectedUser, amount: amountInt };
+    const variables = { userId: selectedUser, amount: amountInt, requestId: requestId.current() };
     let res;
     try {
       res = await createDeposit({ variables });
     } catch (e) {
-      console.log("woops", e);
-      showToast("Kunne ikke sette inn penger", "danger");
+      console.error("Deposit failed", e);
+      showToast("Kunne ikke sette inn penger. Prøv igjen.", "danger");
       return;
     }
 
@@ -59,6 +63,12 @@ export const useDeposit = () => {
       showToast(
         `${transaction.user.firstName} har satt inn ${transaction.amount}. Ny saldo er ${transaction.user.profile?.balance}.`,
       );
+      reset();
+      return;
+    }
+    if (res.data?.createDeposit?.__typename === "AlreadyRegistered") {
+      // What was sent now is something else. Starting over keeps what did go through from being registered again.
+      showToast(res.data.createDeposit.message, "danger", ALREADY_REGISTERED_MS);
       reset();
       return;
     }
@@ -77,6 +87,7 @@ export const useDeposit = () => {
     setSelectedUser("");
     setAmount("");
     setUserQuery("");
+    requestId.renew();
   };
 
   return {
@@ -91,5 +102,6 @@ export const useDeposit = () => {
     selectedUserDetails,
     reset,
     onSubmit,
+    depositing,
   };
 };

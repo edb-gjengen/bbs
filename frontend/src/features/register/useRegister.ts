@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 
+import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
+import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
@@ -21,6 +23,7 @@ export const useRegister = () => {
   const [selectedUser, setSelectedUser] = useState("");
   const [order, setOrder] = useState<OrderLineInput[]>([]);
   const { showToast } = useToast();
+  const requestId = useRequestId();
   const lookupCard = useCardLookup();
   const { config: scannerConfig } = useScanner();
 
@@ -47,9 +50,7 @@ export const useRegister = () => {
   const users = allUsers.filter((user) => foundUsers.includes(user) || user.id === selectedUser);
   const externalFound = matchesSearch("Ekstern", userSearch);
 
-  const [createOrderMutation] = useMutation(CreateOrderDocument, {
-    variables: { customerId: selectedUser, isExternal: selectedUser === USER_EXTERNAL, orderLines: order },
-  });
+  const [createOrderMutation, { loading: buying }] = useMutation(CreateOrderDocument);
 
   const clearSearches = () => {
     setUserSearch("");
@@ -60,6 +61,7 @@ export const useRegister = () => {
     setOrder([]);
     setSelectedUser("");
     clearSearches();
+    requestId.renew();
   };
 
   const toggleSelectedUser = (userId: string) => {
@@ -111,9 +113,17 @@ export const useRegister = () => {
   const total = formatCurrency(orderTotal(allProducts, order, selectedUser === USER_EXTERNAL));
 
   const onSubmit = async () => {
+    if (requestId.justRenewed()) return;
     let res;
     try {
-      res = await createOrderMutation();
+      res = await createOrderMutation({
+        variables: {
+          customerId: selectedUser,
+          isExternal: selectedUser === USER_EXTERNAL,
+          orderLines: order,
+          requestId: requestId.current(),
+        },
+      });
     } catch (error) {
       console.error("Purchase failed", error);
       showToast("Kunne ikke registrere kjøpet. Prøv igjen.", "danger");
@@ -128,6 +138,13 @@ export const useRegister = () => {
         .join(", ");
       const who = !order.customer ? "Ekstern" : `${order.customer?.firstName} ${order.customer?.lastName}`;
       showToast(`${who} kjøpte: ${orderLines}`);
+      reset();
+      return;
+    }
+
+    if (createOrderResponse?.__typename === "AlreadyRegistered") {
+      // What was sent now is something else. Starting over keeps what did go through from being registered again.
+      showToast(createOrderResponse.message, "danger", ALREADY_REGISTERED_MS);
       reset();
       return;
     }
@@ -163,6 +180,7 @@ export const useRegister = () => {
     order,
     total,
     onSubmit,
+    buying,
     reset,
   };
 };
