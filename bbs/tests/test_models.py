@@ -158,7 +158,7 @@ def test_order_receipt_multiple_lines(product):
 
 def test_order_str_external(db):  # noqa: ARG001
     o = Order.objects.create(order_sum=Decimal("15.0"))
-    assert EXTERNAL_USER in str(o)
+    assert "External" in str(o)
     assert "15.0" in str(o)
 
 
@@ -178,7 +178,7 @@ def test_orderline_price(order):
 
 def test_orderline_str(order):
     ol = order.orderlines.first()
-    assert str(ol) == f"{ol.amount} {ol.product} ({ol.unit_price} kr per)"
+    assert str(ol) == f"{ol.amount} {ol.product} ({ol.unit_price} kr each)"
 
 
 def test_product_order_stats(order):  # noqa: ARG001

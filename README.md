@@ -33,6 +33,10 @@ For more realistic statistics, `uv run manage.py seed_demo_data --size medium` a
 
 To create the admin during data seeding instead, set `BBS_SEED_ADMIN_PASSWORD` for that command; the command only creates a local `admin` superuser if one does not already exist.
 
+## Language
+
+The app is in Norwegian, and the Django admin in English (`bbs/middleware.py`). Give models and fields an English `verbose_name` where the name in the code isn't clear enough, and write help texts and choices in English too. Messages the API returns are shown in the app, so they are in Norwegian.
+
 ## Testing
 
 ```bash
@@ -43,7 +47,7 @@ mise run test
 
 BBS works with a barcode reader and an NFC/RFID card reader, and fully without them. In the register, a scanned barcode adds the product to the order and a scanned card selects the person buying. "Ekstern" and clicking a name still work as before. On the deposit page a card selects the person.
 
-- **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one in the admin with the barcode filled in. The barcode can also be typed into the Django admin (Product → Strekkode); scanning into that field only works with a reader in keyboard mode.
+- **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one in the admin with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
 - **Cards** are linked to people on the **Kort** page (`/cards`), which needs a login with staff status. Scan the card, pick the person, save. A person can have several cards. Cards can also be managed in the Django admin.
 - **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, in the Admin menu). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.
 
@@ -77,7 +81,7 @@ To support a new kind of reader, add a driver implementing `Driver` in `frontend
 
 - **Salg**: scan the customer's card, or tap Ekstern, or "Velg person" for someone without their card (a list narrowed by first letter, no keyboard needed). Then scan or tap products, shown with their photo, or their initials on a colour of their own if they have none (photos are uploaded in the Django admin). The receipt on the right has − and + per line. If the buyer's balance is too low, Kjøp offers "Sett inn penger", which switches to Innskudd with that person and a round amount, and comes back to the same order afterwards.
 - **Paying**: a person pays from their balance with Kjøp, or on the spot in cash or by Vipps; Ekstern pays in cash or by Vipps, at external prices. For cash, tap what the customer handed over to see the change. Vipps is confirmed by hand: tap Mottatt once the payment has come. The low-balance prompt offers cash and Vipps too. The Vipps button shows Vipps's logo once the official file is put in `frontend/src/assets/payment/` (see the README there); none is included.
-- **Bonger**: "Bong" on a receipt line pays for one of its units with a bong, up to the bong's value (50 kr to begin with; change it in the Django admin under Innstillinger, and an open kasse picks it up within a minute); the rest is paid as usual, and no change is given. Bonger aren't tracked, only counted.
+- **Bonger**: "Bong" on a receipt line pays for one of its units with a bong, up to the bong's value (50 kr to begin with; change it in the Django admin under Settings, where a bong is called a voucher, and an open kasse picks it up within a minute); the rest is paid as usual, and no change is given. Bonger aren't tracked, only counted.
 - **Innskudd**: scan a card or use "Velg person", then tap an amount (50, 100, 200, 500) or type it on the number pad. Every deposit needs a confirmation, and the customer display shows the amount as it's entered, so the customer can check it. Amounts that would take the balance over the maximum (`BBS_SALDO_MAX`) are refused.
 - **The customer display** greets the buyer and shows their balance, the order and the total as it's built, the deposit amount, and a thank-you with the new balance. It follows the kasse through the browser (BroadcastChannel), so both windows must run in the same browser profile on the same computer. It doesn't run the readers; the kasse does.
 
@@ -99,7 +103,7 @@ It needs no kasse, readers or login in BBS, so it can run on any computer that r
 
 To show it without anything around it: `google-chrome-stable --kiosk https://bbs.neuf.no/meny`, or open the page and click it for fullscreen. Turn off sleep and screen blanking on that computer. On Linux the flags need a colour emoji font (`fonts-noto-color-emoji`); on Windows, Chrome shows the country codes instead.
 
-The icon comes from the product's **Type** (Boks, Flaske, Glass, Vinglass, Shot, Snacks or Snus) in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
+The icon comes from the product's **Type** (Can, Bottle, Glass, Wine glass, Shot, Snacks or Snus) in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
 
 ## Deployment
 

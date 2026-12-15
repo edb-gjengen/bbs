@@ -15,7 +15,7 @@ def test_types_and_volumes_are_edited_in_the_product_list(admin_client):
             "form-1-id": popcorn.id,
             "form-1-product_type": "snacks",
             "form-1-volume_liter": "",
-            "_save": "Lagre",
+            "_save": "Save",
         },
     )
     assert response.status_code == 302
@@ -25,3 +25,15 @@ def test_types_and_volumes_are_edited_in_the_product_list(admin_client):
     assert (borg.product_type, str(borg.volume_liter)) == ("flaske", "0.275")
     assert (borg.barcode, borg.inventory_amount) == ("123", 7)
     assert (popcorn.product_type, popcorn.volume_liter) == ("snacks", None)
+
+
+def test_the_admin_is_in_english_and_the_api_in_norwegian(admin_client):
+    Product.objects.create(name="Carlsberg", sale_price_int=30, sale_price_ext=35, country="DK", product_type="boks")
+    page = admin_client.get("/admin/bbs/product/").content.decode()
+    for english in ("Select product to change", "Show counts", "Denmark", "Can", "For sale"):
+        assert english in page
+    assert "Danmark" not in page
+
+    query = {"query": "{ allProducts { country { name } } }"}
+    response = admin_client.post("/graphql/", query, content_type="application/json")
+    assert response.json()["data"]["allProducts"] == [{"country": {"name": "Danmark"}}]

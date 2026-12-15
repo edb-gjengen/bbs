@@ -60,10 +60,10 @@ def normalize_scan(value: str) -> str:
 class ProductType(models.TextChoices):
     """What a product is served in or, for what isn't a drink, what it is. Shown as an icon on the menu."""
 
-    BOKS = "boks", "Boks"
-    FLASKE = "flaske", "Flaske"
+    BOKS = "boks", "Can"
+    FLASKE = "flaske", "Bottle"
     GLASS = "glass", "Glass"
-    VINGLASS = "vinglass", "Vinglass"
+    VINGLASS = "vinglass", "Wine glass"
     SHOT = "shot", "Shot"
     SNACKS = "snacks", "Snacks"
     SNUS = "snus", "Snus"
@@ -71,44 +71,47 @@ class ProductType(models.TextChoices):
 
 class Product(models.Model):
     name = models.CharField(max_length=64)
-    sale_price_int = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
-    sale_price_ext = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
+    sale_price_int = models.DecimalField(
+        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="internal price (kr)"
+    )
+    sale_price_ext = models.DecimalField(
+        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="external price (kr)"
+    )
     description = models.CharField(max_length=256, blank=True)
     product_type = models.CharField(
         max_length=16,
         choices=ProductType.choices,
         blank=True,
-        verbose_name="Type",
-        help_text="Vises som et ikon på menyen.",
+        verbose_name="type",
+        help_text="Shown as an icon on the menu.",
     )
     volume_liter = models.DecimalField(
         max_digits=MAX_DIGITS,
         decimal_places=VOLUME_DECIMAL_PLACES,
         null=True,
         blank=True,
-        verbose_name="Volum (liter)",
+        verbose_name="volume (litres)",
     )
     alcohol_percent = models.DecimalField(
         max_digits=MAX_DIGITS,
         decimal_places=DECIMAL_PLACES,
         null=True,
         blank=True,
-        verbose_name="Alkoholprosent",
+        verbose_name="alcohol (%)",
     )
-    country = CountryField(blank=True, blank_label="(ukjent)", verbose_name="Opprinnelsesland")
+    country = CountryField(blank=True, blank_label="(unknown)", verbose_name="country of origin")
     image = models.ImageField(upload_to="products", blank=True)
     barcode = models.CharField(
         max_length=64,
         blank=True,
-        verbose_name="Strekkode",
-        help_text="Skann varen med strekkodeleseren mens feltet er valgt.",
+        help_text="Scan the product with the barcode reader while this field is selected.",
     )
     customer_support = models.CharField(max_length=32, blank=True)
     # FIXME: rename to inventory_quantity
-    inventory_amount = models.IntegerField(default=0)
-    active = models.BooleanField(default=True)
+    inventory_amount = models.IntegerField(default=0, verbose_name="in stock")
+    active = models.BooleanField(default=True, verbose_name="for sale")
     created = models.DateTimeField(auto_now_add=True)
-    updated = models.DateTimeField(auto_now=True)
+    updated = models.DateTimeField(auto_now=True, verbose_name="last updated")
 
     @property
     def wholesale_unit_price(self):
@@ -168,7 +171,7 @@ class Product(models.Model):
                 fields=["barcode"],
                 condition=~models.Q(barcode=""),
                 name="unique_product_barcode",
-                violation_error_message="En annen vare har allerede denne strekkoden.",
+                violation_error_message="Another product already has this barcode.",
             ),
         ]
 
@@ -195,16 +198,16 @@ class BarSettings(models.Model):
     bong_value = models.PositiveIntegerField(
         default=50,
         validators=[MinValueValidator(1)],
-        verbose_name="Verdi på en bong (kr)",
-        help_text="En bong betaler én vare, opp til dette beløpet. En endring gjelder salg fra nå av.",
+        verbose_name="voucher value (kr)",
+        help_text="A voucher (bong) pays for one product, up to this much. A change applies to sales from now on.",
     )
 
     class Meta:
-        verbose_name = "innstillinger"
-        verbose_name_plural = "innstillinger"
+        verbose_name = "settings"
+        verbose_name_plural = "settings"
 
     def __str__(self):
-        return "Innstillinger"
+        return "Settings"
 
     def save(self, **kwargs):
         self.pk = 1
@@ -219,11 +222,11 @@ class BarSettings(models.Model):
 class PaymentMethod(models.TextChoices):
     """How an order was paid. Bonger can also pay part of an order; see OrderLine.bonger."""
 
-    SALDO = "saldo", "Saldo"
-    KONTANT = "kontant", "Kontant"
+    SALDO = "saldo", "Balance"
+    KONTANT = "kontant", "Cash"
     VIPPS = "vipps", "Vipps"
     # Only when bonger paid the whole order
-    BONG = "bong", "Bong"
+    BONG = "bong", "Voucher"
 
 
 class Order(models.Model):
@@ -233,15 +236,18 @@ class Order(models.Model):
         null=True,
         blank=True,
         related_name="orders",
+        help_text="Empty for external sales.",
     )
     # What was paid, by payment_method: the lines' prices less what bonger covered
-    order_sum = models.DecimalField(db_column="sum", max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
+    order_sum = models.DecimalField(
+        db_column="sum", max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="total (kr)"
+    )
     payment_method = models.CharField(
-        max_length=16, choices=PaymentMethod.choices, default=PaymentMethod.SALDO, verbose_name="Betaling"
+        max_length=16, choices=PaymentMethod.choices, default=PaymentMethod.SALDO, verbose_name="paid with"
     )
     # What the order's bonger covered, at the bong value when it was sold
     bong_sum = models.DecimalField(
-        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="Betalt med bonger"
+        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="covered by vouchers (kr)"
     )
     created = models.DateTimeField(auto_now_add=True)
 
@@ -254,7 +260,7 @@ class Order(models.Model):
         return ", ".join([str(ol) for ol in self.orderlines.all()])
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.customer or EXTERNAL_USER}: {self.order_sum} kr"
+        return f"{self.customer or 'External'}: {self.order_sum} kr"
 
 
 class OrderLineManager(models.QuerySet):
@@ -282,11 +288,11 @@ class OrderLine(models.Model):
     order = models.ForeignKey("bbs.Order", on_delete=models.CASCADE, related_name="orderlines")
     product = models.ForeignKey("bbs.Product", on_delete=models.CASCADE, related_name="orderlines")
     # FIXME: rename to quantity
-    amount = models.IntegerField()
+    amount = models.IntegerField(verbose_name="quantity")
     # FIXME: rename to price
-    unit_price = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="Enhetspris")
+    unit_price = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
     # How many of the units were paid with a bong
-    bonger = models.PositiveIntegerField(default=0, verbose_name="Bonger")
+    bonger = models.PositiveIntegerField(default=0, verbose_name="paid with vouchers")
 
     objects = OrderLineManager.as_manager()
 
@@ -295,7 +301,7 @@ class OrderLine(models.Model):
         return self.amount * self.unit_price
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.amount} {self.product} ({self.unit_price} kr per)"
+        return f"{self.amount} {self.product} ({self.unit_price} kr each)"
 
     class Meta:  # noqa: DJ012
         constraints = [
@@ -306,12 +312,18 @@ class OrderLine(models.Model):
 class Transaction(models.Model):
     """Money"""
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transactions")
-    amount = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transactions", verbose_name="person"
+    )
+    amount = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="amount (kr)")
     created = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.id}: {self.user}: {self.amount}"
+
+    class Meta:  # noqa: DJ012
+        verbose_name = "deposit"
+        verbose_name_plural = "deposits"
 
 
 class InventoryTransaction(models.Model):
@@ -321,26 +333,24 @@ class InventoryTransaction(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="inventory_transactions",
+        verbose_name="registered by",
     )
     product = models.ForeignKey(
         "bbs.Product",
         on_delete=models.CASCADE,
         related_name="transactions",
-        verbose_name="Produkt",
     )
     # FIXME: rename to quantity
-    amount = models.IntegerField(verbose_name="Antall", help_text="Antall enheter, ikke pakker.")
+    amount = models.IntegerField(verbose_name="quantity", help_text="Units, not packs.")
     # FIXME: rename to price
-    unit_price = models.DecimalField(
-        max_digits=MAX_DIGITS, decimal_places=PURCHASE_DECIMAL_PLACES, verbose_name="Enhetspris"
-    )
+    unit_price = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=PURCHASE_DECIMAL_PLACES)
     pack_size = models.PositiveIntegerField(
         default=1,
         validators=[MinValueValidator(1)],
-        verbose_name="Enheter per pakke",
-        help_text="6 for en sekspakning. Antall og enhetspris gjelder likevel én enhet.",
+        verbose_name="units per pack",
+        help_text="6 for a six-pack. Quantity and unit price are still for single units.",
     )
-    comment = models.TextField(verbose_name="Kommentar", blank=True)
+    comment = models.TextField(blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
     @property
@@ -348,13 +358,17 @@ class InventoryTransaction(models.Model):
         return self.amount * self.unit_price
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} stykker ({self.unit_price} kr per)"
+        return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} units ({self.unit_price} kr each)"
 
 
 class UserProfile(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
-    balance = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0)
-    image = models.URLField(blank=True)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile", verbose_name="person"
+    )
+    balance = models.DecimalField(
+        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="balance (kr)"
+    )
+    image = models.URLField(blank=True, verbose_name="picture (link)")
 
     def last_purchase(self):
         return self.user.orders.order_by("-created").first()
@@ -394,6 +408,10 @@ class UserProfile(models.Model):
     def __str__(self):  # noqa: DJ012
         return f"{self.user}"
 
+    class Meta:  # noqa: DJ012
+        verbose_name = "profile"
+        verbose_name_plural = "profiles"
+
 
 class Card(models.Model):
     """
@@ -404,9 +422,11 @@ class Card(models.Model):
     DESFire, student cards) or 125 kHz EM4100 IDs, as hex or decimal.
     """
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards")
-    uid = models.CharField(max_length=64, unique=True, verbose_name="Kort-ID")
-    label = models.CharField(max_length=64, blank=True, verbose_name="Beskrivelse")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards", verbose_name="person"
+    )
+    uid = models.CharField(max_length=64, unique=True, verbose_name="card ID")
+    label = models.CharField(max_length=64, blank=True, verbose_name="description")
     created = models.DateTimeField(auto_now_add=True)
 
     def save(self, **kwargs):
@@ -418,5 +438,3 @@ class Card(models.Model):
 
     class Meta:  # noqa: DJ012
         ordering = ["-created"]
-        verbose_name = "kort"
-        verbose_name_plural = "kort"
