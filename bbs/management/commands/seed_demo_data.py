@@ -11,8 +11,18 @@ from django.core.management import BaseCommand, CommandParser
 from django.db import transaction as db_transaction
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.text import slugify
 
-from bbs.models import Card, InventoryTransaction, Order, OrderLine, PaymentMethod, Product, Transaction, UserProfile
+from bbs.models import (
+    Card,
+    InventoryTransaction,
+    Order,
+    OrderLine,
+    PaymentMethod,
+    Product,
+    Transaction,
+    UserProfile,
+)
 
 # Some users go by first name only, which the frontend handles differently.
 DEMO_USERS = (
@@ -27,65 +37,55 @@ DEMO_USERS = (
     ("demo-håkon", "Håkon", "", "hakon@example.test", Decimal("150.0")),
 )
 
-# name, volume_liter, alcohol_percent, sale_price_int, sale_price_ext
-BEERS = (
-    ("Frydenlund Fatøl", "0.5", "4.5", "25", "35"),
-    ("Ringnes Pilsner", "0.5", "4.7", "25", "35"),
-    ("Nøgne Ø India Pale Ale", "0.5", "7.5", "45", "60"),
-    ("Lervig Lucky Jack", "0.33", "4.7", "40", "55"),
-    ("Munkholm Alkoholfri", "0.5", "0.5", "20", "28"),
-    ("Haandbryggeriet Mjød", "0.5", "8.0", "55", "70"),
-    ("Hansa Bayer", "0.5", "4.6", "27", "37"),
-    ("Aass Bayer", "0.5", "4.5", "28", "38"),
-    ("Mack Pilsner", "0.5", "4.7", "28", "38"),
-    ("Dahls Pils", "0.5", "4.5", "25", "35"),
-    ("Borg Bryggeri Pils", "0.5", "4.7", "30", "40"),
-    ("Grans Bare Pils", "0.5", "4.7", "24", "34"),
-    ("CB Pilsner", "0.5", "4.7", "25", "35"),
-    ("7 Fjell Hopyards IPA", "0.33", "6.5", "48", "63"),
-    ("Tuborg Grønn", "0.5", "4.6", "28", "38"),
-    ("Carlsberg Pilsner", "0.5", "4.6", "28", "38"),
-    ("Frydenlund Bayer", "0.5", "4.5", "26", "36"),
-    ("Berentsens Julebrygg", "0.5", "4.7", "32", "42"),
-    ("Ægir Sumble", "0.5", "4.7", "42", "57"),
-    ("Kinn Vestkyst", "0.5", "5.2", "46", "61"),
-    ("Trondhjem Pilsner", "0.5", "4.7", "30", "40"),
-    ("Nøgne Ø Pale Ale", "0.5", "4.5", "44", "59"),
-    ("Voss Bryggeri Pils", "0.5", "4.7", "38", "50"),
-    ("Lervig Pils", "0.33", "4.7", "30", "40"),
+# What the bar had for sale in December 2026, from its old menu's spreadsheet
+# name, product_type, country, volume_liter, alcohol_percent, sale_price_ext
+DEMO_PRODUCTS = (
+    ("Bacardi Breezer (assortert)", "flaske", "GB", "0.275", "4", "50"),
+    ("Coca-Cola", "boks", "US", "0.33", "0", "25"),
+    ("Frydenlund Juicy IPA", "boks", "NO", "0.5", "4.6", "50"),
+    ("Grevens Cider (assortert)", "boks", "NO", "0.5", "4.5", "50"),
+    ("Grevens Hard Seltzer (assortert)", "boks", "NO", "0.5", "4.7", "50"),
+    ("Guinness", "boks", "IE", "0.44", "4.2", "75"),
+    ("Hansa Mango IPA", "boks", "NO", "0.5", "4.7", "50"),
+    ("Hansa Pilsner", "boks", "NO", "0.5", "4.7", "50"),
+    ("Jinro Soju", "flaske", "KR", "0.36", "13", "150"),
+    ("Kronenbourg 1664 Blanc", "boks", "FR", "0.5", "4.7", "50"),
+    ("Mack Isbjørn Lite", "boks", "NO", "0.5", "4.5", "50"),
+    ("Munkholm", "boks", "NO", "0.33", "0", "0"),
+    ("Nordlands pils", "boks", "NO", "0.5", "4.5", "50"),
+    ("Norrlands Guld", "boks", "SE", "0.5", "4.7", "50"),
+    ("Norrlands Guld Lite", "boks", "SE", "0.5", "4.7", "50"),
+    ("Red Bull", "boks", "AT", "0.25", "0", "25"),
+    ("Ringnes Pilsner", "boks", "NO", "0.5", "4.6", "50"),
+    ("SHOT (over 25%)", "shot", "", "0.04", "40", "50"),
+    ("SHOT (under 25%)", "shot", "", "0.04", "20", "25"),
+    ("Somersby Cider (assortert)", "boks", "DK", "0.5", "4.5", "50"),
+    ("Urge", "boks", "US", "0.25", "0", "25"),
+    ("Hartwall Original Long Drink Grapefruit", "boks", "FI", "0.33", "5.5", "50"),
+    ("Brooklyn Special Effects Hoppy Lager", "flaske", "US", "0.33", "0", "25"),
+    ("Bavaria Premium (glutenfri)", "boks", "NL", "0.5", "5", "50"),
+    ("Tuborg Grøn / Rød / Classic", "flaske", "DK", "0.33", "4.6", "50"),
+    ("Luremus Cock-Tails Limoncello", "boks", "NO", "0.33", "4.7", "50"),
+    ("3x små Tuborg", "boks", "NO", "0.99", "4.7", "100"),
 )
-DEMO_PRODUCTS = BEERS[:6]
-# Where the demo beers come from, as ISO country codes; the rest are Norwegian
-DEMO_COUNTRIES = {"Carlsberg Pilsner": "DK", "Tuborg Grønn": "DK"}
-
-
-def demo_country(name: str) -> str:
-    return DEMO_COUNTRIES.get(name, "NO")
-
+# The spreadsheet has one price, the external one; people with a balance get 20 % off
+DEMO_INTERNAL_SHARE = Decimal("0.8")
 
 DEMO_STOCK = 30
 
-DESCRIPTIONS = (
-    "Klassisk norsk pils med frisk og rund smak.",
-    "Fyldig og maltrik, perfekt på en kald kveld.",
-    "Lett og forfriskende, godt selskap til maten.",
-    "Humlerik og bitter, for den som vil ha litt mer.",
-    "Tradisjonsrik bryggekunst fra ærverdig bryggeri.",
-)
-
 # user index, days ago, (product name, amount) lines
 DEMO_ORDERS = (
-    (0, 26, (("Ringnes Pilsner", 2), ("Munkholm Alkoholfri", 1))),
-    (1, 21, (("Frydenlund Fatøl", 2), ("Lervig Lucky Jack", 1))),
-    (2, 13, (("Nøgne Ø India Pale Ale", 1),)),
-    (3, 24, (("Frydenlund Fatøl", 2), ("Munkholm Alkoholfri", 1))),
-    (4, 19, (("Nøgne Ø India Pale Ale", 2),)),
-    (5, 15, (("Ringnes Pilsner", 1), ("Lervig Lucky Jack", 1))),
-    (6, 11, (("Haandbryggeriet Mjød", 1),)),
-    (7, 8, (("Lervig Lucky Jack", 2), ("Frydenlund Fatøl", 1))),
-    (3, 4, (("Ringnes Pilsner", 1), ("Frydenlund Fatøl", 1))),
-    (8, 2, (("Munkholm Alkoholfri", 3),)),
-    (4, 1, (("Frydenlund Fatøl", 2),)),
+    (0, 26, (("Ringnes Pilsner", 2), ("Coca-Cola", 1))),
+    (1, 21, (("Hansa Pilsner", 2), ("Frydenlund Juicy IPA", 1))),
+    (2, 13, (("Guinness", 1),)),
+    (3, 24, (("Hansa Pilsner", 2), ("Coca-Cola", 1))),
+    (4, 19, (("Guinness", 2),)),
+    (5, 15, (("Ringnes Pilsner", 1), ("Frydenlund Juicy IPA", 1))),
+    (6, 11, (("Jinro Soju", 1),)),
+    (7, 8, (("Frydenlund Juicy IPA", 2), ("Hansa Pilsner", 1))),
+    (3, 4, (("Ringnes Pilsner", 1), ("Hansa Pilsner", 1))),
+    (8, 2, (("Coca-Cola", 3),)),
+    (4, 1, (("Hansa Pilsner", 2),)),
 )
 
 # Demo barcodes are EAN-13 codes in the 200 range, which is reserved for in-store use and never on real
@@ -109,34 +109,25 @@ def demo_card_uid(index: int) -> str:
     return f"{DEMO_CARD_PREFIX}{index + 1:04X}"
 
 
-# Photos for the demo beers, by style: public domain and CC0 pictures from Wikimedia Commons, credited in
-# bbs/demo_photos/CREDITS.md
+# Photos for the beers, by style; the other products show their initials. Public domain and CC0 pictures from
+# Wikimedia Commons, credited in bbs/demo_photos/CREDITS.md
 DEMO_PHOTO_DIR = Path(__file__).resolve().parents[2] / "demo_photos"
 DEMO_PHOTOS = {
-    "Frydenlund Fatøl": "lager-with-bread",
+    "Bavaria Premium (glutenfri)": "amber-lager-tall",
+    "Brooklyn Special Effects Hoppy Lager": "amber-pint",
+    "Frydenlund Juicy IPA": "red-ale-pint",
+    "Guinness": "stout-pint",
+    "Hansa Mango IPA": "bitter-mug",
+    "Hansa Pilsner": "lager-with-bread",
+    "Kronenbourg 1664 Blanc": "lager-mug",
+    "Mack Isbjørn Lite": "two-pints",
+    "Munkholm": "lager-with-bread",
+    "Nordlands pils": "lager-mug",
+    "Norrlands Guld": "amber-lager-tall",
+    "Norrlands Guld Lite": "two-pints",
     "Ringnes Pilsner": "lager-mug",
-    "Nøgne Ø India Pale Ale": "red-ale-pint",
-    "Lervig Lucky Jack": "amber-pint",
-    "Munkholm Alkoholfri": "coloured-bottles",
-    "Haandbryggeriet Mjød": "corked-bottle",
-    "Hansa Bayer": "amber-lager-tall",
-    "Aass Bayer": "bitter-mug",
-    "Mack Pilsner": "two-pints",
-    "Dahls Pils": "lager-with-bread",
-    "Borg Bryggeri Pils": "lager-mug",
-    "Grans Bare Pils": "two-pints",
-    "CB Pilsner": "lager-with-bread",
-    "7 Fjell Hopyards IPA": "red-ale-pint",
-    "Tuborg Grønn": "lager-mug",
-    "Carlsberg Pilsner": "two-pints",
-    "Frydenlund Bayer": "amber-lager-tall",
-    "Berentsens Julebrygg": "stout-pint",
-    "Ægir Sumble": "stout-on-bar",
-    "Kinn Vestkyst": "amber-pint",
-    "Trondhjem Pilsner": "lager-mug",
-    "Nøgne Ø Pale Ale": "bitter-mug",
-    "Voss Bryggeri Pils": "two-pints",
-    "Lervig Pils": "lager-with-bread",
+    "Tuborg Grøn / Rød / Classic": "coloured-bottles",
+    "3x små Tuborg": "two-pints",
 }
 
 
@@ -201,6 +192,7 @@ class Command(BaseCommand):
             )
             with db_transaction.atomic():
                 generator.run(
+                    products=list(products.values()),
                     n_users=options["users"] or preset["users"],
                     n_orders=options["orders"] or preset["orders"],
                 )
@@ -212,10 +204,8 @@ class Command(BaseCommand):
         barcodes = self.seed_barcodes()
         cards = self.seed_cards(users)
         pictures = self.seed_pictures()
-        countries = self.seed_countries()
         self.stdout.write(
-            f"Demo barcodes on {barcodes} products, demo cards for {cards} people, photos for {pictures} products, "
-            f"and countries for {countries} products.",
+            f"Demo barcodes on {barcodes} products, demo cards for {cards} people, and photos for {pictures} products.",
         )
 
         self.stdout.write(self.style.SUCCESS("Demo data is ready."))
@@ -236,27 +226,30 @@ class Command(BaseCommand):
         return users
 
     @staticmethod
-    def seed_products(stock_user):
+    def seed_products(stock_user) -> dict[str, Product]:
         products = {}
-        for index, (name, volume, alcohol, sale_price_int, sale_price_ext) in enumerate(DEMO_PRODUCTS):
+        for name, product_type, country, volume, alcohol, sale_price_ext in DEMO_PRODUCTS:
+            sale_price_int = Decimal(sale_price_ext) * DEMO_INTERNAL_SHARE
             product, created = Product.objects.get_or_create(
                 name=name,
                 defaults={
-                    "sale_price_int": Decimal(sale_price_int),
-                    "sale_price_ext": Decimal(sale_price_ext),
+                    "product_type": product_type,
+                    "country": country,
                     "volume_liter": Decimal(volume),
                     "alcohol_percent": Decimal(alcohol),
+                    "sale_price_int": sale_price_int,
+                    "sale_price_ext": Decimal(sale_price_ext),
                     "inventory_amount": DEMO_STOCK,
-                    "description": DESCRIPTIONS[index % len(DESCRIPTIONS)],
                 },
             )
             products[name] = product
             if created:
-                InventoryTransaction.objects.get_or_create(
+                InventoryTransaction.objects.create(
                     user=stock_user,
                     product=product,
                     comment="Demo opening stock",
-                    defaults={"amount": DEMO_STOCK, "unit_price": Decimal(sale_price_int) * Decimal("0.6")},
+                    amount=DEMO_STOCK,
+                    unit_price=sale_price_int * Decimal("0.6"),
                 )
         return products
 
@@ -301,9 +294,9 @@ class Command(BaseCommand):
 
     @staticmethod
     def seed_barcodes() -> int:
-        """Gives each demo beer that exists and has no barcode its own demo barcode."""
+        """Gives each demo product that exists and has no barcode its own demo barcode."""
         count = 0
-        for index, (name, *_) in enumerate(BEERS):
+        for index, (name, *_) in enumerate(DEMO_PRODUCTS):
             barcode = demo_barcode(index)
             product = Product.objects.filter(name=name).first()
             if product is None or (product.barcode and product.barcode != barcode):
@@ -317,23 +310,15 @@ class Command(BaseCommand):
         return count
 
     @staticmethod
-    def seed_countries() -> int:
-        """Gives each demo beer without a country of origin its own."""
-        count = 0
-        for name, *_ in BEERS:
-            count += Product.objects.filter(name=name, country="").update(country=demo_country(name))
-        return count
-
-    @staticmethod
     def seed_pictures() -> int:
-        """Gives each demo beer without a picture a photo, so the kasse's product photos can be seen."""
+        """Gives each beer without a picture a photo, so the kasse's product photos can be seen."""
         count = 0
-        for name, *_ in BEERS:
+        for name, photo_name in DEMO_PHOTOS.items():
             product = Product.objects.filter(name=name).first()
             if product is None or product.image:
                 continue
-            with (DEMO_PHOTO_DIR / f"{DEMO_PHOTOS[name]}.jpg").open("rb") as photo:
-                product.image.save(f"demo-{ascii_name(name).replace(' ', '-')}.jpg", File(photo))
+            with (DEMO_PHOTO_DIR / f"{photo_name}.jpg").open("rb") as photo:
+                product.image.save(f"demo-{slugify(ascii_name(name))}.jpg", File(photo))
             count += 1
         return count
 
@@ -393,9 +378,8 @@ class RandomData:
         self.n_users = 0
         self.n_orders = 0
 
-    def run(self, n_users: int, n_orders: int):
+    def run(self, products: list, n_users: int, n_orders: int):
         users = self.create_users(n_users)
-        products = self.create_products()
         self.restock(products, users)
         spent = self.create_orders(users, products, n_orders)
         self.create_money(users, spent)
@@ -427,23 +411,6 @@ class RandomData:
             users.append(user)
         self.n_users = len(users)
         return users
-
-    def create_products(self) -> list:
-        products = []
-        for name, volume, alcohol, sale_price_int, sale_price_ext in BEERS:
-            product, _ = Product.objects.get_or_create(
-                name=name,
-                defaults={
-                    "sale_price_int": Decimal(sale_price_int),
-                    "sale_price_ext": Decimal(sale_price_ext),
-                    "volume_liter": Decimal(volume),
-                    "alcohol_percent": Decimal(alcohol),
-                    "description": self.rng.choice(DESCRIPTIONS),
-                    "country": demo_country(name),
-                },
-            )
-            products.append(product)
-        return products
 
     def restock(self, products: list, users: list):
         for product in products:

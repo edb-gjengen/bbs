@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -6,7 +8,6 @@ from PIL import Image
 from strawberry.django.test import GraphQLTestClient
 
 from bbs.management.commands.seed_demo_data import (
-    BEERS,
     DEMO_PHOTO_DIR,
     DEMO_PHOTOS,
     DEMO_PRODUCTS,
@@ -32,11 +33,11 @@ def test_seed_demo_data_is_repeatable():
     call_command("seed_demo_data")
 
     assert get_user_model().objects.filter(username__startswith="demo-").count() == 9
-    assert Product.objects.filter(name__in=DEMO_PRODUCT_NAMES).count() == 6
+    assert set(Product.objects.values_list("name", flat=True)) == set(DEMO_PRODUCT_NAMES)
     assert Order.objects.count() == 11
     assert Transaction.objects.count() == 9
-    assert InventoryTransaction.objects.count() == 6
-    assert sum(product.inventory_amount for product in Product.objects.filter(name__in=DEMO_PRODUCT_NAMES)) == 155
+    assert InventoryTransaction.objects.count() == len(DEMO_PRODUCTS)
+    assert sum(product.inventory_amount for product in Product.objects.all()) == 27 * 30 - 25
     assert all(profile.balance >= 0 for profile in UserProfile.objects.all())
     assert all("pravatar.cc" in profile.image for profile in UserProfile.objects.all())
 
@@ -59,7 +60,7 @@ def test_demo_data_is_available_when_an_admin_has_no_profile():
 
     assert not result.errors
     assert result.data
-    assert len(result.data["allProducts"]) == 6
+    assert len(result.data["allProducts"]) == len(DEMO_PRODUCTS)
     assert len(result.data["allUsers"]) == 9
 
     ada = user_model.objects.get(username="demo-ada")
@@ -115,9 +116,9 @@ def test_seed_demo_data_adds_barcodes_and_cards():
     call_command("seed_demo_data")
 
     barcodes = list(Product.objects.exclude(barcode="").values_list("barcode", flat=True))
-    assert len(barcodes) == 6
+    assert len(barcodes) == len(DEMO_PRODUCTS)
     assert all(code.startswith("2000000") and len(code) == 13 for code in barcodes)
-    assert Product.objects.get(name="Frydenlund Fatøl").barcode == demo_barcode(0)
+    assert Product.objects.get(name=DEMO_PRODUCT_NAMES[0]).barcode == demo_barcode(0)
     assert Card.objects.filter(label="Demokort").count() == 9
     assert Card.objects.get(uid=demo_card_uid(0)).user.username == "demo-ada"
 
@@ -125,7 +126,7 @@ def test_seed_demo_data_adds_barcodes_and_cards():
 @pytest.mark.django_db
 def test_seed_demo_data_keeps_barcodes_and_cards_set_by_hand():
     call_command("seed_demo_data")
-    product = Product.objects.get(name="Frydenlund Fatøl")
+    product = Product.objects.get(name="Hansa Pilsner")
     product.barcode = "7037120018601"
     product.save()
     Card.objects.filter(uid=demo_card_uid(1)).update(label="Mitt kort")
@@ -138,10 +139,10 @@ def test_seed_demo_data_keeps_barcodes_and_cards_set_by_hand():
 
 
 @pytest.mark.django_db
-def test_seed_demo_data_with_size_gives_every_beer_a_barcode():
+def test_seed_demo_data_with_size_gives_every_product_a_barcode():
     call_command("seed_demo_data", size="small", seed=1, users=2, orders=2)
     assert Product.objects.filter(barcode="").count() == 0
-    assert Product.objects.count() == len(BEERS)
+    assert Product.objects.count() == len(DEMO_PRODUCTS)
 
 
 def test_ean13_check_digit():
@@ -155,35 +156,48 @@ def test_seed_demo_data_adds_product_photos(media_root):
     call_command("seed_demo_data")
     call_command("seed_demo_data")
 
-    products = Product.objects.filter(name__in=DEMO_PRODUCT_NAMES)
+    products = Product.objects.filter(name__in=DEMO_PHOTOS)
     assert all(product.image for product in products)
-    assert len(list((media_root / "products").iterdir())) == 6
-    with Image.open(products.get(name="Frydenlund Fatøl").image.path) as photo:
+    photos = list((media_root / "products").iterdir())
+    assert len(photos) == len(DEMO_PHOTOS)
+    assert all(photo.is_file() for photo in photos)
+    with Image.open(products.get(name="Hansa Pilsner").image.path) as photo:
         assert photo.size == (480, 360)
 
 
 @pytest.mark.django_db
 def test_seed_demo_data_keeps_pictures_set_by_hand():
-    product = Product.objects.create(name="Aass Bayer", sale_price_int=28, sale_price_ext=38, image="products/mine.jpg")
+    product = Product.objects.create(name="Guinness", sale_price_int=28, sale_price_ext=38, image="products/mine.jpg")
     call_command("seed_demo_data")
     product.refresh_from_db()
     assert product.image.name == "products/mine.jpg"
 
 
-def test_every_demo_beer_has_a_credited_photo():
+def test_every_demo_photo_is_credited_and_of_a_demo_product():
     credit_list = (DEMO_PHOTO_DIR / "CREDITS.md").read_text()
-    assert set(DEMO_PHOTOS) == {name for name, *_ in BEERS}
+    assert set(DEMO_PHOTOS) <= set(DEMO_PRODUCT_NAMES)
     for photo in set(DEMO_PHOTOS.values()):
         assert (DEMO_PHOTO_DIR / f"{photo}.jpg").is_file()
         assert f"| {photo}.jpg |" in credit_list
 
 
 @pytest.mark.django_db
-def test_seed_demo_data_sets_countries_but_keeps_ones_set_by_hand():
-    Product.objects.create(name="Aass Bayer", sale_price_int=28, sale_price_ext=38, country="DE")
-    call_command("seed_demo_data", size="small", seed=1, users=2, orders=2)
+def test_seed_demo_data_keeps_products_changed_by_hand():
+    Product.objects.create(name="Guinness", sale_price_int=28, sale_price_ext=38, country="GB", product_type="glass")
+    call_command("seed_demo_data")
 
-    countries = dict(Product.objects.values_list("name", "country"))
-    assert countries["Aass Bayer"] == "DE"
-    assert countries["Tuborg Grønn"] == "DK"
-    assert countries["Ringnes Pilsner"] == "NO"
+    guinness = Product.objects.get(name="Guinness")
+    assert (guinness.country, guinness.product_type, guinness.sale_price_ext) == ("GB", "glass", 38)
+
+
+@pytest.mark.django_db
+def test_seed_demo_data_has_what_is_on_the_bars_menu():
+    call_command("seed_demo_data")
+
+    shot = Product.objects.get(name="SHOT (over 25%)")
+    assert (shot.product_type, shot.country) == ("shot", "")
+    assert (shot.volume_liter, shot.sale_price_ext, shot.sale_price_int) == (Decimal("0.04"), 50, 40)
+    soju = Product.objects.get(name="Jinro Soju")
+    assert (soju.product_type, soju.country.code, soju.active) == ("flaske", "KR", True)
+    for product in Product.objects.all():
+        product.full_clean()

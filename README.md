@@ -27,7 +27,7 @@ Vite prints the frontend URL when it starts (normally <http://localhost:5173/>; 
 
 To test the frontend against a different backend, set `VITE_DEV_API_PROXY` when starting Vite, for example `VITE_DEV_API_PROXY=https://bbs.neuf.no mise run frontend-run`. This affects the development proxy only; use caution with a live backend, since app changes and submissions may modify production data.
 
-The demo data includes a barcode on every demo beer (EAN-13 codes in the 200 range, which real products never use) a card for every demo person (UIDs `DE300001` and up), and a photo for every demo beer without one (public domain and CC0 photos in `bbs/demo_photos/`, credited in its `CREDITS.md`), so the register, the kasse and `/kasse/simulator` can be tried with scans. Barcodes, cards and photos set by hand are left alone.
+The demo products are what the bar had for sale in December 2026. The demo data includes a barcode on every demo product (EAN-13 codes in the 200 range, which real products never use), a card for every demo person (UIDs `DE300001` and up), and a photo for the beers without one (public domain and CC0 photos in `bbs/demo_photos/`, credited in its `CREDITS.md`), so the register, the kasse and `/kasse/simulator` can be tried with scans. Barcodes, cards and photos set by hand are left alone.
 
 For more realistic statistics, `uv run manage.py seed_demo_data --size medium` also generates random users, orders and deposits spread over time (`small`, `medium` or `large`; add `--seed N` for reproducible output). It adds more data on every run.
 
