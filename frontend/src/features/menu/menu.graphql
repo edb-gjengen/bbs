@@ -1,0 +1,15 @@
+query menu {
+  allProducts(filters: { active: true }) {
+    id
+    name
+    productType
+    volumeLiter
+    alcoholPercent
+    salePriceExt
+    country {
+      code
+      name
+      flag
+    }
+  }
+}

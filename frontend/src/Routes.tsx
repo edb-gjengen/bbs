@@ -18,6 +18,7 @@ const InventoryAdd = React.lazy(() => import("./features/inventory/InventoryAdd"
 const InventoryReport = React.lazy(() => import("./features/inventory/InventoryReport"));
 const Log = React.lazy(() => import("./features/log/Log"));
 const Register = React.lazy(() => import("./features/register/Register"));
+const Menu = React.lazy(() => import("./features/menu/Menu"));
 const OrderStats = React.lazy(() => import("./features/stats/OrderStats"));
 const ProductStats = React.lazy(() => import("./features/stats/ProductStats"));
 const Stats = React.lazy(() => import("./features/stats/Stats"));
@@ -36,6 +37,7 @@ export const Routes = (): React.JSX.Element => (
   <React.Suspense fallback={<div>Loading...</div>}>
     <ReactRouterRoutes>
       <Route path="/kundeskjerm" element={<CustomerDisplay />} />
+      <Route path="/meny" element={<Menu />} />
       <Route path="/kasse/simulator" element={<KasseSimulator />} />
       <Route element={<WithScanners />}>
         <Route path="/kasse" element={<Kasse />} />

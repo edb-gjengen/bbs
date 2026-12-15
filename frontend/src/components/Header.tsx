@@ -26,6 +26,7 @@ const ADMIN_LINKS = [
   { to: "/barcodes", label: "Strekkoder" },
   { to: "/scanners", label: "Skanneroppsett" },
   { to: "/kasse", label: "Kassemodus" },
+  { to: "/meny", label: "Menyskjerm" },
 ];
 
 const AdminMenu = (): React.JSX.Element => {

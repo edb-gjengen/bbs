@@ -1,0 +1,135 @@
+/* A menu on a wall screen, landscape or portrait. The list's font size is set in Menu.tsx so that everything
+   fits; the em sizes here are the ones menu.ts counts with */
+:global(html):has(.menu) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  padding: 2vh 2vw;
+  background: radial-gradient(circle at 50% 120%, rgba(221, 81, 127, 0.35), transparent 60%), rgb(14, 4, 18);
+  color: var(--text);
+  cursor: none;
+  inset: 0;
+  text-shadow: none;
+  user-select: none;
+}
+
+.title {
+  margin: 0 0 1.5vh;
+  color: var(--brand);
+  font-family:
+    Rocket Rinder,
+    monospace;
+  font-size: 7vmin;
+  font-style: italic;
+  font-weight: normal;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-align: center;
+  text-shadow:
+    0 0 4px rgba(243, 33, 61, 0.8),
+    0 0 11px rgba(243, 33, 61, 0.8),
+    0 0 19px rgba(243, 33, 61, 0.8);
+}
+
+.list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 1.5em;
+}
+
+.column {
+  min-width: 0;
+  flex: 1 1 0;
+  border: 0;
+  table-layout: fixed;
+}
+
+.column th,
+.column td {
+  overflow: hidden;
+  height: 1.6em;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.column th {
+  color: var(--sun);
+  font-weight: normal;
+}
+
+.column tbody tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.column .volume,
+.column .alcohol,
+.column .price {
+  text-align: right;
+}
+
+.volume {
+  width: 4.6em;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.alcohol {
+  width: 4.2em;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.column .price {
+  width: 4.1em;
+  padding-right: 0.3em;
+  font-weight: bold;
+}
+
+/* 3.5em beside the name, with the gaps */
+.product {
+  display: flex;
+  align-items: center;
+}
+
+.flag {
+  width: 1.5em;
+  flex: none;
+  margin-left: 0.2em;
+}
+
+.icon {
+  display: grid;
+  width: 1.3em;
+  font-size: 1.1em;
+  flex: none;
+  margin-right: 0.4em;
+  color: var(--sun);
+  place-items: center;
+}
+
+/* One line, or two of the smallest size: 2 × 0.72 × 1.1 is just under a row. The margin keeps g and j whole */
+.label {
+  display: -webkit-box;
+  overflow: clip;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-clip-margin: 0.2em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.notice {
+  width: 100%;
+  font-size: 4vmin;
+  text-align: center;
+}

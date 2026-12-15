@@ -85,6 +85,16 @@ On the till, run `bin/kasse` (after `sudo bin/setup-readers --url SITE`). It ope
 
 To see and try it without the till, open **`/kasse/simulator`** on any computer: both screens side by side at their real sizes (scaled down on smaller screens), working together like on the till. Below them you can type a code and send it to the kasse as a test scan, as a barcode or as a card (the demo cards are `DE300001` and up), and connected readers work too while the kasse has focus. Each touch or click on the kasse shows as a fading ring, for screen recordings (turn it off with "Vis berøringer"); for touch without a touchscreen, turn on device emulation in the browser's developer tools.
 
+## Menu screen
+
+`/meny` (Menyskjerm in the Admin menu) is a menu for people to look at, on a screen on the wall, in landscape or portrait. It lists the products that are for sale (active), cheapest first, with the country's flag, an icon for what it's served in, volume, alcohol and the external price. It picks the number of columns and the text size so that everything fits, since nobody can scroll it.
+
+It needs no kasse, readers or login in BBS, so it can run on any computer that reaches the site. It looks for changes every minute: a product that sells out in the kasse disappears, and one that's restocked comes back. If the network goes down, the last menu stays up.
+
+To show it without anything around it: `google-chrome-stable --kiosk https://bbs.neuf.no/meny`, or open the page and click it for fullscreen. Turn off sleep and screen blanking on that computer. On Linux the flags need a colour emoji font (`fonts-noto-color-emoji`); on Windows, Chrome shows the country codes instead.
+
+The icon comes from the product's **Type** (Boks, Flaske, Glass, Vinglass, Shot, Snacks or Snus) in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
+
 ## Deployment
 
 Every push to main that passes the tests is built into `git.neuf.no/edb/bbs:<sha>` and deployed to amiga by `.gitea/workflows/deploy.yml`, while the repository variable `DEPLOY_AMIGA` is `true`. The image runs with `bbs.settings_prod`: SQLite and uploads in `/data`, Django under `/api/` and the frontend at the root. The stacks on amiga, one per tenant, are the `bbs` role in [edb-infra](https://git.neuf.no/edb/edb-infra).
