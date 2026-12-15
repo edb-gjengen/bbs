@@ -65,12 +65,6 @@
 
 .tableWrap table {
   width: 100%;
-  text-align: left;
-}
-
-.tableWrap td,
-.tableWrap th {
-  padding: 0.35rem 0.75rem 0.35rem 0;
 }
 
 @media (max-width: 640px) {
