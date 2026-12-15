@@ -22,6 +22,8 @@ from django_countries.fields import CountryField
 EXTERNAL_USER = "Ekstern"
 MAX_DIGITS = 9
 DECIMAL_PLACES = 1
+# Bottles come in 0.275 l and cans in 0.187 l
+VOLUME_DECIMAL_PLACES = 3
 
 
 def _format_counts(per_user):
@@ -53,13 +55,44 @@ def normalize_scan(value: str) -> str:
     return _SCAN_SEPARATORS.sub("", value or "").upper()
 
 
+class ProductType(models.TextChoices):
+    """What a product is served in or, for what isn't a drink, what it is. Shown as an icon on the menu."""
+
+    BOKS = "boks", "Boks"
+    FLASKE = "flaske", "Flaske"
+    GLASS = "glass", "Glass"
+    VINGLASS = "vinglass", "Vinglass"
+    SHOT = "shot", "Shot"
+    SNACKS = "snacks", "Snacks"
+    SNUS = "snus", "Snus"
+
+
 class Product(models.Model):
     name = models.CharField(max_length=64)
     sale_price_int = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
     sale_price_ext = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
     description = models.CharField(max_length=256, blank=True)
-    volume_liter = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, null=True)
-    alcohol_percent = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, null=True)
+    product_type = models.CharField(
+        max_length=16,
+        choices=ProductType.choices,
+        blank=True,
+        verbose_name="Type",
+        help_text="Vises som et ikon på menyen.",
+    )
+    volume_liter = models.DecimalField(
+        max_digits=MAX_DIGITS,
+        decimal_places=VOLUME_DECIMAL_PLACES,
+        null=True,
+        blank=True,
+        verbose_name="Volum (liter)",
+    )
+    alcohol_percent = models.DecimalField(
+        max_digits=MAX_DIGITS,
+        decimal_places=DECIMAL_PLACES,
+        null=True,
+        blank=True,
+        verbose_name="Alkoholprosent",
+    )
     country = CountryField(blank=True, blank_label="(ukjent)", verbose_name="Opprinnelsesland")
     image = models.ImageField(upload_to="products", blank=True)
     barcode = models.CharField(

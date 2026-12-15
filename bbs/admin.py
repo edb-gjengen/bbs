@@ -17,8 +17,10 @@ from bbs.models import (
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ["name", "country", "active", "inventory_amount", "barcode"]
-    list_filter = ["active", "country"]
+    list_display = ["name", "product_type", "volume_liter", "country", "active", "inventory_amount", "barcode"]
+    # Filled in for many products at a time, right in the list
+    list_editable = ["product_type", "volume_liter"]
+    list_filter = ["active", "product_type", "country"]
     search_fields = ["name", "barcode"]
 
 

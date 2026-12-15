@@ -1,3 +1,5 @@
+from bbs.models import ProductType
+
 ALL_USERS = "query { allUsers { id firstName lastName } }"
 USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName } }"
 USER_PROFILE = "query User($userId: ID!) { user(userId: $userId) { profile { balance topMonths { period count sum } productOrderStats { productName data { x y } } } } }"
@@ -81,3 +83,30 @@ def test_product_country(product, gql_client):
     assert result.data["allProducts"] == [
         {"name": "borg", "country": {"code": "DK", "name": "Danmark", "flag": "\U0001f1e9\U0001f1f0"}}
     ]
+
+
+def test_product_menu_fields(product, gql_client):
+    query = "{ allProducts { name productType volumeLiter alcoholPercent } }"
+    assert gql_client.query(query).data["allProducts"] == [
+        {"name": "borg", "productType": None, "volumeLiter": None, "alcoholPercent": None}
+    ]
+
+    product.product_type = "flaske"
+    product.volume_liter = "0.275"
+    product.alcohol_percent = "4.7"
+    product.save()
+    result = gql_client.query(query)
+    assert not result.errors
+    [shown] = result.data["allProducts"]
+    assert shown["productType"] == "FLASKE"
+    assert float(shown["volumeLiter"]) == 0.275
+    assert float(shown["alcoholPercent"]) == 4.7
+
+
+def test_every_product_type_is_in_the_api(product, gql_client):
+    for product_type in ProductType:
+        product.product_type = product_type
+        product.save()
+        result = gql_client.query("{ allProducts { productType } }")
+        assert not result.errors
+        assert result.data["allProducts"] == [{"productType": product_type.name}]

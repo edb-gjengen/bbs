@@ -20,6 +20,17 @@ class Country:
     flag: str = strawberry.field(description="The flag as an emoji.")
 
 
+@strawberry.enum(description="What a product is served in or, for what isn't a drink, what it is.")
+class ProductType(Enum):
+    BOKS = models.ProductType.BOKS.value
+    FLASKE = models.ProductType.FLASKE.value
+    GLASS = models.ProductType.GLASS.value
+    VINGLASS = models.ProductType.VINGLASS.value
+    SHOT = models.ProductType.SHOT.value
+    SNACKS = models.ProductType.SNACKS.value
+    SNUS = models.ProductType.SNUS.value
+
+
 @strawberry_django.filter_type(models.Product)
 class ProductFilter:
     id: auto
@@ -34,6 +45,8 @@ class Product:
     barcode: auto
     sale_price_int: auto
     sale_price_ext: auto
+    volume_liter: auto
+    alcohol_percent: auto
     active: auto
     inventory_amount: auto
     updated: auto
@@ -47,6 +60,10 @@ class Product:
         if not root.country:
             return None
         return Country(code=root.country.code, name=str(root.country.name), flag=root.country.unicode_flag)
+
+    @strawberry_django.field(only=["product_type"], description="Can, bottle, shot and so on, if that has been set.")
+    def product_type(self, root: models.Product) -> ProductType | None:
+        return ProductType(root.product_type) if root.product_type else None
 
 
 @strawberry.enum(description="How an order was paid. Bonger can also pay part of an order of another kind.")

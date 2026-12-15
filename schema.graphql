@@ -241,6 +241,8 @@ type Product {
   barcode: String!
   salePriceInt: Decimal!
   salePriceExt: Decimal!
+  volumeLiter: Decimal
+  alcoholPercent: Decimal
   active: Boolean!
   inventoryAmount: Int!
   updated: DateTime!
@@ -250,6 +252,9 @@ type Product {
 
   """Where the product comes from, if that has been set."""
   country: Country
+
+  """Can, bottle, shot and so on, if that has been set."""
+  productType: ProductType
 }
 
 input ProductFilter {
@@ -264,6 +269,17 @@ input ProductFilter {
 type ProductOrderStat {
   productName: String!
   data: [Point!]!
+}
+
+"""What a product is served in or, for what isn't a drink, what it is."""
+enum ProductType {
+  BOKS
+  FLASKE
+  GLASS
+  VINGLASS
+  SHOT
+  SNACKS
+  SNUS
 }
 
 type Query {

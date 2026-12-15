@@ -353,3 +353,7 @@ def test_adjust_inventory(start, amount, active_before, expected_amount, expecte
     product.refresh_from_db()
     assert product.inventory_amount == expected_amount
     assert product.active is expected_active
+
+
+def test_product_without_volume_or_alcohol_is_valid(db):  # noqa: ARG001
+    Product(name="Popcorn", sale_price_int=20, sale_price_ext=25, product_type="snacks").full_clean()

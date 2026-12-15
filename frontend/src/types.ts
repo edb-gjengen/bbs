@@ -293,6 +293,8 @@ export type SchemaProduct = {
   barcode: Scalars['String']['output'];
   salePriceInt: Scalars['Decimal']['output'];
   salePriceExt: Scalars['Decimal']['output'];
+  volumeLiter?: Maybe<Scalars['Decimal']['output']>;
+  alcoholPercent?: Maybe<Scalars['Decimal']['output']>;
   active: Scalars['Boolean']['output'];
   inventoryAmount: Scalars['Int']['output'];
   updated: Scalars['DateTime']['output'];
@@ -301,6 +303,8 @@ export type SchemaProduct = {
   userCounts: Scalars['JSON']['output'];
   /** Where the product comes from, if that has been set. */
   country?: Maybe<SchemaCountry>;
+  /** Can, bottle, shot and so on, if that has been set. */
+  productType?: Maybe<SchemaProductType>;
 };
 
 export type SchemaProductFilter = {
@@ -317,6 +321,17 @@ export type SchemaProductOrderStat = {
   productName: Scalars['String']['output'];
   data: Array<SchemaPoint>;
 };
+
+/** What a product is served in or, for what isn't a drink, what it is. */
+export enum SchemaProductType {
+  Boks = 'BOKS',
+  Flaske = 'FLASKE',
+  Glass = 'GLASS',
+  Vinglass = 'VINGLASS',
+  Shot = 'SHOT',
+  Snacks = 'SNACKS',
+  Snus = 'SNUS'
+}
 
 export type SchemaQuery = {
   __typename?: 'Query';
