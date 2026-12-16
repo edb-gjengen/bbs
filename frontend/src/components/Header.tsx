@@ -9,10 +9,14 @@ const ADMIN_URL = djangoUrl("/admin/");
 
 const navLinkStyles = ({ isActive }: { isActive: boolean }) => clsx(styles.navLink, { [styles.active]: isActive });
 
-/** What the bar uses every night. */
+/** What the bar uses every night. A phone has room for the first part of the label. */
 const MAIN_LINKS = [
-  { to: "/", label: "Kjøp drikke", end: true },
-  { to: "/deposit", label: "Sett inn penger" },
+  { to: "/", label: "Kjøp", rest: " drikke", end: true },
+  { to: "/deposit", label: "Sett inn", rest: " penger" },
+];
+
+/** On a phone these are in the menu, above the admin links. */
+const MORE_LINKS = [
   { to: "/log", label: "Logg" },
   { to: "/stats", label: "Statistikk" },
   { to: "/users", label: "Folk" },
@@ -34,6 +38,7 @@ const AdminMenu = (): React.JSX.Element => {
   const menu = useRef<HTMLLIElement>(null);
   const { pathname } = useLocation();
   const inAdmin = ADMIN_LINKS.some(({ to }) => pathname.startsWith(to));
+  const inMore = MORE_LINKS.some(({ to }) => pathname.startsWith(to));
 
   useEffect(() => {
     if (!open) return;
@@ -55,15 +60,26 @@ const AdminMenu = (): React.JSX.Element => {
     <li className={styles.menu} ref={menu}>
       <button
         type="button"
-        className={clsx(styles.navLink, styles.menuButton, { [styles.active]: inAdmin })}
+        className={clsx(styles.navLink, styles.menuButton, {
+          [styles.active]: inAdmin,
+          [styles.activeOnPhone]: inMore,
+        })}
         aria-expanded={open}
         aria-controls="admin-menu"
         onClick={() => setOpen(!open)}
       >
-        Admin <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <span className={styles.wideOnly}>Admin</span>
+        <span className={styles.phoneOnly}>Meny</span> <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>
       {open && (
         <ul id="admin-menu" className={styles.menuList}>
+          {MORE_LINKS.map(({ to, label }) => (
+            <li key={to} className={styles.phoneOnly}>
+              <NavLink to={to} className={navLinkStyles} onClick={() => setOpen(false)}>
+                {label}
+              </NavLink>
+            </li>
+          ))}
           {ADMIN_LINKS.map(({ to, label }) => (
             <li key={to}>
               <NavLink to={to} className={navLinkStyles} onClick={() => setOpen(false)}>
@@ -91,9 +107,17 @@ export const Header = (): React.JSX.Element => {
           <div className={styles.subtitle}>Biceps Bar System</div>
         </NavLink>
         <ul className={styles.navItems}>
-          {MAIN_LINKS.map(({ to, label, end }) => (
+          {MAIN_LINKS.map(({ to, label, rest, end }) => (
             <li key={to}>
               <NavLink to={to} className={navLinkStyles} end={end}>
+                {label}
+                <span className={styles.wideOnly}>{rest}</span>
+              </NavLink>
+            </li>
+          ))}
+          {MORE_LINKS.map(({ to, label }) => (
+            <li key={to} className={styles.wideOnly}>
+              <NavLink to={to} className={navLinkStyles}>
                 {label}
               </NavLink>
             </li>
