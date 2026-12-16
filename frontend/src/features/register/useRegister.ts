@@ -29,7 +29,7 @@ export const useRegister = () => {
   const lookupCard = useCardLookup();
   const { config: scannerConfig } = useScanner();
 
-  const { products: allProducts = [], loading } = useAllProducts();
+  const { products: allProducts = [], loading, refetch: refetchProducts } = useAllProducts();
   const foundProducts = allProducts.filter(
     (product) => (showAllProducts || product.active) && matchesSearch(product.name, productSearch),
   );
@@ -133,7 +133,8 @@ export const useRegister = () => {
     showToast(`Hei, ${user.firstName}!`);
   });
 
-  const total = formatCurrency(orderTotal(allProducts, order, selectedUser === USER_EXTERNAL));
+  const sum = orderTotal(allProducts, order, selectedUser === USER_EXTERNAL);
+  const total = formatCurrency(sum);
 
   const onSubmit = async () => {
     if (requestId.justRenewed()) return;
@@ -145,6 +146,7 @@ export const useRegister = () => {
           isExternal: selectedUser === USER_EXTERNAL,
           orderLines: order,
           requestId: requestId.current(),
+          expectedSum: sum.toFixed(2),
         },
       });
     } catch (error) {
@@ -174,6 +176,8 @@ export const useRegister = () => {
 
     if (createOrderResponse?.__typename === "FormErrors") {
       showToast(`${createOrderResponse.message}${upNext.drop()}`, "danger");
+      // It may be that a price is no longer what it says here
+      void refetchProducts().catch(() => {});
       return;
     }
 

@@ -167,7 +167,7 @@ type Mutation {
   Give a product a barcode, or remove it with an empty barcode. Staff only.
   """
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
-  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null): CreateOrderResponse!
+  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
 
   """

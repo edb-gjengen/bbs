@@ -102,6 +102,11 @@ def _priced_lines(order_lines: list[OrderLineInput], is_external: bool):  # noqa
     return lines, total, bong_sum
 
 
+def _check_expected(expected_sum: Decimal | None, to_pay: Decimal):
+    if expected_sum is not None and expected_sum != to_pay:
+        raise _Refused("expected_sum", "En pris er endret. Se over summen og prøv igjen.")
+
+
 def _payment_method(requested: PaymentMethod | None, user, to_pay: Decimal, bong_sum: Decimal):
     """How the rest after bonger is paid: as asked, by default from the balance, or in cash for Ekstern."""
     if to_pay == 0 and bong_sum > 0:
@@ -137,12 +142,13 @@ def _is_same_order(
 
 @strawberry.mutation
 @transaction.atomic
-def create_order(
+def create_order(  # noqa: PLR0913, PLR0917
     customer_id: ID,
     order_lines: list[OrderLineInput],
     is_external: bool = False,  # noqa: FBT001
     payment_method: PaymentMethod | None = None,
     request_id: UUID | None = None,
+    expected_sum: Decimal | None = None,
 ) -> CreateOrderResponse:
     """
     Sells the order lines, at external prices for Ekstern. A person pays from their balance by default, and
@@ -150,6 +156,9 @@ def create_order(
     bong value, and the rest is paid by the payment method.
 
     With a request ID, the same order can safely be sent again when no answer came: it is only registered once.
+
+    The expected sum is what the buyer was told is left to pay after bonger. If a price has changed since, so that
+    it is something else, nothing is sold.
     """
     if request_id and (earlier := models.Order.objects.filter(request_id=request_id).first()):
         if _is_same_order(earlier, customer_id, order_lines, is_external, payment_method):
@@ -162,6 +171,7 @@ def create_order(
         user = _customer(customer_id, is_external)
         lines, total, bong_sum = _priced_lines(order_lines, is_external)
         to_pay = total - bong_sum
+        _check_expected(expected_sum, to_pay)
         method = _payment_method(payment_method, user, to_pay, bong_sum)
     except _Refused as refused:
         return refused.errors

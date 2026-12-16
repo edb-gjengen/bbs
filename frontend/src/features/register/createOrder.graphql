@@ -4,6 +4,7 @@ mutation CreateOrder(
   $isExternal: Boolean!
   $paymentMethod: PaymentMethod
   $requestId: UUID
+  $expectedSum: Decimal
 ) {
   createOrder(
     customerId: $customerId
@@ -11,6 +12,7 @@ mutation CreateOrder(
     isExternal: $isExternal
     paymentMethod: $paymentMethod
     requestId: $requestId
+    expectedSum: $expectedSum
   ) {
     ... on CreateOrderSuccess {
       order {

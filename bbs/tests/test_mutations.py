@@ -800,3 +800,25 @@ def test_orders_with_impossible_lines_are_refused(product, gql_client):
     product.refresh_from_db()
     assert product.inventory_amount == 0
     assert not Order.objects.exists()
+
+
+def test_nothing_is_sold_at_another_price_than_the_buyer_was_told(product, gql_client):
+    query = """
+        mutation($lines: [OrderLineInput!]!, $sum: Decimal) {
+          createOrder(customerId: "external", isExternal: true, orderLines: $lines, expectedSum: $sum) {
+            __typename
+            ... on FormErrors { fields { field } }
+          }
+        }
+    """
+
+    def buy(expected, bonger=0):
+        lines = [{"productId": product.id, "amount": 2, "bonger": bonger}]
+        return gql_client.query(query, {"lines": lines, "sum": expected}).data["createOrder"]
+
+    refused = {"__typename": "FormErrors", "fields": [{"field": "expected_sum"}]}
+    assert buy("60") == refused
+    assert buy("70", bonger=1) == refused
+    assert not Order.objects.exists()
+    for expected, bonger in (("70.00", 0), ("35", 1), (None, 0)):
+        assert buy(expected, bonger)["__typename"] == "CreateOrderSuccess"

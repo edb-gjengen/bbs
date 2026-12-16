@@ -66,8 +66,16 @@ export const useKasse = () => {
   // What is being paid was said out loud, so it isn't the time for new prices
   const pollInterval = paying ? 0 : REFRESH_MS;
   const { users: allUsers = [], loading: usersLoading } = useAllUsers({ pollInterval });
-  const { products: allProducts = [], loading: productsLoading } = useAllProducts({ pollInterval });
-  const { data: newSettings, previousData: previousSettings } = useQuery(KasseSettingsDocument, { pollInterval });
+  const {
+    products: allProducts = [],
+    loading: productsLoading,
+    refetch: refetchProducts,
+  } = useAllProducts({ pollInterval });
+  const {
+    data: newSettings,
+    previousData: previousSettings,
+    refetch: refetchSettings,
+  } = useQuery(KasseSettingsDocument, { pollInterval });
   const settings = newSettings ?? previousSettings;
   const orderRequestId = useRequestId();
   const depositRequestId = useRequestId();
@@ -207,6 +215,7 @@ export const useKasse = () => {
           orderLines: order,
           paymentMethod: method,
           requestId: orderRequestId.current(),
+          expectedSum: toPay.toFixed(2),
         },
       });
       response = result.data?.createOrder;
@@ -231,6 +240,8 @@ export const useKasse = () => {
     if (response?.__typename === "FormErrors") {
       cancelPayment();
       showToast(`${response.message}${upNext.drop()}`, "danger");
+      // It may be that a price is no longer what it says here
+      void Promise.all([refetchProducts(), refetchSettings()]).catch(() => {});
       return;
     }
     if (response?.__typename === "CreateOrderSuccess") {
