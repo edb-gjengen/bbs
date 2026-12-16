@@ -9,9 +9,9 @@ import { pickWCopyReader } from "../../scanner/drivers/wcopy";
 import { describePort, pickSerialPort } from "../../scanner/drivers/webSerial";
 import { DriverStatus, SCAN_ROLES, Scan, ScanRole } from "../../scanner/types";
 
-const ROLE_LABELS: Record<ScanRole, { title: string; use: string }> = {
-  barcode: { title: "Strekkodeleser", use: "Velger varer i kassa." },
-  nfc: { title: "Kortleser (NFC/RFID)", use: "Velger hvem som kjøper eller setter inn penger." },
+const ROLE_LABELS: Record<ScanRole, { title: string; name: string; use: string }> = {
+  barcode: { title: "Strekkodeleser", name: "strekkodeleseren", use: "Velger varer i kassa." },
+  nfc: { title: "Kortleser (NFC/RFID)", name: "kortleseren", use: "Velger hvem som kjøper eller setter inn penger." },
 };
 
 const STATUS_LABELS: Record<DriverStatus["state"], string> = {
@@ -26,7 +26,6 @@ const STATUS_LABELS: Record<DriverStatus["state"], string> = {
 const StatusBadge = ({ status }: { status: DriverStatus }) => (
   <span className={styles.status} data-state={status.state}>
     {STATUS_LABELS[status.state]}
-    {"detail" in status && status.detail ? `: ${status.detail}` : ""}
   </span>
 );
 
@@ -37,22 +36,6 @@ type DeviceOptionsProps = {
 
 const DeviceOptions = ({ device, onChange }: DeviceOptionsProps) => {
   const { showToast } = useToast();
-
-  if (device.driver === "keyboard") {
-    return (
-      <label>
-        Prefiks (valgfritt)
-        <input
-          defaultValue={device.prefix}
-          onBlur={(event) => onChange({ ...device, prefix: event.target.value })}
-          placeholder="Ingen"
-        />
-        <small>
-          Tegn leseren sender før hver kode. Trengs bare for å skille to lesere som begge er tastatur, se under.
-        </small>
-      </label>
-    );
-  }
 
   if (device.driver === "serial") {
     const pick = async () => {
@@ -134,101 +117,142 @@ const ScannerSettings = (): React.JSX.Element => {
   const setDevice = (role: ScanRole, device: DeviceConfig) =>
     setConfig({ ...config, devices: { ...config.devices, [role]: device } });
 
-  const usesKeyboard = SCAN_ROLES.filter((role) => config.devices[role].driver === "keyboard");
+  const keyboards = SCAN_ROLES.flatMap((role) => {
+    const device = config.devices[role];
+    return device.driver === "keyboard" ? [{ role, device }] : [];
+  });
+  const hasPrefix = keyboards.some(({ device }) => device.prefix);
+  const { maxKeyIntervalMs, minLength } = config.keyboard;
+  const keyboardChanged =
+    hasPrefix ||
+    maxKeyIntervalMs !== DEFAULT_CONFIG.keyboard.maxKeyIntervalMs ||
+    minLength !== DEFAULT_CONFIG.keyboard.minLength;
 
   return (
     <div className={styles.page}>
       <h2>Skanneroppsett</h2>
-      <p>
+      <p className={styles.intro}>
         Hvilke lesere som er koblet til denne maskinen, og hvordan. Innstillingene lagres i denne nettleseren. Alt
         fungerer uten lesere også: da velger man person og varer ved å trykke.
       </p>
 
-      {SCAN_ROLES.map((role) => {
-        const device = config.devices[role];
-        return (
-          <section key={role} className={styles.device}>
-            <h3>{ROLE_LABELS[role].title}</h3>
-            <p className={styles.muted}>{ROLE_LABELS[role].use}</p>
-            <StatusBadge status={status[role]} />
-            <label>
-              Tilkobling
-              <select
-                value={device.driver}
-                onChange={(event) => setDevice(role, DEVICE_DEFAULTS[event.target.value as DriverKind])}
-              >
-                {(Object.keys(DRIVER_INFO) as DriverKind[]).map((kind) => (
-                  <option key={kind} value={kind}>
-                    {DRIVER_INFO[kind].label}
-                  </option>
-                ))}
-              </select>
-              <small>{DRIVER_INFO[device.driver].description}</small>
-            </label>
-            {/* key: show the saved values again after switching driver or resetting */}
-            <DeviceOptions key={JSON.stringify(device)} device={device} onChange={(next) => setDevice(role, next)} />
-          </section>
-        );
-      })}
+      <div className={styles.devices}>
+        {SCAN_ROLES.map((role) => {
+          const device = config.devices[role];
+          const state = status[role];
+          return (
+            <section key={role} className={styles.box}>
+              <header>
+                <div className={styles.title}>
+                  <h3>{ROLE_LABELS[role].title}</h3>
+                  <StatusBadge status={state} />
+                </div>
+                <p className={styles.muted}>{ROLE_LABELS[role].use}</p>
+                {/* A keyboard has nothing to say beyond being ready */}
+                {device.driver !== "keyboard" && "detail" in state && state.detail && (
+                  <p className={styles.detail} data-state={state.state}>
+                    {state.detail}
+                  </p>
+                )}
+              </header>
+              <label>
+                Tilkobling
+                <select
+                  value={device.driver}
+                  onChange={(event) => setDevice(role, DEVICE_DEFAULTS[event.target.value as DriverKind])}
+                >
+                  {(Object.keys(DRIVER_INFO) as DriverKind[]).map((kind) => (
+                    <option key={kind} value={kind}>
+                      {DRIVER_INFO[kind].label}
+                    </option>
+                  ))}
+                </select>
+                <small>{DRIVER_INFO[device.driver].description}</small>
+              </label>
+              {/* key: show the saved values again after switching driver or resetting */}
+              <DeviceOptions key={JSON.stringify(device)} device={device} onChange={(next) => setDevice(role, next)} />
+            </section>
+          );
+        })}
+      </div>
 
-      {usesKeyboard.length > 0 && (
-        <section className={styles.device} key={JSON.stringify(config.keyboard)}>
-          <h3>Tastaturlesere</h3>
-          {usesKeyboard.length > 1 &&
-            !usesKeyboard.some((role) => {
-              const device = config.devices[role];
-              return device.driver === "keyboard" && device.prefix;
-            }) && (
-              <p className={styles.muted}>
+      <section className={styles.box}>
+        <header>
+          <h3>Test</h3>
+          <p className={styles.muted}>Skann noe for å se hva BBS mottar.</p>
+        </header>
+        {recent.length ? (
+          <ul className={styles.recent}>
+            {recent.map((scan) => (
+              <li key={scan.at.getTime() + scan.code}>
+                <span className={styles.muted}>{scan.at.toLocaleTimeString("nb")}</span>
+                <code>{scan.code}</code>
+                <span>{scan.role ? ROLE_LABELS[scan.role].title : "Ukjent leser"}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Ingen skanninger ennå.</p>
+        )}
+      </section>
+
+      {keyboards.length > 0 && (
+        <details className={styles.box} open={keyboardChanged}>
+          <summary>Flere valg for USB-tastatur</summary>
+          {/* key: show the saved values again after resetting */}
+          <div className={styles.keyboard} key={JSON.stringify([config.keyboard, keyboards])}>
+            {keyboards.length > 1 && !hasPrefix && (
+              <p className={styles.wide}>
                 Begge leserne er tastatur, så BBS ser ikke hvilken som skannet. Den sjekker først om koden er en vare,
                 ellers om den er et kort. Det holder som regel.
               </p>
             )}
-          <label>
-            Maks snittid mellom tegn (ms)
-            <input
-              type="number"
-              min={5}
-              defaultValue={config.keyboard.maxKeyIntervalMs}
-              onBlur={(event) =>
-                setConfig({
-                  ...config,
-                  keyboard: { ...config.keyboard, maxKeyIntervalMs: Number(event.target.value) || 30 },
-                })
-              }
-            />
-            <small>
-              Tastetrykk som i snitt kommer raskere enn dette, regnes som en skanning. Øk om skanninger ikke blir
-              oppdaget.
-            </small>
-          </label>
-          <label>
-            Minste lengde
-            <input
-              type="number"
-              min={1}
-              defaultValue={config.keyboard.minLength}
-              onBlur={(event) =>
-                setConfig({ ...config, keyboard: { ...config.keyboard, minLength: Number(event.target.value) || 4 } })
-              }
-            />
-          </label>
-        </section>
+            {keyboards.map(({ role, device }) => (
+              <label key={role}>
+                Prefiks for {ROLE_LABELS[role].name} (valgfritt)
+                <input
+                  defaultValue={device.prefix}
+                  onBlur={(event) => setDevice(role, { ...device, prefix: event.target.value })}
+                  placeholder="Ingen"
+                />
+                <small>
+                  Tegn leseren sender før hver kode. Trengs bare for å skille to lesere som begge er tastatur.
+                </small>
+              </label>
+            ))}
+            <label>
+              Maks snittid mellom tegn (ms)
+              <input
+                type="number"
+                min={5}
+                defaultValue={maxKeyIntervalMs}
+                onBlur={(event) =>
+                  setConfig({
+                    ...config,
+                    keyboard: { ...config.keyboard, maxKeyIntervalMs: Number(event.target.value) || 30 },
+                  })
+                }
+              />
+              <small>
+                Tastetrykk som i snitt kommer raskere enn dette, regnes som en skanning. Øk om skanninger ikke blir
+                oppdaget.
+              </small>
+            </label>
+            <label>
+              Minste lengde
+              <input
+                type="number"
+                min={1}
+                defaultValue={minLength}
+                onBlur={(event) =>
+                  setConfig({ ...config, keyboard: { ...config.keyboard, minLength: Number(event.target.value) || 4 } })
+                }
+              />
+              <small>Kortere koder enn dette regnes ikke som en skanning.</small>
+            </label>
+          </div>
+        </details>
       )}
-
-      <section className={styles.device}>
-        <h3>Test</h3>
-        <p className={styles.muted}>Skann noe for å se hva BBS mottar.</p>
-        {!recent.length && <p>Ingen skanninger ennå.</p>}
-        <ul className={styles.recent}>
-          {recent.map((scan) => (
-            <li key={scan.at.getTime() + scan.code}>
-              {scan.at.toLocaleTimeString("nb")}{" "}
-              <strong>{scan.role ? ROLE_LABELS[scan.role].title : "Ukjent leser"}</strong> <code>{scan.code}</code>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <button type="button" onClick={() => setConfig(DEFAULT_CONFIG)}>
         Tilbakestill
