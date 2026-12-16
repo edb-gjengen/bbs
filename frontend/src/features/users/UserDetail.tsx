@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import styles from "./UserDetail.module.css";
 import { GQLError } from "../../components/GQLError";
 import { SchemaUser as User, UserDetailDocument, SchemaUserProfile as UserProfile } from "../../types";
-import { formatMonth, formatTime } from "../../utils/time";
+import { formatDate, formatMonth } from "../../utils/time";
 import { PurchasesOverTimeChart } from "../stats/PurchasesOverTimeChart";
 import { NoPurchases } from "../stats/StatsView";
 
@@ -44,7 +44,7 @@ const UserDetail = () => {
               Saldo: <strong>{Number(profile.balance).toLocaleString("no")} kr</strong>
             </li>
             <li>
-              Siste kjøp: <strong>{hasPurchases ? formatTime(profile.lastPurchaseDate) : "Aldri"}</strong>
+              Siste kjøp: <strong>{hasPurchases ? formatDate(profile.lastPurchaseDate) : "Aldri"}</strong>
             </li>
             <li>
               Kjøp totalt: <strong>{Number(profile.orderSumTotal).toLocaleString("no")} kr</strong>
@@ -55,14 +55,28 @@ const UserDetail = () => {
         <div>
           <div>Topp 5 måneder</div>
           {hasPurchases ? (
-            <ul>
-              {profile.topMonths.map((topMonth) => (
-                <li key={topMonth.period}>
-                  {formatMonth(topMonth.period)}: <strong>{topMonth.count}</strong> kjøp på totalt{" "}
-                  <strong>{topMonth.sum} kr</strong>
-                </li>
-              ))}
-            </ul>
+            <table className={styles.months}>
+              <thead>
+                <tr>
+                  <th scope="col">Måned</th>
+                  <th scope="col" className="number">
+                    Kjøp
+                  </th>
+                  <th scope="col" className="number">
+                    Sum
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {profile.topMonths.map((topMonth) => (
+                  <tr key={topMonth.period}>
+                    <th scope="row">{formatMonth(topMonth.period)}</th>
+                    <td className="number">{topMonth.count}</td>
+                    <td className="number">{Number(topMonth.sum).toLocaleString("no")} kr</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           ) : (
             <NoPurchases />
           )}

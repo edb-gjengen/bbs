@@ -1,4 +1,4 @@
-import { format, parseISO, subDays } from "date-fns";
+import { parseISO, subDays } from "date-fns";
 import { Area, AreaChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 
 import { ChartTooltip } from "./ChartTooltip";
@@ -13,6 +13,7 @@ import {
   otherColor,
 } from "./chartTheme";
 import { dateTicks } from "./dateTicks";
+import { formatDate } from "../../utils/time";
 
 type ProductOrderStat = {
   productName: string;
@@ -115,10 +116,7 @@ export const PurchasesOverTimeChart = ({ stats }: { stats: ProductOrderStat[] })
             }))
             .reverse();
           return (
-            <ChartTooltip
-              title={format(row.date, "yyyy-MM-dd")}
-              rows={[{ name: "totalt", value: row.total }, ...bandRows]}
-            />
+            <ChartTooltip title={formatDate(row.date)} rows={[{ name: "totalt", value: row.total }, ...bandRows]} />
           );
         }}
       />

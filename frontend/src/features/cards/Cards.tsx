@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@apollo/client/react";
-import { format, parseISO } from "date-fns";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -10,6 +9,7 @@ import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { AllUsersDocument, CardsPageDocument, DeleteCardDocument, RegisterCardDocument } from "../../types";
+import { formatDate } from "../../utils/time";
 
 const fullName = (user: { firstName: string; lastName: string }) => `${user.firstName} ${user.lastName}`.trim();
 
@@ -185,7 +185,7 @@ const Cards = (): React.JSX.Element => {
                       <code>{card.uid}</code>
                     </td>
                     <td>{card.label}</td>
-                    <td>{format(parseISO(card.created), "yyyy-MM-dd")}</td>
+                    <td>{formatDate(card.created)}</td>
                     <td>
                       <button type="button" onClick={() => onDelete(card)}>
                         Fjern
