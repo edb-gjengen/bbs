@@ -23,11 +23,14 @@
   display: grid;
   max-width: 36rem;
   gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 
+/* As wide as the form, not as the longest product name in the list */
 .form label {
   display: grid;
   gap: 0.35rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .form textarea,
