@@ -8,7 +8,7 @@ ENV VITE_API_URL=/api
 RUN npm run build
 
 FROM python:3.14-slim-trixie AS build
-COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /bin/uv
 # mysqlclient ships no wheels; it stays until no database is copied from MySQL
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential pkg-config default-libmysqlclient-dev \
