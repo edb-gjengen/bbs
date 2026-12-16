@@ -72,10 +72,15 @@
 
 @media (max-width: 640px) {
   .toast {
+    top: 0.75rem;
     right: 1rem;
-    bottom: 1rem;
+    bottom: auto;
     left: 1rem;
     max-width: none;
+  }
+
+  .toast:not(.visible, .top) {
+    transform: translateY(-0.75rem);
   }
 }
 

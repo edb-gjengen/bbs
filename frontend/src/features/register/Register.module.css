@@ -43,9 +43,78 @@
   gap: 0.75rem;
 }
 
-@media (max-width: 480px) {
+/* Only on phones, where the list closes when someone is chosen */
+.change {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .userList,
+  .productList {
+    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chosen .hint,
+  .chosen .userSearch,
+  .chosen .showAll,
+  .chosen .userList > :not([aria-pressed="true"], .change) {
+    display: none;
+  }
+
+  .chosen .userList {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .change {
+    display: block;
+    font-size: 1rem;
+  }
+
+  .productListSection {
+    margin-top: 1.5rem;
+  }
+
+  .showAll {
+    min-height: 2.75rem;
+  }
+
+  /* Always in reach, whatever the length of the lists */
+  .checkout {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    flex-wrap: nowrap;
+    padding: 0.75rem 1rem;
+    margin: 1rem -1rem 0;
+    border-top: 1px solid var(--border);
+    background: rgb(20, 9, 25);
+    gap: 0.5rem;
+  }
+
+  .checkout button {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  .checkout .buy {
+    padding: 0.4rem 1.5rem;
+    font-size: 1.1rem;
+    font-weight: bold;
+    order: 1;
+  }
+
   .total {
-    width: 100%;
-    font-size: 1.4rem;
+    min-width: 0;
+    flex: 1;
+    padding: 0;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  .total span {
+    display: block;
+    font-size: 1.3rem;
   }
 }

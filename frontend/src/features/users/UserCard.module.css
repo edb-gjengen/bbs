@@ -65,3 +65,28 @@
 .balance {
   color: var(--sun);
 }
+
+@media (max-width: 640px) {
+  .avatar,
+  .noAvatar {
+    width: 40px;
+    height: 40px;
+    margin-left: 0.4rem;
+  }
+
+  .avatar .noAvatar {
+    margin-left: 0;
+  }
+
+  .meta {
+    display: block;
+    flex: 1;
+    padding: 0.6rem 0.5rem;
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .balance {
+    display: block;
+  }
+}

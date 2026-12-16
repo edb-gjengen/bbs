@@ -54,3 +54,34 @@
   color: var(--background);
   text-shadow: none;
 }
+
+/* Two in a row, so long names get two lines */
+@media (max-width: 640px) {
+  .product {
+    min-height: 3.5rem;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .productText {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    font-size: 1rem;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .active .productText {
+    padding-right: 2rem;
+  }
+
+  .active .amount {
+    display: flex;
+    align-items: center;
+    padding: 0 0.5rem;
+    font-size: 1.5rem;
+  }
+}

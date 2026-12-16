@@ -1,4 +1,5 @@
-import React from "react";
+import clsx from "clsx";
+import React, { useEffect, useRef } from "react";
 
 import { ProductCard } from "./ProductCard";
 import styles from "./Register.module.css";
@@ -8,6 +9,8 @@ import { AllProductsQuery, OrderLineInput } from "../../types";
 import { UserCard } from "../users/UserCard";
 
 const USER_EXTERNAL = "external";
+/** As in Register.module.css */
+const PHONE = "(max-width: 640px)";
 
 const Register = (): React.JSX.Element => {
   const {
@@ -36,16 +39,26 @@ const Register = (): React.JSX.Element => {
     reset,
   } = useRegister();
 
+  // On a phone the list of people closes when someone is chosen, so what was in view moves
+  const shownUser = useRef(selectedUser);
+  useEffect(() => {
+    if (shownUser.current === selectedUser) return;
+    shownUser.current = selectedUser;
+    if (window.matchMedia(PHONE).matches) window.scrollTo({ top: 0 });
+  }, [selectedUser]);
+
   if (loading) {
     return <div>Laster …</div>;
   }
 
   return (
     <div>
-      <section>
+      <section className={clsx({ [styles.chosen]: selectedUser })}>
         <h2>Hvem kjøper?</h2>
         {cardReaderEnabled && <p className={styles.hint}>Skann kortet ditt, eller trykk på navnet ditt.</p>}
-        <SearchField label="Søk etter person" placeholder="Søk på navn" value={userSearch} onChange={setUserSearch} />
+        <div className={styles.userSearch}>
+          <SearchField label="Søk etter person" placeholder="Søk på navn" value={userSearch} onChange={setUserSearch} />
+        </div>
         {noUsersFound && <p>Fant ingen med det navnet.</p>}
         <div className={styles.userList}>
           {showExternal && (
@@ -64,6 +77,11 @@ const Register = (): React.JSX.Element => {
               active={selectedUser == user.id}
             />
           ))}
+          {selectedUser && (
+            <button type="button" className={styles.change} onClick={() => toggleSelectedUser(selectedUser)}>
+              Bytt
+            </button>
+          )}
         </div>
         {/* A search is for everyone already */}
         {!userSearch.trim() && (
@@ -102,7 +120,7 @@ const Register = (): React.JSX.Element => {
         <span className={styles.total}>
           Totalt: <span>{total}</span>
         </span>
-        <button type="button" onClick={onSubmit} className="primary" disabled={buying}>
+        <button type="button" onClick={onSubmit} className={`primary ${styles.buy}`} disabled={buying}>
           Kjøp
         </button>{" "}
         <button type="button" onClick={reset}>
