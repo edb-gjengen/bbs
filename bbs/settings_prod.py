@@ -42,6 +42,8 @@ MIDDLEWARE = [
 ]
 WHITENOISE_ROOT = os.path.join(BASE_DIR, "static")  # noqa: PTH118
 WHITENOISE_INDEX_FILE = True
+# These have a hash of their content in the name, from Vite and from collectstatic, so browsers never need to ask again
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/.+-[\w-]{8}\.\w+$|^/static/.+\.[0-9a-f]{12}\.\w+$"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},

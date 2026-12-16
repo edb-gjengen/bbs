@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import include, path, re_path
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.gzip import gzip_page
 from django.views.static import serve
 from strawberry.django.views import GraphQLView
 
@@ -25,7 +26,7 @@ api_patterns = [
         name="django.contrib.auth.views.logout",
     ),
     path("admin/", admin.site.urls),
-    path("graphql/", csrf_exempt(GraphQLView.as_view(schema=schema)), name="graphql"),
+    path("graphql/", csrf_exempt(gzip_page(GraphQLView.as_view(schema=schema))), name="graphql"),
 ]
 
 urlpatterns = [
