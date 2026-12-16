@@ -1,10 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from django.utils import timezone
 
-from bbs.models import Order, OrderLine, ProductType
+from bbs.models import Order, OrderLine, ProductType, UserProfile
 
 ALL_USERS = "query { allUsers { id firstName lastName } }"
 USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName } }"
@@ -153,3 +153,22 @@ def test_stats_between_two_days(user, product, gql_client, between, days):
         assert sum(int(stat["count"]) for stat in counts) == len(days)
     assert data["allProducts"] == [{"userCounts": [{"count": sum(days), "name": "Test U"}] if days else []}]
     assert Decimal(data["allUsers"][0]["profile"]["orderSumTotal"]) == sum(10**day for day in days)
+
+
+def test_listing_people_takes_as_few_queries_however_many_they_are(
+    user, gql_client, django_user_model, django_assert_num_queries
+):
+    for number in range(5):
+        person = django_user_model.objects.create(username=f"person{number}", first_name=f"Person {number}")
+        UserProfile.objects.create(user=person)
+    older = Order.objects.create(customer=user, order_sum=10)
+    Order.objects.filter(pk=older.pk).update(created=older.created - timedelta(days=3))
+    latest = Order.objects.create(customer=user, order_sum=10)
+
+    with django_assert_num_queries(2):
+        data = gql_client.query("{ allUsers { id firstName profile { id balance image lastPurchaseDate } } }").data
+
+    dates = {person["firstName"]: person["profile"]["lastPurchaseDate"] for person in data["allUsers"]}
+    assert len(dates) == 6
+    assert datetime.fromisoformat(dates.pop(user.first_name)) == latest.created
+    assert {date[:4] for date in dates.values()} == {"0001"}

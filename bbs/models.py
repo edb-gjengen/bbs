@@ -7,7 +7,7 @@ from itertools import groupby
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Max, Sum
 from django.db.models.functions import (
     Extract,
     ExtractHour,
@@ -383,6 +383,11 @@ class InventoryTransaction(models.Model):
         return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} units ({self.unit_price} kr each)"
 
 
+class UserProfileQuerySet(models.QuerySet):
+    def with_last_purchase(self):
+        return self.annotate(last_order_created=Max("user__orders__created"))
+
+
 class UserProfile(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile", verbose_name="person"
@@ -392,12 +397,19 @@ class UserProfile(models.Model):
     )
     image = models.URLField(blank=True, verbose_name="picture (link)")
 
+    objects = UserProfileQuerySet.as_manager()
+
     def last_purchase(self):
         return self.user.orders.order_by("-created").first()
 
     def last_purchase_date(self) -> datetime:
-        last = self.last_purchase()
-        return last.created if last else datetime.min.replace(tzinfo=UTC)
+        # Lists of people have it from `with_last_purchase`, rather than a query for each person
+        if hasattr(self, "last_order_created"):
+            created = self.last_order_created
+        else:
+            last = self.last_purchase()
+            created = last.created if last else None
+        return created or datetime.min.replace(tzinfo=UTC)
 
     def top_months(self, limit=5):
         return (
