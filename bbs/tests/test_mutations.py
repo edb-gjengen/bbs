@@ -3,6 +3,7 @@ import re
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -748,3 +749,54 @@ def test_a_deposit_sent_twice_is_registered_once(user, gql_client):
     }
     assert Transaction.objects.count() == 1
     assert UserProfile.objects.get(user=user).balance == 610
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"unitPrice": "-5"}, "Prisen kan ikke være negativ."),
+        ({"unitPrice": "NaN"}, "Prisen må være et tall."),
+        ({"unitPrice": "Infinity"}, "Prisen må være et tall."),
+        ({"unitPrice": "7038010069307"}, "Prisen er for høy."),
+        ({"unitPrice": "100000"}, "Prisen er for høy."),
+        ({"amount": 70380100}, "Antallet er for høyt."),
+        ({"amount": -70380100}, "Antallet er for høyt."),
+        ({"packSize": 70380100}, "Så store pakker finnes ikke."),
+    ],
+)
+def test_purchases_with_impossible_numbers_are_refused(  # noqa: PLR0913, PLR0917
+    product, user, gql_client, client, change, message
+):
+    client.force_login(user)
+    data = {"productId": str(product.id), "amount": 3, "unitPrice": "12.5", **change}
+    result = gql_client.query(REGISTER_PURCHASE, variables={"data": data})
+    assert result.data["createInventoryTransaction"]["message"].startswith(message)
+    product.refresh_from_db()
+    assert product.inventory_amount == 0
+    assert not InventoryTransaction.objects.exists()
+
+
+def test_the_highest_unit_price_can_be_read_again(product, user, gql_client, client):
+    client.force_login(user)
+    data = {"productId": str(product.id), "amount": 1, "unitPrice": "99999.9999"}
+    gql_client.query(REGISTER_PURCHASE, variables={"data": data})
+    result = gql_client.query("{ inventoryTransactionList { unitPrice } }")
+    assert result.data["inventoryTransactionList"] == [{"unitPrice": "99999.9999"}]
+
+
+def test_orders_with_impossible_lines_are_refused(product, gql_client):
+    def message(*lines):
+        return pay(gql_client, None, [{"productId": product_id, "amount": amount} for product_id, amount in lines])[
+            "message"
+        ]
+
+    assert "mer enn 1000" in message((product.id, 1001))
+    assert "én gang" in message((product.id, 1), (product.id, 2))
+    assert "finnes ikke" in message((product.id + 1, 1))
+    assert "finnes ikke" in message(("abc", 1))
+    product.sale_price_ext = 99_999_999
+    product.save()
+    assert "for høy" in message((product.id, 2))
+    product.refresh_from_db()
+    assert product.inventory_amount == 0
+    assert not Order.objects.exists()

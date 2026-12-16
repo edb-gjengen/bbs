@@ -157,6 +157,7 @@ const InventoryAdd = () => {
           Innkjøpspris {perPack(Number(packSize))} (kr)
           <input
             required
+            min="0"
             step="0.01"
             type="number"
             value={packPrice}

@@ -11,6 +11,11 @@ from bbs.api.permissions import is_staff
 from bbs.api.types.inventory import InventoryTransaction
 from bbs.api.types.shop import Product
 
+MAX_UNITS = 100_000
+# What there is room for in the database
+MAX_UNIT_PRICE = Decimal(10) ** (models.MAX_DIGITS - models.PURCHASE_DECIMAL_PLACES)
+MAX_PACK_SIZE = 10_000
+
 
 @strawberry.input
 class InventoryTransactionInput:
@@ -32,6 +37,24 @@ CreateInventoryTransactionResponse = Annotated[
 ]
 
 
+def _number_error(data: InventoryTransactionInput) -> FormErrors | None:
+    """What is wrong with the numbers. A barcode scanned into a field makes a very large one."""
+    field = message = None
+    if data.pack_size < 1:
+        field, message = "pack_size", "En pakke må ha minst én enhet."
+    elif data.pack_size > MAX_PACK_SIZE:
+        field, message = "pack_size", "Så store pakker finnes ikke. Ble en strekkode skannet inn i feltet?"
+    elif abs(data.amount) > MAX_UNITS:
+        field, message = "amount", "Antallet er for høyt. Ble en strekkode skannet inn i feltet?"
+    elif not data.unit_price.is_finite():
+        field, message = "unit_price", "Prisen må være et tall."
+    elif data.unit_price < 0:
+        field, message = "unit_price", "Prisen kan ikke være negativ."
+    elif data.unit_price >= MAX_UNIT_PRICE:
+        field, message = "unit_price", "Prisen er for høy. Ble en strekkode skannet inn i feltet?"
+    return FormErrors(message=message, fields=[FieldError(field=field, message=message)]) if field else None
+
+
 @strawberry.mutation
 @transaction.atomic
 def create_inventory_transaction(
@@ -49,9 +72,8 @@ def create_inventory_transaction(
         message = "Velg et produkt."
         return FormErrors(message=message, fields=[FieldError(field="product_id", message=message)])
 
-    if data.pack_size < 1:
-        message = "En pakke må ha minst én enhet."
-        return FormErrors(message=message, fields=[FieldError(field="pack_size", message=message)])
+    if error := _number_error(data):
+        return error
 
     product.adjust_inventory(data.amount)
     inventory_transaction = models.InventoryTransaction.objects.create(

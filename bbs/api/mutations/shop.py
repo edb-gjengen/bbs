@@ -6,7 +6,6 @@ import strawberry
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from strawberry import ID
 
 from bbs import models
@@ -15,6 +14,10 @@ from bbs.api.types.inventory import Transaction
 from bbs.api.types.shop import Order, PaymentMethod
 
 UserModel = get_user_model()
+
+# More than anyone buys at once, and few enough that the sum can be stored
+MAX_UNITS = 1000
+MAX_ORDER_SUM = Decimal(10) ** (models.MAX_DIGITS - models.DECIMAL_PLACES)
 
 
 @strawberry.input
@@ -74,19 +77,28 @@ def _priced_lines(order_lines: list[OrderLineInput], is_external: bool):  # noqa
     """The order lines at the buyer's prices, with what they cost in all and what their bonger cover."""
     if not order_lines:
         raise _Refused("order_lines", "Du har ikke valgt hva du skal kjøpe.")
+    if len({line.product_id for line in order_lines}) < len(order_lines):
+        raise _Refused("order_lines", "Samme vare kan bare stå én gang i en ordre.")
     bong_value = Decimal(models.BarSettings.current().bong_value)
     lines = []
     total = bong_sum = Decimal(0)
     for line in order_lines:
         if line.amount <= 0:
             raise _Refused("order_lines", "Antallet må være minst 1.")
+        if line.amount > MAX_UNITS:
+            raise _Refused("order_lines", f"Det går ikke an å kjøpe mer enn {MAX_UNITS} av en vare om gangen.")
         if not 0 <= line.bonger <= line.amount:
             raise _Refused("order_lines", "Det kan ikke være flere bonger enn varer.")
-        product = get_object_or_404(models.Product, pk=line.product_id)
+        try:
+            product = models.Product.objects.get(pk=line.product_id)
+        except models.Product.DoesNotExist, ValueError:
+            raise _Refused("order_lines", "En av varene finnes ikke.") from None
         price = product.sale_price_ext if is_external else product.sale_price_int
         lines.append(models.OrderLine(product=product, amount=line.amount, unit_price=price, bonger=line.bonger))
         total += line.amount * price
         bong_sum += line.bonger * min(price, bong_value)
+    if total >= MAX_ORDER_SUM:
+        raise _Refused("order_lines", "Summen er for høy.")
     return lines, total, bong_sum
 
 
