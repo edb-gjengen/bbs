@@ -19,6 +19,15 @@
   margin-top: 2rem;
 }
 
+/* Who is registering, with the way out if it's the wrong one */
+.viewer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 1rem 0;
+  gap: 0.5rem 1rem;
+}
+
 .form {
   display: grid;
   max-width: 36rem;

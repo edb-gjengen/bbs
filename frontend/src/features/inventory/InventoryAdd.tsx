@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import styles from "./Inventory.module.css";
 import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 import { GQLError } from "../../components/GQLError";
+import { LogoutButton } from "../../components/LogoutButton";
 import { useToast } from "../../hooks/useToast";
 import {
   CreateInventoryTransactionDocument,
@@ -114,17 +115,17 @@ const InventoryAdd = () => {
   return (
     <div>
       <h2>Registrer varetransaksjon</h2>
-      {viewer && (
+      {viewer?.isAuthenticated && (
+        <div className={styles.viewer}>
+          <span>
+            Du er logget inn som <strong>{viewer.username}</strong>.
+          </span>
+          <LogoutButton next="/inventory/add" />
+        </div>
+      )}
+      {viewer && !viewer.isAuthenticated && (
         <p>
-          {viewer.isAuthenticated ? (
-            <>
-              Du er logget inn som <strong>{viewer.username}</strong>.
-            </>
-          ) : (
-            <>
-              Du må være innlogget for å registrere varer. <a href={LOGIN_URL}>Logg inn</a>.
-            </>
-          )}
+          Du må være innlogget for å registrere varer. <a href={LOGIN_URL}>Logg inn</a>.
         </p>
       )}
       <form className={styles.form} onSubmit={onSubmit}>
