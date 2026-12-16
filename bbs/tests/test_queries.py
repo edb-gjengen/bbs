@@ -1,5 +1,7 @@
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from django.utils import timezone
@@ -172,3 +174,29 @@ def test_listing_people_takes_as_few_queries_however_many_they_are(
     assert len(dates) == 6
     assert datetime.fromisoformat(dates.pop(user.first_name)) == latest.created
     assert {date[:4] for date in dates.values()} == {"0001"}
+
+
+LIMIT_EXCEEDED = re.compile("maximum operation depth|aliases found|tokens")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        pytest.param("{ orderList " + "{ orderlines { order " * 5 + "{ id }" + " } }" * 5 + " }", id="depth"),
+        pytest.param("{" + " ".join(f"a{number}: saldoMax" for number in range(16)) + "}", id="aliases"),
+        pytest.param("{" + " saldoMax" * 1001 + "}", id="length"),
+    ],
+)
+def test_queries_that_ask_for_too_much_are_refused(db, gql_client, query):  # noqa: ARG001
+    result = gql_client.query(query, assert_no_errors=False)
+    assert result.data is None
+    assert LIMIT_EXCEEDED.search(result.errors[0]["message"])
+
+
+def test_the_frontends_queries_are_within_the_limits(db, gql_client):  # noqa: ARG001
+    documents = sorted(Path("frontend/src").rglob("*.graphql"))
+    assert documents
+    for document in documents:
+        result = gql_client.query(document.read_text(), assert_no_errors=False)
+        # Without variables many of them fail, but not before the limits are checked
+        assert not any(LIMIT_EXCEEDED.search(error["message"]) for error in result.errors or []), document

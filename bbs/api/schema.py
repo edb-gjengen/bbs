@@ -1,6 +1,6 @@
 import strawberry
 from django.core.exceptions import ObjectDoesNotExist
-from strawberry.extensions import SchemaExtension
+from strawberry.extensions import MaxAliasesLimiter, MaxTokensLimiter, QueryDepthLimiter, SchemaExtension
 
 from bbs.api.mutations.inventory import InventoryMutations
 from bbs.api.mutations.shop import ShopMutations
@@ -33,4 +33,11 @@ class HandleNotFound(SchemaExtension):
                     }
 
 
-schema = strawberry.Schema(query=Query, mutation=Mutation, extensions=[HandleNotFound])
+# Well above what the frontend asks for, and far below what it takes to keep the server busy
+LIMITS = [
+    lambda: QueryDepthLimiter(max_depth=8),
+    lambda: MaxAliasesLimiter(max_alias_count=15),
+    lambda: MaxTokensLimiter(max_token_count=1000),
+]
+
+schema = strawberry.Schema(query=Query, mutation=Mutation, extensions=[HandleNotFound, *LIMITS])

@@ -19,7 +19,7 @@ from bbs.api.types.shop import (
 @strawberry.type
 class ShopQueries:
     all_products: list[Product] = strawberry_django.field()
-    all_orders: list[Order] = strawberry_django.field()
+    all_orders: list[Order] = strawberry_django.field(pagination=True)
     order_list: list[Order] = strawberry_django.field(pagination=True, ordering=OrderOrdering)
 
     @strawberry.field(description="How many there are in all, to count the pages of `orderList` with.")

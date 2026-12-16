@@ -421,6 +421,11 @@ export type SchemaQueryAllProductsArgs = {
 };
 
 
+export type SchemaQueryAllOrdersArgs = {
+  pagination?: InputMaybe<SchemaOffsetPaginationInput>;
+};
+
+
 export type SchemaQueryOrderListArgs = {
   ordering?: Array<SchemaOrderOrdering>;
   pagination?: InputMaybe<SchemaOffsetPaginationInput>;

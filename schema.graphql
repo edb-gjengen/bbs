@@ -327,7 +327,7 @@ type Query {
   lastPurchase(productId: ID!): InventoryTransaction
   inventoryReport(startTime: DateTime!, endTime: DateTime!): InventoryReport!
   allProducts(filters: ProductFilter): [Product!]!
-  allOrders: [Order!]!
+  allOrders(pagination: OffsetPaginationInput): [Order!]!
   orderList(ordering: [OrderOrdering!]! = [], pagination: OffsetPaginationInput): [Order!]!
 
   """How many there are in all, to count the pages of `orderList` with."""
