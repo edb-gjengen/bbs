@@ -61,22 +61,30 @@ const InventoryReport = () => {
                 <thead>
                   <tr>
                     <th scope="col">Vare</th>
-                    <th scope="col">Innkjøp</th>
-                    <th scope="col">Salg</th>
-                    <th scope="col">Endring verdi</th>
+                    <th scope="col" className="number">
+                      Innkjøp
+                    </th>
+                    <th scope="col" className="number">
+                      Salg
+                    </th>
+                    <th scope="col" className="number">
+                      Endring verdi
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {report.products.map((product) => (
                     <tr key={product.productId}>
                       <td>{product.productName}</td>
-                      <td>
+                      <td className="number">
                         {formatCurrency(Number(product.purchaseValue))} kr ({product.purchaseUnits} stk)
                       </td>
-                      <td>
+                      <td className="number">
                         {formatCurrency(Number(product.salesValue))} kr ({product.salesUnits} stk)
                       </td>
-                      <td>{formatCurrency(Number(product.purchaseValue) - Number(product.salesValue))} kr</td>
+                      <td className="number">
+                        {formatCurrency(Number(product.purchaseValue) - Number(product.salesValue))} kr
+                      </td>
                     </tr>
                   ))}
                   {!report.products.length && (
@@ -84,48 +92,56 @@ const InventoryReport = () => {
                       <td colSpan={4}>Ingen varetransaksjoner i perioden.</td>
                     </tr>
                   )}
+                </tbody>
+                <tfoot>
                   <tr>
                     <th scope="row">Totalt</th>
-                    <td>{formatCurrency(Number(report.inventoryPurchases))} kr</td>
-                    <td>{formatCurrency(Number(report.productSales))} kr</td>
-                    <td>{formatCurrency(inventoryChange)} kr</td>
+                    <td className="number">{formatCurrency(Number(report.inventoryPurchases))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.productSales))} kr</td>
+                    <td className="number">{formatCurrency(inventoryChange)} kr</td>
                   </tr>
-                </tbody>
+                </tfoot>
               </table>
             </div>
           </section>
           <section className={styles.report}>
             <h3>Salg etter betaling</h3>
             <div className={styles.tableWrap}>
-              <table>
+              <table className={styles.twoColumns}>
                 <thead>
                   <tr>
                     <th scope="col">Betalt med</th>
-                    <th scope="col">Beløp</th>
+                    <th scope="col" className="number">
+                      Beløp
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <th scope="row">Saldo</th>
-                    <td>{formatCurrency(Number(report.balancePurchases))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.balancePurchases))} kr</td>
                   </tr>
                   <tr>
                     <th scope="row">Kontant</th>
-                    <td>{formatCurrency(Number(report.cashSales))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.cashSales))} kr</td>
                   </tr>
                   <tr>
                     <th scope="row">Vipps</th>
-                    <td>{formatCurrency(Number(report.vippsSales))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.vippsSales))} kr</td>
                   </tr>
                   <tr>
                     <th scope="row">Bonger ({report.bonger} stk)</th>
-                    <td>{formatCurrency(Number(report.bongSum))} kr</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Totalt</th>
-                    <td>{formatCurrency(Number(report.orderPurchases) + Number(report.bongSum))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.bongSum))} kr</td>
                   </tr>
                 </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Totalt</th>
+                    <td className="number">
+                      {formatCurrency(Number(report.orderPurchases) + Number(report.bongSum))} kr
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </section>
@@ -136,31 +152,39 @@ const InventoryReport = () => {
                 <thead>
                   <tr>
                     <th scope="col">Post</th>
-                    <th scope="col">Saldo</th>
-                    <th scope="col">Innskudd</th>
-                    <th scope="col">Kjøp</th>
+                    <th scope="col" className="number">
+                      Saldo
+                    </th>
+                    <th scope="col" className="number">
+                      Innskudd
+                    </th>
+                    <th scope="col" className="number">
+                      Kjøp
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <th scope="row">Saldo ved periodestart</th>
-                    <td>{formatCurrency(Number(report.balanceAtStart))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.balanceAtStart))} kr</td>
                     <td />
                     <td />
                   </tr>
                   <tr>
                     <th scope="row">Endring i perioden</th>
-                    <td>{formatCurrency(balanceChange)} kr</td>
-                    <td>{formatCurrency(Number(report.deposits))} kr</td>
-                    <td>{formatCurrency(Number(report.balancePurchases))} kr</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Saldo ved periodeslutt</th>
-                    <td>{formatCurrency(Number(report.balanceAtEnd))} kr</td>
-                    <td />
-                    <td />
+                    <td className="number">{formatCurrency(balanceChange)} kr</td>
+                    <td className="number">{formatCurrency(Number(report.deposits))} kr</td>
+                    <td className="number">{formatCurrency(Number(report.balancePurchases))} kr</td>
                   </tr>
                 </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Saldo ved periodeslutt</th>
+                    <td className="number">{formatCurrency(Number(report.balanceAtEnd))} kr</td>
+                    <td />
+                    <td />
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </section>

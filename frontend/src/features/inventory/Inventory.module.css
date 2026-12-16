@@ -122,4 +122,8 @@
   .tableWrap table {
     min-width: 42rem;
   }
+
+  .tableWrap .twoColumns {
+    min-width: 0;
+  }
 }

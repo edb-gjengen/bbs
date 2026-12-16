@@ -157,6 +157,27 @@ td,
 th {
   padding: 0.5rem 0.8rem;
   border: 1px solid var(--border);
+  text-align: left;
+}
+tbody th {
+  font-weight: normal;
+}
+thead th {
+  border-bottom: 2px solid var(--sun);
+  background: rgba(221, 81, 127, 0.22);
+}
+/* Sums */
+tfoot th,
+tfoot td {
+  border-top: 2px solid var(--sun);
+  background: rgba(85, 109, 200, 0.3);
+  font-weight: bold;
+}
+/* Columns of numbers, the header too, so that the digits are below each other */
+th.number,
+td.number {
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* Fonts*/

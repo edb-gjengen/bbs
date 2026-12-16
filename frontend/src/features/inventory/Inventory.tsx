@@ -31,10 +31,15 @@ const Inventory = () => {
     <div>
       <h2>Varebeholdning</h2>
       <div className={styles.summary}>
-        <div>Antall aktive varer: {activeProducts.reduce((total, product) => total + product.inventoryAmount, 0)}</div>
+        <div>
+          Antall aktive varer:{" "}
+          <strong>{activeProducts.reduce((total, product) => total + product.inventoryAmount, 0)}</strong>
+        </div>
         <div>
           Innkjøpsverdi:{" "}
-          {formatCurrency(activeProducts.reduce((total, product) => total + Number(product.wholesaleValue), 0))} kr
+          <strong>
+            {formatCurrency(activeProducts.reduce((total, product) => total + Number(product.wholesaleValue), 0))} kr
+          </strong>
         </div>
       </div>
       <section className={styles.section}>
@@ -51,9 +56,15 @@ const Inventory = () => {
               <tr>
                 <th scope="col">Vare</th>
                 <th scope="col">Land</th>
-                <th scope="col">Beholdning</th>
-                <th scope="col">Innkjøpspris</th>
-                <th scope="col">Verdi</th>
+                <th scope="col" className="number">
+                  Beholdning
+                </th>
+                <th scope="col" className="number">
+                  Innkjøpspris
+                </th>
+                <th scope="col" className="number">
+                  Verdi
+                </th>
                 <th scope="col">I salg</th>
                 <th scope="col">Sist oppdatert</th>
               </tr>
@@ -63,9 +74,9 @@ const Inventory = () => {
                 <tr key={product.id} className={!product.active ? styles.inactive : undefined}>
                   <td>{product.name}</td>
                   <td>{product.country && `${product.country.flag} ${product.country.name}`}</td>
-                  <td>{product.inventoryAmount}</td>
-                  <td>{formatCurrency(Number(product.wholesaleUnitPrice))} kr</td>
-                  <td>{formatCurrency(Number(product.wholesaleValue))} kr</td>
+                  <td className="number">{product.inventoryAmount}</td>
+                  <td className="number">{formatCurrency(Number(product.wholesaleUnitPrice))} kr</td>
+                  <td className="number">{formatCurrency(Number(product.wholesaleValue))} kr</td>
                   <td>{product.active ? "Ja" : "Nei"}</td>
                   <td>{formatTime(product.updated)}</td>
                 </tr>
@@ -82,8 +93,12 @@ const Inventory = () => {
               <tr>
                 <th scope="col">Når</th>
                 <th scope="col">Vare</th>
-                <th scope="col">Antall</th>
-                <th scope="col">Enhetspris</th>
+                <th scope="col" className="number">
+                  Antall
+                </th>
+                <th scope="col" className="number">
+                  Enhetspris
+                </th>
                 <th scope="col">Hvem</th>
                 <th scope="col">Kommentar</th>
               </tr>
@@ -93,8 +108,8 @@ const Inventory = () => {
                 <tr key={transaction.id}>
                   <td>{formatTime(transaction.created)}</td>
                   <td>{transaction.product.name}</td>
-                  <td>{transaction.amount}</td>
-                  <td>
+                  <td className="number">{transaction.amount}</td>
+                  <td className="number">
                     {formatCurrency(Number(transaction.unitPrice))} kr
                     {transaction.packSize > 1 && (
                       <small className={styles.packPrice}>

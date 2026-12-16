@@ -59,7 +59,9 @@ const Log = () => {
                 <th scope="col">Når</th>
                 <th scope="col">Hvem</th>
                 <th scope="col">Hva</th>
-                <th scope="col">Sum</th>
+                <th scope="col" className="number">
+                  Sum
+                </th>
                 <th scope="col">Betalt med</th>
               </tr>
             </thead>
@@ -76,7 +78,7 @@ const Log = () => {
                       </div>
                     ))}
                   </td>
-                  <td>{Number(order.orderSum)}</td>
+                  <td className="number">{Number(order.orderSum)}</td>
                   <td>
                     {PAID_WITH[order.paymentMethod]}
                     {order.paymentMethod !== "BONG" && Number(order.bongSum) > 0 && " og bong"}
@@ -126,7 +128,9 @@ const Log = () => {
               <tr>
                 <th scope="col">Når</th>
                 <th scope="col">Hvem</th>
-                <th scope="col">Innskudd</th>
+                <th scope="col" className="number">
+                  Innskudd
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -136,7 +140,7 @@ const Log = () => {
                   <td>
                     {trans.user.firstName} {trans.user.lastName}
                   </td>
-                  <td>{Number(trans.amount)}</td>
+                  <td className="number">{Number(trans.amount)}</td>
                 </tr>
               ))}
               {!transactions.length && (

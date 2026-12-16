@@ -63,6 +63,7 @@
 }
 
 .column th {
+  background: none;
   color: var(--sun);
   font-weight: normal;
 }
