@@ -1,37 +1,86 @@
 import { useQuery } from "@apollo/client/react";
-import { useState } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
+import styles from "./UserList.module.css";
+import { byLetter, fullName, isOldTimer } from "./directory";
+import { GQLError } from "../../components/GQLError";
+import { SearchField } from "../../components/SearchField";
 import { AllUsersDocument } from "../../types";
-import { activeUserFilter } from "../../utils/users";
+import { matchesSearch } from "../../utils/search";
 
-const UserList = () => {
-  const { data, loading } = useQuery(AllUsersDocument);
+/** A directory, which is to look nothing like the cards where one chooses who buys or deposits. */
+const UserList = (): React.JSX.Element => {
+  const { data, loading, error } = useQuery(AllUsersDocument);
   const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState("");
 
-  if (loading) return <div>Laster …</div>;
+  const everyone = data?.allUsers || [];
+  const searching = search.trim() !== "";
+  const oldTimers = everyone.filter((user) => isOldTimer(user)).length;
+  const people = searching
+    ? everyone.filter((user) => matchesSearch(fullName(user), search))
+    : everyone.filter((user) => showAll || !isOldTimer(user));
 
-  const allUsers = data?.allUsers || [];
-  const users = showAll ? allUsers : allUsers.filter((u) => activeUserFilter(u));
   return (
-    <div>
+    <div className={styles.page}>
       <h2>Folk</h2>
-      <button type="button" onClick={() => setShowAll(!showAll)}>
-        {showAll ? "Skjul gamliser" : "Vis alle"}
-      </button>
-      <ul>
-        {(users || []).map((user) => (
-          <li key={user.id}>
-            <Link to={`/user/${user.id}`}>
-              {user.firstName} {user.lastName}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <br />
-      <Link to="/users/create" className="btn-primary">
-        Opprett ny
-      </Link>
+      <section className={styles.create}>
+        <div>
+          <h3>Ny her?</h3>
+          <p>Opprett en person for å kunne sette inn penger og kjøpe drikke på saldo.</p>
+        </div>
+        <Link to="/users/create" className={`btn-primary ${styles.createLink}`}>
+          + Opprett ny person
+        </Link>
+      </section>
+
+      {loading && <div>Laster …</div>}
+      {error && <GQLError error={error} />}
+      {data && (
+        <section>
+          <h3>
+            Alle som er registrert <span className={styles.count}>({everyone.length})</span>
+          </h3>
+          {everyone.length > 0 && (
+            <SearchField label="Søk etter person" placeholder="Søk på navn" value={search} onChange={setSearch} />
+          )}
+          {!everyone.length && <p>Ingen er registrert ennå.</p>}
+          {searching && !people.length && <p>Fant ingen med det navnet.</p>}
+          {people.length > 0 && (
+            <div className={styles.directory}>
+              {byLetter(people).map(({ letter, people: group }) => (
+                <section key={letter} className={styles.group}>
+                  <h4>{letter}</h4>
+                  <ul>
+                    {group.map((user) => (
+                      <li key={user.id}>
+                        <Link to={`/user/${user.id}`}>
+                          {user.profile?.image ? (
+                            <img src={user.profile.image} alt="" loading="lazy" />
+                          ) : (
+                            <span className={styles.noPicture} />
+                          )}
+                          <span>{fullName(user) || "Uten navn"}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+          {/* A search is for everyone already */}
+          {!searching && oldTimers > 0 && (
+            <p className={styles.oldTimers}>
+              {!showAll && `${oldTimers} som ikke har kjøpt noe på et halvt år, er skjult.`}
+              <button type="button" onClick={() => setShowAll(!showAll)}>
+                {showAll ? "Skjul gamliser" : "Vis alle"}
+              </button>
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 };
