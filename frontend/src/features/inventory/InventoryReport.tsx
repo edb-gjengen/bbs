@@ -4,14 +4,26 @@ import React, { useState } from "react";
 
 import styles from "./Inventory.module.css";
 import { GQLError } from "../../components/GQLError";
+import { SortHeader } from "../../components/SortHeader";
+import { useSort } from "../../hooks/useSort";
+import type { SortColumns } from "../../hooks/useSort";
 import { InventoryReportDocument } from "../../types";
+import type { InventoryReportQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 
 const today = () => format(new Date(), "yyyy-MM-dd");
 const monthAgo = () => format(subDays(new Date(), 30), "yyyy-MM-dd");
 const timestampAt = (date: string, endOfDay = false) => `${date}T${endOfDay ? "23:59:59.999999" : "00:00:00"}`;
 
+const sortColumns: SortColumns<InventoryReportQuery["inventoryReport"]["products"][number]> = {
+  name: (product) => product.productName,
+  purchases: (product) => Number(product.purchaseValue),
+  sales: (product) => Number(product.salesValue),
+  change: (product) => Number(product.purchaseValue) - Number(product.salesValue),
+};
+
 const InventoryReport = () => {
+  const { sort, sorted } = useSort(sortColumns);
   const [startDate, setStartDate] = useState(monthAgo);
   const [endDate, setEndDate] = useState(today);
   const [appliedRange, setAppliedRange] = useState({ startDate: monthAgo(), endDate: today() });
@@ -60,20 +72,22 @@ const InventoryReport = () => {
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Vare</th>
-                    <th scope="col" className="number">
+                    <SortHeader sort={sort} column="name">
+                      Vare
+                    </SortHeader>
+                    <SortHeader sort={sort} column="purchases" number largestFirst>
                       Innkjøp
-                    </th>
-                    <th scope="col" className="number">
+                    </SortHeader>
+                    <SortHeader sort={sort} column="sales" number largestFirst>
                       Salg
-                    </th>
-                    <th scope="col" className="number">
+                    </SortHeader>
+                    <SortHeader sort={sort} column="change" number largestFirst>
                       Endring verdi
-                    </th>
+                    </SortHeader>
                   </tr>
                 </thead>
                 <tbody>
-                  {report.products.map((product) => (
+                  {sorted(report.products).map((product) => (
                     <tr key={product.productId}>
                       <td>{product.productName}</td>
                       <td className="number">

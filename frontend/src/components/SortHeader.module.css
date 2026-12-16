@@ -1,0 +1,21 @@
+.button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.arrow {
+  margin-left: 0.4em;
+  opacity: 0.45;
+}
+
+.button:hover .arrow,
+.chosen {
+  opacity: 1;
+}
+
+.chosen {
+  color: var(--sun);
+}

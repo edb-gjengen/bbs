@@ -5,13 +5,28 @@ import { Link } from "react-router-dom";
 import styles from "./Inventory.module.css";
 import { perPack } from "./purchase";
 import { GQLError } from "../../components/GQLError";
+import { SortHeader } from "../../components/SortHeader";
+import { useSort } from "../../hooks/useSort";
+import type { SortColumns } from "../../hooks/useSort";
 import { InventoryPageDocument } from "../../types";
+import type { InventoryPageQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { formatTime } from "../../utils/time";
 
 const PAGE_SIZE = 20;
 
+const sortColumns: SortColumns<InventoryPageQuery["allProducts"][number]> = {
+  name: (product) => product.name,
+  country: (product) => product.country?.name,
+  amount: (product) => product.inventoryAmount,
+  price: (product) => Number(product.wholesaleUnitPrice),
+  value: (product) => Number(product.wholesaleValue),
+  active: (product) => product.active,
+  updated: (product) => product.updated,
+};
+
 const Inventory = () => {
+  const { sort, sorted } = useSort(sortColumns);
   const [offset, setOffset] = useState(0);
   const { data, loading, error } = useQuery(InventoryPageDocument, {
     variables: { limit: PAGE_SIZE, offset },
@@ -54,23 +69,31 @@ const Inventory = () => {
           <table>
             <thead>
               <tr>
-                <th scope="col">Vare</th>
-                <th scope="col">Land</th>
-                <th scope="col" className="number">
+                <SortHeader sort={sort} column="name">
+                  Vare
+                </SortHeader>
+                <SortHeader sort={sort} column="country">
+                  Land
+                </SortHeader>
+                <SortHeader sort={sort} column="amount" number largestFirst>
                   Beholdning
-                </th>
-                <th scope="col" className="number">
+                </SortHeader>
+                <SortHeader sort={sort} column="price" number largestFirst>
                   Innkjøpspris
-                </th>
-                <th scope="col" className="number">
+                </SortHeader>
+                <SortHeader sort={sort} column="value" number largestFirst>
                   Verdi
-                </th>
-                <th scope="col">I salg</th>
-                <th scope="col">Sist oppdatert</th>
+                </SortHeader>
+                <SortHeader sort={sort} column="active" largestFirst>
+                  I salg
+                </SortHeader>
+                <SortHeader sort={sort} column="updated" largestFirst>
+                  Sist oppdatert
+                </SortHeader>
               </tr>
             </thead>
             <tbody>
-              {products.map((product) => (
+              {sorted(products).map((product) => (
                 <tr key={product.id} className={!product.active ? styles.inactive : undefined}>
                   <td>{product.name}</td>
                   <td>{product.country && `${product.country.flag} ${product.country.name}`}</td>

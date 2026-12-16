@@ -4,16 +4,28 @@ import { Link } from "react-router-dom";
 
 import styles from "./Cards.module.css";
 import { GQLError } from "../../components/GQLError";
+import { SortHeader } from "../../components/SortHeader";
 import { StaffOnly } from "../../components/StaffOnly";
+import { useSort } from "../../hooks/useSort";
+import type { SortColumns } from "../../hooks/useSort";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { AllUsersDocument, CardsPageDocument, DeleteCardDocument, RegisterCardDocument } from "../../types";
+import type { CardsPageQuery } from "../../types";
 import { formatDate } from "../../utils/time";
 
 const fullName = (user: { firstName: string; lastName: string }) => `${user.firstName} ${user.lastName}`.trim();
 
+const sortColumns: SortColumns<CardsPageQuery["allCards"][number]> = {
+  person: (card) => fullName(card.user),
+  uid: (card) => card.uid,
+  label: (card) => card.label,
+  created: (card) => card.created,
+};
+
 const Cards = (): React.JSX.Element => {
+  const { sort, sorted } = useSort(sortColumns);
   const { showToast } = useToast();
   const { config: scannerConfig } = useScanner();
   const { data, loading, error } = useQuery(CardsPageDocument, { fetchPolicy: "cache-and-network" });
@@ -168,15 +180,23 @@ const Cards = (): React.JSX.Element => {
             <table>
               <thead>
                 <tr>
-                  <th>Person</th>
-                  <th>Kort-ID</th>
-                  <th>Beskrivelse</th>
-                  <th>Registrert</th>
+                  <SortHeader sort={sort} column="person">
+                    Person
+                  </SortHeader>
+                  <SortHeader sort={sort} column="uid">
+                    Kort-ID
+                  </SortHeader>
+                  <SortHeader sort={sort} column="label">
+                    Beskrivelse
+                  </SortHeader>
+                  <SortHeader sort={sort} column="created" largestFirst>
+                    Registrert
+                  </SortHeader>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {cards.map((card) => (
+                {sorted(cards).map((card) => (
                   <tr key={card.id}>
                     <td>
                       <Link to={`/user/${card.user.id}`}>{fullName(card.user)}</Link>

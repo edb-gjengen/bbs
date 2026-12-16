@@ -5,14 +5,24 @@ import { Link } from "react-router-dom";
 
 import styles from "./Barcodes.module.css";
 import { GQLError } from "../../components/GQLError";
+import { SortHeader } from "../../components/SortHeader";
 import { StaffOnly } from "../../components/StaffOnly";
+import { useSort } from "../../hooks/useSort";
+import type { SortColumns } from "../../hooks/useSort";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { BarcodesPageDocument, SetProductBarcodeDocument } from "../../types";
+import type { BarcodesPageQuery } from "../../types";
 import { djangoUrl } from "../../utils/api";
 
+const sortColumns: SortColumns<BarcodesPageQuery["allProducts"][number]> = {
+  name: (product) => product.name,
+  barcode: (product) => product.barcode,
+};
+
 const Barcodes = (): React.JSX.Element => {
+  const { sort, sorted } = useSort(sortColumns);
   const { showToast } = useToast();
   const { config: scannerConfig } = useScanner();
   const { data, loading, error, refetch } = useQuery(BarcodesPageDocument, { fetchPolicy: "cache-and-network" });
@@ -177,13 +187,17 @@ const Barcodes = (): React.JSX.Element => {
           <table>
             <thead>
               <tr>
-                <th>Vare</th>
-                <th>Strekkode</th>
+                <SortHeader sort={sort} column="name">
+                  Vare
+                </SortHeader>
+                <SortHeader sort={sort} column="barcode">
+                  Strekkode
+                </SortHeader>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {products.map((product) => (
+              {sorted(products).map((product) => (
                 <tr key={product.id} className={clsx({ [styles.inactive]: !product.active })}>
                   <td>{product.name}</td>
                   <td>{product.barcode ? <code>{product.barcode}</code> : <span className={styles.muted}>–</span>}</td>
