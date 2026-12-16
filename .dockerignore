@@ -12,3 +12,9 @@ bbs/local_settings.py
 bbs/management/commands/generate_testdata.py
 .coverage
 coverage.xml
+
+# Copies of databases, with real people and balances
+*.sql
+*.sql.gz
+*.sqlite3
+tmp
