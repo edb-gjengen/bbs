@@ -1,3 +1,5 @@
+from datetime import date
+
 import strawberry
 import strawberry_django
 from django.conf import settings
@@ -28,24 +30,25 @@ class ShopQueries:
     def bong_value(self) -> int:
         return models.BarSettings.current().bong_value
 
-    @strawberry.field
-    def order_stats(self) -> OrderStats:
+    @strawberry.field(description="Between two days, both included. Without them, for all time.")
+    def order_stats(self, start: date | None = None, end: date | None = None) -> OrderStats:
         return OrderStats(
             **{
                 period: [
                     OrderStatsByTime(**stat)
-                    for stat in models.Order.objects.count_by_created_period(period).order_by("period")
+                    for stat in models.Order.objects.count_by_created_period(period, start, end).order_by("period")
                 ]
                 for period in ["yearly", "monthly", "daily", "hourly"]
             }
         )
 
-    @strawberry.field
-    def product_stats(self) -> list[ProductOrderStat]:
+    @strawberry.field(description="Between two days, both included. Without them, for all time.")
+    def product_stats(self, start: date | None = None, end: date | None = None) -> list[ProductOrderStat]:
+        order_lines = models.OrderLine.objects.filter(models.created_between(start, end, "order__created"))
         return [
             ProductOrderStat(
                 product_name=stat["product_name"],
                 data=[Point(**p) for p in stat["data"]],
             )
-            for stat in models.OrderLine.objects.product_order_stats().as_series()
+            for stat in order_lines.product_order_stats().as_series()
         ]

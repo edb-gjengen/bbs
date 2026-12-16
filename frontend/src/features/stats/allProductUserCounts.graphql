@@ -1,7 +1,7 @@
-query allProductStats($active: Boolean) {
-  allProducts(filters: {active: $active}) {
+query allProductStats($active: Boolean, $start: Date, $end: Date) {
+  allProducts(filters: { active: $active }) {
     id
     name
-    userCounts
+    userCounts(start: $start, end: $end)
   }
 }

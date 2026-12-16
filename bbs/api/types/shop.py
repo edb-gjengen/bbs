@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Annotated
@@ -52,8 +53,13 @@ class Product:
     updated: auto
     wholesale_unit_price: Decimal
     wholesale_value: Decimal
+
     # FIXME: stricter types
-    user_counts: JSON
+    @strawberry_django.field(
+        description="How many units each person has bought, between two days if given, both included."
+    )
+    def user_counts(self, root: models.Product, start: date | None = None, end: date | None = None) -> JSON:
+        return root.user_counts(start, end)
 
     @strawberry_django.field(only=["country"], description="Where the product comes from, if that has been set.")
     def country(self, root: models.Product) -> Country | None:

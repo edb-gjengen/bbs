@@ -1,10 +1,11 @@
-query userStats {
+query userStats($start: Date, $end: Date) {
   allUsers {
     id
     firstName
     lastName
     profile {
-      orderSumTotal
+      id
+      orderSumTotal(start: $start, end: $end)
     }
   }
 }

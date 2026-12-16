@@ -1,5 +1,5 @@
-query orderStats {
-  orderStats {
+query orderStats($start: Date, $end: Date) {
+  orderStats(start: $start, end: $end) {
     yearly {
       period
       count

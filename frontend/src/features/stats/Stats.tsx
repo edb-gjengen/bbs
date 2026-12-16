@@ -3,10 +3,12 @@ import { useQuery } from "@apollo/client/react";
 import { PurchasesOverTimeChart } from "./PurchasesOverTimeChart";
 import styles from "./Stats.module.css";
 import { StatsView } from "./StatsView";
+import { usePeriod } from "./usePeriod";
 import { ProductStatsDocument } from "../../types";
 
 const Stats = () => {
-  const { data, loading, error } = useQuery(ProductStatsDocument);
+  const { range } = usePeriod();
+  const { data, loading, error } = useQuery(ProductStatsDocument, { variables: range });
 
   return (
     <StatsView loading={loading} error={error} empty={!data?.productStats.length}>

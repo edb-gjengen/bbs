@@ -52,6 +52,9 @@ type CreateOrderSuccess {
   order: Order!
 }
 
+"""Date (isoformat)"""
+scalar Date
+
 """Date with time (isoformat)"""
 scalar DateTime
 
@@ -266,7 +269,11 @@ type Product {
   updated: DateTime!
   wholesaleUnitPrice: Decimal!
   wholesaleValue: Decimal!
-  userCounts: JSON!
+
+  """
+  How many units each person has bought, between two days if given, both included.
+  """
+  userCounts(start: Date = null, end: Date = null): JSON!
 
   """Where the product comes from, if that has been set."""
   country: Country
@@ -320,8 +327,12 @@ type Query {
   What one bong pays for: one product, up to this much. Set in the Django admin.
   """
   bongValue: Int!
-  orderStats: OrderStats!
-  productStats: [ProductOrderStat!]!
+
+  """Between two days, both included. Without them, for all time."""
+  orderStats(start: Date = null, end: Date = null): OrderStats!
+
+  """Between two days, both included. Without them, for all time."""
+  productStats(start: Date = null, end: Date = null): [ProductOrderStat!]!
   allUsers: [User!]!
   user(userId: ID!): User!
 
@@ -383,7 +394,11 @@ type UserProfile {
   balance: Decimal!
   image: String!
   lastPurchaseDate: DateTime!
-  orderSumTotal: Decimal!
+
+  """
+  What they have bought for in all, between two days if given, both included.
+  """
+  orderSumTotal(start: Date = null, end: Date = null): Decimal!
   topMonths: [TopMonth!]!
   productOrderStats: [ProductOrderStat!]!
 }

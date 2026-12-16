@@ -1,4 +1,10 @@
-from bbs.models import ProductType
+from datetime import datetime
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from bbs.models import Order, OrderLine, ProductType
 
 ALL_USERS = "query { allUsers { id firstName lastName } }"
 USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName } }"
@@ -110,3 +116,40 @@ def test_every_product_type_is_in_the_api(product, gql_client):
         result = gql_client.query("{ allProducts { productType } }")
         assert not result.errors
         assert result.data["allProducts"] == [{"productType": product_type.name}]
+
+
+STATS_BETWEEN = """
+query Stats($start: Date, $end: Date) {
+  productStats(start: $start, end: $end) { data { x y } }
+  orderStats(start: $start, end: $end) { yearly { count } monthly { count } daily { count } hourly { count } }
+  allProducts { userCounts(start: $start, end: $end) }
+  allUsers { profile { orderSumTotal(start: $start, end: $end) } }
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("between", "days"),
+    [
+        ((None, None), [1, 2, 3]),
+        (("2026-03-02", None), [2, 3]),
+        ((None, "2026-03-02"), [1, 2]),
+        (("2026-03-02", "2026-03-02"), [2]),
+        (("2026-03-04", None), []),
+    ],
+)
+def test_stats_between_two_days(user, product, gql_client, between, days):
+    # At the very start and end of the days in Norway, so that a mistake with time zones shows
+    for day, hour, minute in ((1, 23, 59), (2, 0, 0), (3, 0, 0)):
+        order = Order.objects.create(customer=user, order_sum=10**day)
+        OrderLine.objects.create(order=order, product=product, amount=day, unit_price=1)
+        created = timezone.make_aware(datetime(2026, 3, day, hour, minute))  # noqa: DTZ001
+        Order.objects.filter(pk=order.pk).update(created=created)
+
+    data = gql_client.query(STATS_BETWEEN, dict(zip(("start", "end"), between, strict=True))).data
+    series = data["productStats"]
+    assert [point for one in series for point in one["data"]] == [{"x": f"2026-03-0{day}", "y": day} for day in days]
+    for counts in data["orderStats"].values():
+        assert sum(int(stat["count"]) for stat in counts) == len(days)
+    assert data["allProducts"] == [{"userCounts": [{"count": sum(days), "name": "Test U"}] if days else []}]
+    assert Decimal(data["allUsers"][0]["profile"]["orderSumTotal"]) == sum(10**day for day in days)

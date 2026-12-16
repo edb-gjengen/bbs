@@ -5,6 +5,7 @@ import { ChartTooltip } from "./ChartTooltip";
 import styles from "./Stats.module.css";
 import { StatsView } from "./StatsView";
 import { chartCharWidth, chartColor, chartStyle, chartTextColor, labelColorOn } from "./chartTheme";
+import { usePeriod } from "./usePeriod";
 import { AllProductStatsDocument } from "../../types";
 import { wrapText } from "../../utils/wrap";
 
@@ -68,8 +69,9 @@ const renderLabel = ({
 };
 
 const ProductStats = () => {
+  const { period, range } = usePeriod();
   const { data, loading, error } = useQuery(AllProductStatsDocument, {
-    variables: { active: true },
+    variables: { active: true, ...range },
   });
 
   const products = (data?.allProducts || []).map(({ id, name, userCounts }) => ({
@@ -112,7 +114,7 @@ const ProductStats = () => {
       </div>
       {unsold.length > 0 && (
         <section>
-          <h3>Ikke solgt ennå</h3>
+          <h3>{period === "all" ? "Ikke solgt ennå" : "Ikke solgt i perioden"}</h3>
           <ul className={styles.unsold}>
             {unsold.map((product) => (
               <li key={product.id}>{product.name}</li>

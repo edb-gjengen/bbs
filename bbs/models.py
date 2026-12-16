@@ -1,6 +1,6 @@
 import hashlib  # noqa: EXE002
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from itertools import groupby
 
@@ -17,6 +17,7 @@ from django.db.models.functions import (
     TruncDay,
     TruncMonth,
 )
+from django.utils import timezone
 from django_countries.fields import CountryField
 
 EXTERNAL_USER = "Ekstern"
@@ -26,6 +27,17 @@ DECIMAL_PLACES = 1
 VOLUME_DECIMAL_PLACES = 3
 # A pack's price divided by its units, exact enough that multiplying gives the pack's price back
 PURCHASE_DECIMAL_PLACES = 4
+
+
+def created_between(start: date | None, end: date | None, field: str = "created") -> models.Q:
+    """What was created from the start of one day through the end of another, in local time. None is no limit."""
+    between = models.Q()
+    if start:
+        between &= models.Q(**{f"{field}__gte": timezone.make_aware(datetime.combine(start, time.min))})
+    if end:
+        next_day = datetime.combine(end + timedelta(days=1), time.min)
+        between &= models.Q(**{f"{field}__lt": timezone.make_aware(next_day)})
+    return between
 
 
 def _format_counts(per_user):
@@ -150,9 +162,9 @@ class Product(models.Model):
     def image_url(self):
         return self.image.url if self.image else ""
 
-    def user_counts(self):
+    def user_counts(self, start: date | None = None, end: date | None = None):
         name_fields = ["order__customer__first_name", "order__customer__last_name"]
-        per_user = OrderLine.objects.filter(product=self)
+        per_user = OrderLine.objects.filter(created_between(start, end, "order__created"), product=self)
         per_user = per_user.values(*name_fields).annotate(count=Sum("amount")).order_by("-count")
 
         return _format_counts(per_user)
@@ -177,11 +189,17 @@ class Product(models.Model):
 
 
 class OrderManager(models.Manager):
-    def count_by_created(self, extract_class: type[Extract]):
+    def count_by_created(self, extract_class: type[Extract], start: date | None = None, end: date | None = None):
         period = extract_class("created")
-        return self.get_queryset().annotate(period=period).values("period").annotate(count=Count("id"))
+        return (
+            self.get_queryset()
+            .filter(created_between(start, end))
+            .annotate(period=period)
+            .values("period")
+            .annotate(count=Count("id"))
+        )
 
-    def count_by_created_period(self, period: str):
+    def count_by_created_period(self, period: str, start: date | None = None, end: date | None = None):
         periods = {
             "yearly": ExtractYear,
             "monthly": ExtractMonth,
@@ -189,7 +207,7 @@ class OrderManager(models.Manager):
             "hourly": ExtractHour,
         }
         assert period in periods  # noqa: S101
-        return self.count_by_created(periods[period])
+        return self.count_by_created(periods[period], start, end)
 
 
 class BarSettings(models.Model):
@@ -393,8 +411,9 @@ class UserProfile(models.Model):
     def product_order_stats(self):
         return OrderLine.objects.filter(order__customer_id=self.user_id).product_order_stats()
 
-    def order_sum_total(self) -> Decimal:
-        return Order.objects.filter(customer_id=self.user_id).aggregate(sum=Sum("order_sum"))["sum"] or 0
+    def order_sum_total(self, start: date | None = None, end: date | None = None) -> Decimal:
+        orders = Order.objects.filter(created_between(start, end), customer_id=self.user_id)
+        return orders.aggregate(sum=Sum("order_sum"))["sum"] or 0
 
     def image_url(self) -> str:
         if self.user.email:

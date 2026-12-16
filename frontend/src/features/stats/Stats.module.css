@@ -23,6 +23,45 @@
   height: 360px;
 }
 
+.periodPicker {
+  display: grid;
+  margin: 1.5rem 0;
+  gap: 1rem;
+}
+
+.periods,
+.ownDates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ownDates {
+  gap: 0.75rem 1.5rem;
+}
+
+.ownDates label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ownDates input {
+  color-scheme: dark;
+  font-size: 1rem;
+}
+
+.ownDates p {
+  margin: 0;
+  color: var(--sun);
+}
+
+.periods .chosen {
+  border-color: var(--sun);
+  color: var(--text);
+}
+
 .statsNav {
   margin-bottom: 1rem;
 }

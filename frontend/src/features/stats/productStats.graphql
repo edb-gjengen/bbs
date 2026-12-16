@@ -1,9 +1,9 @@
-query productStats {
-    productStats {
-        productName
-        data {
-            x
-            y
-        }
+query productStats($start: Date, $end: Date) {
+  productStats(start: $start, end: $end) {
+    productName
+    data {
+      x
+      y
     }
+  }
 }

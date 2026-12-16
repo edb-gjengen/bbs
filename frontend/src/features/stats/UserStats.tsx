@@ -14,6 +14,7 @@ import {
   gridStroke,
   tooltipCursor,
 } from "./chartTheme";
+import { usePeriod } from "./usePeriod";
 import { SearchField } from "../../components/SearchField";
 import { UserStatsDocument } from "../../types";
 import { matchesSearch } from "../../utils/search";
@@ -26,7 +27,8 @@ const AXIS_HEIGHT = 70;
 const formatKroner = (value: number) => `${value.toLocaleString("no")} kr`;
 
 const UserStats = () => {
-  const { data, loading, error } = useQuery(UserStatsDocument);
+  const { range } = usePeriod();
+  const { data, loading, error } = useQuery(UserStatsDocument, { variables: range });
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
 

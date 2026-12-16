@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 import strawberry
@@ -23,7 +23,10 @@ class UserProfile:
     balance: auto
     image: auto
     last_purchase_date: datetime
-    order_sum_total: Decimal
+
+    @strawberry_django.field(description="What they have bought for in all, between two days if given, both included.")
+    def order_sum_total(self, root: models.UserProfile, start: date | None = None, end: date | None = None) -> Decimal:
+        return root.order_sum_total(start, end)
 
     @strawberry.field()
     def top_months(self) -> list[TopMonth]:

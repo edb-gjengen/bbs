@@ -1,39 +1,45 @@
 import type { ErrorLike } from "@apollo/client";
 import clsx from "clsx";
 import React from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 
+import { PeriodPicker } from "./PeriodPicker";
 import styles from "./Stats.module.css";
+import { usePeriod } from "./usePeriod";
 import { GQLError } from "../../components/GQLError";
 
 const navLinkStyles = ({ isActive }: { isActive: boolean }) => clsx(styles.navLink, { [styles.active]: isActive });
 
-export const StatsNav = () => (
-  <nav className={styles.statsNav}>
-    <ul>
-      <li>
-        <NavLink className={navLinkStyles} to="/stats" end>
-          Oversikt
-        </NavLink>
-      </li>
-      <li>
-        <NavLink className={navLinkStyles} to="/stats/products">
-          Produkter
-        </NavLink>
-      </li>
-      <li>
-        <NavLink className={navLinkStyles} to="/stats/orders">
-          Ordre
-        </NavLink>
-      </li>
-      <li>
-        <NavLink className={navLinkStyles} to="/stats/users">
-          Folk
-        </NavLink>
-      </li>
-    </ul>
-  </nav>
-);
+export const StatsNav = () => {
+  // The period is in there
+  const { search } = useLocation();
+  return (
+    <nav className={styles.statsNav}>
+      <ul>
+        <li>
+          <NavLink className={navLinkStyles} to={{ pathname: "/stats", search }} end>
+            Oversikt
+          </NavLink>
+        </li>
+        <li>
+          <NavLink className={navLinkStyles} to={{ pathname: "/stats/products", search }}>
+            Produkter
+          </NavLink>
+        </li>
+        <li>
+          <NavLink className={navLinkStyles} to={{ pathname: "/stats/orders", search }}>
+            Ordre
+          </NavLink>
+        </li>
+        <li>
+          <NavLink className={navLinkStyles} to={{ pathname: "/stats/users", search }}>
+            Folk
+          </NavLink>
+        </li>
+      </ul>
+    </nav>
+  );
+};
 
 export const NoPurchases = () => <p>Ingen kjøp å vise ennå.</p>;
 
@@ -45,12 +51,17 @@ type StatsViewProps = {
   empty: boolean;
 };
 
-export const StatsView = ({ children, loading, error, empty }: StatsViewProps) => (
-  <div className={styles.stats}>
-    <h2>Statistikk</h2>
-    <StatsNav />
-    {loading && <div>Laster …</div>}
-    {error && <GQLError error={error} />}
-    {!loading && !error && (empty ? <NoPurchases /> : children)}
-  </div>
-);
+export const StatsView = ({ children, loading, error, empty }: StatsViewProps) => {
+  const { period } = usePeriod();
+  const nothing = period === "all" ? <NoPurchases /> : <p>Ingen kjøp i denne perioden.</p>;
+  return (
+    <div className={styles.stats}>
+      <h2>Statistikk</h2>
+      <StatsNav />
+      <PeriodPicker />
+      {loading && <div>Laster …</div>}
+      {error && <GQLError error={error} />}
+      {!loading && !error && (empty ? nothing : children)}
+    </div>
+  );
+};
