@@ -57,7 +57,7 @@ Each reader uses one of these drivers (`frontend/src/scanner/drivers/`):
 | --- | --- | --- |
 | USB-tastatur (default) | Readers that type the code and press Enter: the Intermec SG20T's factory USB keyboard mode, most generic USB NFC readers | No setup. Fast bursts of keystrokes count as scans; normal typing doesn't. |
 | USB-seriell | Readers in serial mode (SG20T in USB-COM mode), one code per line | Chrome/Edge only (Web Serial). Pick the device once on Skanneroppsett. |
-| Lokal bro (WebSocket) | PC/SC readers such as ACR122U, which browsers can't reach | Run `uv run tools/nfc-bridge.py` on the same machine; see the script for setup. |
+| Lokal bro (WebSocket) | PC/SC readers such as ACR122U, which browsers can't reach | Run `uv run tools/nfc-bridge.py` on the same machine; see the script for setup. Only the BBS sites saved by `bin/setup-readers` (or given with `--url`) may connect to it. |
 | wCopy NFC-leser (WebHID) | NSCCN "wCopy Smart Reader" (USB `0416:b030`), which needs its own protocol | Chrome/Edge only. Pick the reader once on Skanneroppsett. BBS asks it for a card a few times a second. |
 | Av | No reader | |
 

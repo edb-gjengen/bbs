@@ -10,7 +10,11 @@ other USB NFC readers that don't act as a keyboard). This runs next to the brows
 the bar's machine and passes each card's UID on over a WebSocket. In BBS, set the card
 reader to "Lokal bro (WebSocket)" under Skanneroppsett.
 
-    uv run tools/nfc-bridge.py [--port 8765]
+    uv run tools/nfc-bridge.py [--port 8765] [--url SITE]
+
+Only BBS may listen: the sites saved by bin/setup-readers, or else bbs.neuf.no, and the
+local dev server. Name another site with --url (repeatable), such as stry-bbs.neuf.no.
+Browsers let any page connect to this machine, but say which site the page is from.
 
 Needs pcscd running (Debian/Ubuntu: apt install pcscd; Arch: pacman -S pcsclite ccid,
 then systemctl enable --now pcscd.socket). On Linux the kernel's NFC driver can claim
@@ -20,6 +24,8 @@ ACR122U-type readers first; if the reader isn't found, blacklist pn533_usb.
 import argparse
 import asyncio
 import logging
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from smartcard.CardMonitoring import CardMonitor, CardObserver
 from smartcard.Exceptions import CardConnectionException, NoCardException
@@ -31,7 +37,28 @@ from websockets.asyncio.server import ServerConnection, broadcast, serve
 GET_UID = [0xFF, 0xCA, 0x00, 0x00, 0x00]
 SUCCESS = (0x90, 0x00)
 
+# Written by bin/setup-readers, one site per line
+SITES_FILE = Path("/etc/bbs/sites")
+DEFAULT_SITE = "https://bbs.neuf.no"
+DEV_SITES = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
 log = logging.getLogger("nfc-bridge")
+
+
+def site_origin(site: str) -> str:
+    """The site as browsers name it: scheme://host[:port]. A bare host name means https."""
+    parts = urlsplit(site if "://" in site else f"https://{site}")
+    if parts.scheme not in {"http", "https"} or not parts.netloc:
+        raise argparse.ArgumentTypeError(f"not a site: {site}")
+    return f"{parts.scheme}://{parts.netloc.lower()}"
+
+
+def saved_sites() -> list[str]:
+    try:
+        lines = [line.strip() for line in SITES_FILE.read_text().splitlines()]
+    except OSError:
+        return []
+    return [site_origin(line) for line in lines if line and not line.startswith("#")]
 
 
 def read_uid(card) -> str | None:
@@ -66,7 +93,7 @@ class UidForwarder(CardObserver):
                 self.loop.call_soon_threadsafe(broadcast, self.clients, uid)
 
 
-async def main(host: str, port: int):
+async def main(host: str, port: int, sites: list[str]):
     clients: set[ServerConnection] = set()
 
     async def handler(connection: ServerConnection):
@@ -81,7 +108,8 @@ async def main(host: str, port: int):
     forwarder = UidForwarder(asyncio.get_running_loop(), clients)
     monitor.addObserver(forwarder)
     try:
-        async with serve(handler, host, port) as server:
+        async with serve(handler, host, port, origins=sites) as server:
+            log.info("Open to %s", ", ".join(sites))
             log.info("Waiting for cards; BBS can connect to ws://%s:%d", host, port)
             await server.serve_forever()
     finally:
@@ -93,6 +121,8 @@ if __name__ == "__main__":
     # Only this machine: anyone who can connect sees every card that is scanned
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--url", type=site_origin, action="append", help="a BBS site that may listen, repeatable")
     args = parser.parse_args()
+    bbs_sites = args.url or saved_sites() or [DEFAULT_SITE]
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    asyncio.run(main(args.host, args.port))
+    asyncio.run(main(args.host, args.port, [*bbs_sites, *DEV_SITES]))
