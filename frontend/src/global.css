@@ -179,6 +179,37 @@ td.number {
   text-align: right;
   white-space: nowrap;
 }
+/* More about what is in the cell, on a line of its own */
+td small {
+  display: block;
+  color: rgba(255, 255, 255, 0.7);
+}
+/* For what only fits on wider screens, and what stands in for it on phones */
+.phone-only.phone-only {
+  display: none;
+}
+@media (max-width: 640px) {
+  .phone-hidden.phone-hidden {
+    display: none;
+  }
+  .phone-only.phone-only {
+    display: revert;
+  }
+  td small.phone-only.phone-only {
+    display: block;
+  }
+  table {
+    font-size: 0.9rem;
+  }
+  td,
+  th {
+    padding: 0.5rem;
+  }
+  th.number,
+  td.number small {
+    white-space: normal;
+  }
+}
 /* Rows about to be replaced by the next page's */
 [aria-busy="true"] tbody {
   opacity: 0.5;

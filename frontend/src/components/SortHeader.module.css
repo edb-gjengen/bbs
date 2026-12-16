@@ -19,3 +19,15 @@
 .chosen {
   color: var(--sun);
 }
+
+/* Easy to hit, and only the column sorted by has its arrow, as there is little room */
+@media (max-width: 640px) {
+  .button {
+    min-width: 100%;
+    min-height: 2.5rem;
+  }
+
+  .arrow:not(.chosen) {
+    display: none;
+  }
+}

@@ -191,10 +191,10 @@ const Cards = (): React.JSX.Element => {
                   <SortHeader sort={sort} column="uid">
                     Kort-ID
                   </SortHeader>
-                  <SortHeader sort={sort} column="label">
+                  <SortHeader sort={sort} column="label" className="phone-hidden">
                     Beskrivelse
                   </SortHeader>
-                  <SortHeader sort={sort} column="created" largestFirst>
+                  <SortHeader sort={sort} column="created" className="phone-hidden" largestFirst>
                     Registrert
                   </SortHeader>
                   <th />
@@ -205,12 +205,13 @@ const Cards = (): React.JSX.Element => {
                   <tr key={card.id}>
                     <td>
                       <Link to={`/user/${card.user.id}`}>{fullName(card.user)}</Link>
+                      {card.label && <small className="phone-only">{card.label}</small>}
                     </td>
                     <td>
                       <code>{card.uid}</code>
                     </td>
-                    <td>{card.label}</td>
-                    <td>{formatDate(card.created)}</td>
+                    <td className="phone-hidden">{card.label}</td>
+                    <td className="phone-hidden">{formatDate(card.created)}</td>
                     <td>
                       <button type="button" onClick={() => onDelete(card)}>
                         Fjern

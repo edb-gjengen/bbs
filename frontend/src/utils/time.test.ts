@@ -10,5 +10,8 @@ test("dates with the month's name", () => {
 });
 
 test("a short one for narrow tables", () => {
-  assert.equal(formatTime("2026-12-06T18:05:00"), "2026-12-06 18:05");
+  const now = new Date(2026, 11, 16);
+  assert.equal(formatTime("2026-12-06T18:05:00", now), "6.\u00a0des. 18:05");
+  assert.equal(formatTime("2026-05-17T09:00:00", now), "17.\u00a0mai 09:00");
+  assert.equal(formatTime("2025-12-31T23:59:00", now), "31.\u00a0des.\u00a02025 23:59");
 });

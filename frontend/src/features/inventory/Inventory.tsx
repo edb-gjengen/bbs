@@ -81,22 +81,22 @@ const Inventory = () => {
                 <SortHeader sort={sort} column="name">
                   Vare
                 </SortHeader>
-                <SortHeader sort={sort} column="country">
+                <SortHeader sort={sort} column="country" className="phone-hidden">
                   Land
                 </SortHeader>
                 <SortHeader sort={sort} column="amount" number largestFirst>
                   Beholdning
                 </SortHeader>
-                <SortHeader sort={sort} column="price" number largestFirst>
+                <SortHeader sort={sort} column="price" className="phone-hidden" number largestFirst>
                   Innkjøpspris
                 </SortHeader>
                 <SortHeader sort={sort} column="value" number largestFirst>
                   Verdi
                 </SortHeader>
-                <SortHeader sort={sort} column="active" largestFirst>
+                <SortHeader sort={sort} column="active" className="phone-hidden" largestFirst>
                   I salg
                 </SortHeader>
-                <SortHeader sort={sort} column="updated" largestFirst>
+                <SortHeader sort={sort} column="updated" className="phone-hidden" largestFirst>
                   Sist oppdatert
                 </SortHeader>
               </tr>
@@ -104,13 +104,21 @@ const Inventory = () => {
             <tbody>
               {sorted(products).map((product) => (
                 <tr key={product.id} className={!product.active ? styles.inactive : undefined}>
-                  <td>{product.name}</td>
-                  <td>{product.country && `${product.country.flag} ${product.country.name}`}</td>
+                  <td>
+                    {product.name}
+                    {!product.active && <small className="phone-only">Ikke i salg</small>}
+                  </td>
+                  <td className="phone-hidden">
+                    {product.country && `${product.country.flag} ${product.country.name}`}
+                  </td>
                   <td className="number">{product.inventoryAmount}</td>
-                  <td className="number">{formatCurrency(Number(product.wholesaleUnitPrice))} kr</td>
-                  <td className="number">{formatCurrency(Number(product.wholesaleValue))} kr</td>
-                  <td>{product.active ? "Ja" : "Nei"}</td>
-                  <td>{formatTime(product.updated)}</td>
+                  <td className="number phone-hidden">{formatCurrency(Number(product.wholesaleUnitPrice))} kr</td>
+                  <td className="number">
+                    {formatCurrency(Number(product.wholesaleValue))} kr
+                    <small className="phone-only">à {formatCurrency(Number(product.wholesaleUnitPrice))} kr</small>
+                  </td>
+                  <td className="phone-hidden">{product.active ? "Ja" : "Nei"}</td>
+                  <td className="phone-hidden">{formatTime(product.updated)}</td>
                 </tr>
               ))}
             </tbody>
@@ -129,17 +137,28 @@ const Inventory = () => {
                   Antall
                 </th>
                 <th scope="col" className="number">
-                  Enhetspris
+                  <span className="phone-hidden">Enhetspris</span>
+                  <span className="phone-only">Pris</span>
                 </th>
-                <th scope="col">Hvem</th>
-                <th scope="col">Kommentar</th>
+                <th scope="col" className="phone-hidden">
+                  Hvem
+                </th>
+                <th scope="col" className="phone-hidden">
+                  Kommentar
+                </th>
               </tr>
             </thead>
             <tbody>
               {transactions.map((transaction) => (
                 <tr key={transaction.id}>
                   <td>{formatTime(transaction.created)}</td>
-                  <td>{transaction.product.name}</td>
+                  <td>
+                    {transaction.product.name}
+                    <small className="phone-only">
+                      {transaction.user.firstName} {transaction.user.lastName}
+                      {transaction.comment && `: ${transaction.comment}`}
+                    </small>
+                  </td>
                   <td className="number">{transaction.amount}</td>
                   <td className="number">
                     {formatCurrency(Number(transaction.unitPrice))} kr
@@ -150,10 +169,10 @@ const Inventory = () => {
                       </small>
                     )}
                   </td>
-                  <td>
+                  <td className="phone-hidden">
                     {transaction.user.firstName} {transaction.user.lastName}
                   </td>
-                  <td>{transaction.comment}</td>
+                  <td className="phone-hidden">{transaction.comment}</td>
                 </tr>
               ))}
               {!transactions.length && (

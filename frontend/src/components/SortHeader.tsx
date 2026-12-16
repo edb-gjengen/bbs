@@ -10,14 +10,22 @@ type SortHeaderProps = {
   children: React.ReactNode;
   /** A column of numbers, which is right-aligned */
   number?: boolean;
+  className?: string;
   /** Start with the largest or newest, rather than from A or the smallest */
   largestFirst?: boolean;
 };
 
-export const SortHeader = ({ sort, column, children, number, largestFirst }: SortHeaderProps): React.JSX.Element => {
+export const SortHeader = ({
+  sort,
+  column,
+  children,
+  number,
+  className,
+  largestFirst,
+}: SortHeaderProps): React.JSX.Element => {
   const direction = sort.column === column ? sort.direction : undefined;
   return (
-    <th scope="col" className={clsx({ number })} aria-sort={direction}>
+    <th scope="col" className={clsx({ number }, className)} aria-sort={direction}>
       <button
         type="button"
         className={styles.button}

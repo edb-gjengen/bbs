@@ -128,7 +128,8 @@
     width: 100%;
   }
 
-  .tableWrap table {
-    min-width: 36rem;
+  .tableWrap code {
+    font-size: 0.75rem;
+    white-space: nowrap;
   }
 }

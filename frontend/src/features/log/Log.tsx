@@ -5,7 +5,7 @@ import styles from "./Log.module.css";
 import { GQLError } from "../../components/GQLError";
 import { Pager } from "../../components/Pager";
 import { OrderListDocument, TransactionListDocument } from "../../types";
-import type { PaymentMethod } from "../../types";
+import type { OrderListQuery, PaymentMethod } from "../../types";
 import { formatTime } from "../../utils/time";
 
 const PAGE_SIZE = 10;
@@ -16,6 +16,9 @@ const PAID_WITH: Record<PaymentMethod, string> = {
   VIPPS: "Vipps",
   BONG: "Bong",
 };
+
+const paidWith = ({ paymentMethod, bongSum }: OrderListQuery["orderList"][number]) =>
+  PAID_WITH[paymentMethod] + (paymentMethod !== "BONG" && Number(bongSum) > 0 ? " og bong" : "");
 
 const Log = () => {
   const types = {
@@ -66,7 +69,9 @@ const Log = () => {
                 <th scope="col" className="number">
                   Sum
                 </th>
-                <th scope="col">Betalt med</th>
+                <th scope="col" className="phone-hidden">
+                  Betalt med
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -82,11 +87,11 @@ const Log = () => {
                       </div>
                     ))}
                   </td>
-                  <td className="number">{Number(order.orderSum)}</td>
-                  <td>
-                    {PAID_WITH[order.paymentMethod]}
-                    {order.paymentMethod !== "BONG" && Number(order.bongSum) > 0 && " og bong"}
+                  <td className="number">
+                    {Number(order.orderSum)}
+                    <small className="phone-only">{paidWith(order)}</small>
                   </td>
+                  <td className="phone-hidden">{paidWith(order)}</td>
                 </tr>
               ))}
               {!orders.length && (

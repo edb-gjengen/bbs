@@ -115,12 +115,11 @@
   color: var(--sun);
 }
 
+/* How many, after the sum or, on a phone, below it */
 @media (max-width: 640px) {
-  .tableWrap table {
-    min-width: 42rem;
-  }
-
-  .tableWrap .twoColumns {
-    min-width: 0;
+  .units {
+    display: block;
+    font-size: 0.8em;
+    opacity: 0.75;
   }
 }
