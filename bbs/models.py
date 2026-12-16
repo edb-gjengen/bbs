@@ -7,7 +7,7 @@ from itertools import groupby
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, F, Max, Sum
 from django.db.models.functions import (
     Extract,
@@ -258,7 +258,7 @@ class PaymentMethod(models.TextChoices):
 class Order(models.Model):
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="orders",
@@ -283,6 +283,15 @@ class Order(models.Model):
 
     def is_external(self):
         return self.customer is None
+
+    @transaction.atomic
+    def undo(self):
+        """Delete the order as if it never happened: the money goes back on the balance, and the goods in stock."""
+        if self.customer and self.payment_method == PaymentMethod.SALDO:
+            UserProfile.adjust_balance(self.customer, self.order_sum)
+        for line in self.orderlines.select_related("product"):
+            line.product.adjust_inventory(line.amount)
+        self.delete()
 
     def reciept(self):
         return ", ".join([str(ol) for ol in self.orderlines.all()])
@@ -314,7 +323,7 @@ class OrderLineManager(models.QuerySet):
 
 class OrderLine(models.Model):
     order = models.ForeignKey("bbs.Order", on_delete=models.CASCADE, related_name="orderlines")
-    product = models.ForeignKey("bbs.Product", on_delete=models.CASCADE, related_name="orderlines")
+    product = models.ForeignKey("bbs.Product", on_delete=models.PROTECT, related_name="orderlines")
     # FIXME: rename to quantity
     amount = models.IntegerField(verbose_name="quantity")
     # FIXME: rename to price
@@ -341,14 +350,20 @@ class Transaction(models.Model):
     """Money"""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transactions", verbose_name="person"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transactions", verbose_name="person"
     )
     amount = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="amount (kr)")
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
-    def __str__(self):
+    @transaction.atomic
+    def undo(self):
+        """Delete the deposit, and take the money off the balance again."""
+        UserProfile.adjust_balance(self.user, -self.amount)
+        self.delete()
+
+    def __str__(self):  # noqa: DJ012
         return f"{self.id}: {self.user}: {self.amount}"
 
     class Meta:  # noqa: DJ012
@@ -361,13 +376,13 @@ class InventoryTransaction(models.Model):
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="inventory_transactions",
         verbose_name="registered by",
     )
     product = models.ForeignKey(
         "bbs.Product",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="transactions",
     )
     # FIXME: rename to quantity
@@ -386,6 +401,12 @@ class InventoryTransaction(models.Model):
     @property
     def price(self):
         return self.amount * self.unit_price
+
+    @transaction.atomic
+    def undo(self):
+        """Delete the purchase or correction, and take it out of the stock again."""
+        self.product.adjust_inventory(-self.amount)
+        self.delete()
 
     def __str__(self):  # noqa: DJ012
         return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} units ({self.unit_price} kr each)"
@@ -406,6 +427,13 @@ class UserProfile(models.Model):
     image = models.URLField(blank=True, verbose_name="picture (link)")
 
     objects = UserProfileQuerySet.as_manager()
+
+    @classmethod
+    def adjust_balance(cls, user, amount: Decimal):
+        """Add to what someone has on their balance, or take from it."""
+        profile = cls.objects.select_for_update().get(user=user)
+        profile.balance += amount
+        profile.save()
 
     def last_purchase(self):
         return self.user.orders.order_by("-created").first()

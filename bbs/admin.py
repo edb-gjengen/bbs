@@ -1,4 +1,5 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -31,10 +32,77 @@ class CardAdmin(admin.ModelAdmin):
     autocomplete_fields = ["user"]
 
 
-admin.site.register(InventoryTransaction)
-admin.site.register(Order)
-admin.site.register(OrderLine)
-admin.site.register(Transaction)
+class UndoOnDeleteAdmin(admin.ModelAdmin):
+    """For what has changed a balance or the stock: deleting it changes them back."""
+
+    def delete_model(self, request, obj):
+        obj.undo()
+        self._tell(request)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            obj.undo()
+        self._tell(request)
+
+    def _tell(self, request):
+        self.message_user(request, "Balances and stock were adjusted to match.", messages.INFO)
+
+
+class OrderLineInline(admin.TabularInline):
+    model = OrderLine
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+    def has_change_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+
+@admin.register(Order)
+class OrderAdmin(UndoOnDeleteAdmin):
+    """Orders are made in the app. A wrong one is deleted here and made again, so balances and stock stay right."""
+
+    list_display = ["__str__", "payment_method", "created"]
+    inlines = [OrderLineInline]
+
+    def has_add_permission(self, request):  # noqa: ARG002
+        return False
+
+    def has_change_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+
+@admin.register(Transaction)
+class TransactionAdmin(UndoOnDeleteAdmin):
+    """A wrong deposit is deleted and made again, rather than changed."""
+
+    def has_change_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            # Only they have a balance
+            kwargs["queryset"] = get_user_model().objects.filter(profile__isnull=False)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        UserProfile.adjust_balance(obj.user, obj.amount)
+
+
+@admin.register(InventoryTransaction)
+class InventoryTransactionAdmin(UndoOnDeleteAdmin):
+    def get_readonly_fields(self, request, obj=None):  # noqa: ARG002
+        # These have changed the stock. The price and the comment can be corrected.
+        return ["product", "amount"] if obj else []
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            obj.product.adjust_inventory(obj.amount)
+
+
 admin.site.register(UserProfile)
 
 

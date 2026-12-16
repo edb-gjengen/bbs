@@ -37,6 +37,15 @@ To create the admin during data seeding instead, set `BBS_SEED_ADMIN_PASSWORD` f
 
 The app is in Norwegian, and the Django admin in English (`bbs/middleware.py`). Give models and fields an English `verbose_name` where the name in the code isn't clear enough, and write help texts and choices in English too. Messages the API returns are shown in the app, so they are in Norwegian.
 
+## Correcting mistakes
+
+Orders, deposits and inventory transactions are corrected in the Django admin, which keeps balances and stock right by itself:
+
+- **Deleting** one undoes it. An order paid from a balance gives the money back, and its goods go back in stock. A deleted deposit is taken off the balance, and a deleted inventory transaction out of the stock. Don't correct the balance or stock by hand as well.
+- **Adding** a deposit or an inventory transaction there counts on the balance or in the stock, as in the app. Orders are only made in the app.
+- Orders and deposits can't be changed, so delete the wrong one and make it again. An inventory transaction's price and comment can be changed, but not its product or quantity.
+- People and products with a history can't be deleted, since the reports need it. Take a product out of sale by turning off **For sale**.
+
 ## Testing
 
 ```bash
