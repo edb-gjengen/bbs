@@ -1,5 +1,6 @@
 """Settings for the container image, from environment variables."""
 
+import logging
 import os
 
 from bbs.settings import *  # noqa: F403
@@ -55,13 +56,25 @@ CSRF_COOKIE_SECURE = True
 if dsn := os.getenv("SENTRY_DSN"):
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.strawberry import StrawberryIntegration
 
     sentry_sdk.init(
         dsn=dsn,
         environment=os.getenv("SENTRY_ENVIRONMENT", "production"),
         release=os.getenv("SENTRY_RELEASE", "N/A"),
-        integrations=[DjangoIntegration()],
-        send_default_pii=True,
+        integrations=[
+            DjangoIntegration(),
+            # Logged errors are reported, but the log itself isn't sent
+            LoggingIntegration(level=None, event_level=logging.ERROR),
+            StrawberryIntegration(async_execution=False),
+        ],
+        data_collection={
+            # Leaves out variables with names like password and token, and kwargs, which can have them inside
+            "stack_frame_variables": {"mode": "denylist", "terms": ["kwargs"]},
+            # Values in queries, such as the IDs of login sessions
+            "database_query_data": False,
+        },
         traces_sample_rate=0,
         send_client_reports=False,
         auto_session_tracking=False,
