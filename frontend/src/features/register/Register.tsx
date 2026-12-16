@@ -1,16 +1,15 @@
 import clsx from "clsx";
-import React, { useEffect, useRef } from "react";
+import React from "react";
 
 import { ProductCard } from "./ProductCard";
 import styles from "./Register.module.css";
 import { useRegister } from "./useRegister";
 import { SearchField } from "../../components/SearchField";
 import { AllProductsQuery, OrderLineInput } from "../../types";
+import { PeopleList } from "../users/PeopleList";
 import { UserCard } from "../users/UserCard";
 
 const USER_EXTERNAL = "external";
-/** As in Register.module.css */
-const PHONE = "(max-width: 640px)";
 
 const Register = (): React.JSX.Element => {
   const {
@@ -39,14 +38,6 @@ const Register = (): React.JSX.Element => {
     reset,
   } = useRegister();
 
-  // On a phone the list of people closes when someone is chosen, so what was in view moves
-  const shownUser = useRef(selectedUser);
-  useEffect(() => {
-    if (shownUser.current === selectedUser) return;
-    shownUser.current = selectedUser;
-    if (window.matchMedia(PHONE).matches) window.scrollTo({ top: 0 });
-  }, [selectedUser]);
-
   if (loading) {
     return <div>Laster …</div>;
   }
@@ -60,7 +51,13 @@ const Register = (): React.JSX.Element => {
           <SearchField label="Søk etter person" placeholder="Søk på navn" value={userSearch} onChange={setUserSearch} />
         </div>
         {noUsersFound && <p>Fant ingen med det navnet.</p>}
-        <div className={styles.userList}>
+        <PeopleList
+          chosen={selectedUser}
+          onChange={() => {
+            toggleSelectedUser(selectedUser);
+            setUserSearch("");
+          }}
+        >
           {showExternal && (
             <UserCard
               key={USER_EXTERNAL}
@@ -77,12 +74,7 @@ const Register = (): React.JSX.Element => {
               active={selectedUser == user.id}
             />
           ))}
-          {selectedUser && (
-            <button type="button" className={styles.change} onClick={() => toggleSelectedUser(selectedUser)}>
-              Bytt
-            </button>
-          )}
-        </div>
+        </PeopleList>
         {/* A search is for everyone already */}
         {!userSearch.trim() && (
           <button type="button" onClick={() => setShowAll(!showAll)} className={styles.showAll}>

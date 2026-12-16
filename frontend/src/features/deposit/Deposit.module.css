@@ -26,13 +26,16 @@
 }
 
 .userList {
-  display: grid;
-  max-height: min(62vh, 680px);
-  padding: 0.5rem 0.5rem 0.5rem 0;
-  gap: 1rem;
   grid-area: users;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  overflow-y: auto;
+}
+
+/* Beside the amount, or below it, the list scrolls by itself. On a phone the page does. */
+@media (min-width: 641px) {
+  .userList {
+    max-height: min(62vh, 680px);
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    overflow-y: auto;
+  }
 }
 
 .amountSection {
@@ -84,6 +87,24 @@
   text-shadow: none;
 }
 
+.quickAmounts {
+  display: grid;
+  margin-top: 0.75rem;
+  gap: 0.5rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.quickAmounts button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0;
+  font-size: 1rem;
+}
+
+.quickAmounts [aria-pressed="true"] {
+  border-color: var(--sun);
+  color: var(--text);
+}
+
 .checkout {
   display: flex;
   flex-wrap: wrap;
@@ -108,6 +129,38 @@
 
   .userList {
     max-height: 45vh;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+}
+
+/* First who, then how much */
+@media (max-width: 640px) {
+  .deposit {
+    grid-template:
+      "heading" auto
+      "search" auto
+      "users" auto
+      "amount" auto
+      / minmax(0, 1fr);
+  }
+
+  .userList {
+    max-height: none;
+  }
+
+  .deposit:not(.chosen) .amountSection,
+  .chosen .search {
+    display: none;
+  }
+
+  .checkout button {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  .checkout [class~="primary"] {
+    flex: 1;
+    font-size: 1.1rem;
+    font-weight: bold;
   }
 }

@@ -1,9 +1,3 @@
-.userList {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
-}
-
 .hint {
   margin-top: -0.5rem;
   color: rgba(255, 255, 255, 0.7);
@@ -43,13 +37,7 @@
   gap: 0.75rem;
 }
 
-/* Only on phones, where the list closes when someone is chosen */
-.change {
-  display: none;
-}
-
 @media (max-width: 640px) {
-  .userList,
   .productList {
     gap: 0.5rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -57,18 +45,8 @@
 
   .chosen .hint,
   .chosen .userSearch,
-  .chosen .showAll,
-  .chosen .userList > :not([aria-pressed="true"], .change) {
+  .chosen .showAll {
     display: none;
-  }
-
-  .chosen .userList {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .change {
-    display: block;
-    font-size: 1rem;
   }
 
   .productListSection {

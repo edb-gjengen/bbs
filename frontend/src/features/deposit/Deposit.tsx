@@ -1,7 +1,10 @@
+import clsx from "clsx";
 import React from "react";
 
 import styles from "./Deposit.module.css";
 import { useDeposit } from "./useDeposit";
+import { QUICK_AMOUNTS } from "../kiosk/deposit";
+import { PeopleList } from "../users/PeopleList";
 import { UserCard } from "../users/UserCard";
 
 const Deposit = (): React.JSX.Element => {
@@ -25,7 +28,7 @@ const Deposit = (): React.JSX.Element => {
   }
 
   return (
-    <div className={styles.deposit}>
+    <div className={clsx(styles.deposit, { [styles.chosen]: selectedUser })}>
       <h2 className={styles.heading}>Hvem skal sette inn penger?</h2>
       <div className={styles.search}>
         <input
@@ -67,6 +70,18 @@ const Deposit = (): React.JSX.Element => {
           />
           <span>kr</span>
         </div>
+        <div className={styles.quickAmounts}>
+          {QUICK_AMOUNTS.map((quick) => (
+            <button
+              key={quick}
+              type="button"
+              aria-pressed={amount === String(quick)}
+              onClick={() => setAmount(String(quick))}
+            >
+              {quick}
+            </button>
+          ))}
+        </div>
         <div className={styles.checkout}>
           <button type="button" onClick={onSubmit} className="primary" disabled={depositing}>
             Sett inn
@@ -76,7 +91,14 @@ const Deposit = (): React.JSX.Element => {
           </button>
         </div>
       </section>
-      <div className={styles.userList}>
+      <PeopleList
+        className={styles.userList}
+        chosen={selectedUser}
+        onChange={() => {
+          toggleSelectedUser(selectedUser);
+          setUserQuery("");
+        }}
+      >
         {filteredUsers.map((user) => (
           <UserCard
             key={user.id}
@@ -85,7 +107,7 @@ const Deposit = (): React.JSX.Element => {
             user={user}
           />
         ))}
-      </div>
+      </PeopleList>
     </div>
   );
 };

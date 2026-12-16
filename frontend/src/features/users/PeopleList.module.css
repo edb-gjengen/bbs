@@ -1,0 +1,30 @@
+.people {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+}
+
+/* Only on phones, where the list closes when someone is chosen */
+.change {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .people {
+    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .people.chosen {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .chosen > :not([aria-pressed="true"], .change) {
+    display: none;
+  }
+
+  .change {
+    display: block;
+    font-size: 1rem;
+  }
+}
