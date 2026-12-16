@@ -1,4 +1,5 @@
 query transactionList($limit: Int = 10, $offset: Int = 0) {
+  transactionCount
   transactionList(ordering: [{created: DESC}], pagination: {limit: $limit, offset: $offset}) {
     id
     created

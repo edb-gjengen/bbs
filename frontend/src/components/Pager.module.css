@@ -1,0 +1,23 @@
+.pager {
+  display: flex;
+  align-items: center;
+  margin-top: 1rem;
+  gap: 1rem;
+}
+
+.pager button {
+  padding: 0.6rem 0.9rem;
+  color: var(--interlace);
+  font-size: 1rem;
+}
+
+.pager button:hover {
+  color: var(--text);
+}
+
+.pager button:disabled {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.3);
+  cursor: default;
+  text-shadow: none;
+}

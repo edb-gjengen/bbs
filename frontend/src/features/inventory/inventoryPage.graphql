@@ -12,6 +12,7 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
     wholesaleUnitPrice
     wholesaleValue
   }
+  inventoryTransactionCount
   inventoryTransactionList(ordering: [{ created: DESC }], pagination: { limit: $limit, offset: $offset }) {
     id
     created

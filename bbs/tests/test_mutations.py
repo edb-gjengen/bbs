@@ -255,6 +255,7 @@ def test_inventory_report_aggregates_period_data(product, gql_client):
             wholesaleUnitPrice
             wholesaleValue
           }
+          inventoryTransactionCount
           inventoryTransactionList(ordering: [{created: DESC}], pagination: {limit: 20, offset: 0}) {
             amount
             unitPrice
@@ -268,6 +269,7 @@ def test_inventory_report_aggregates_period_data(product, gql_client):
     assert not products_result.errors
     assert products_result.data["allProducts"][0]["active"]
     assert products_result.data["inventoryTransactionList"][0]["amount"] == 5
+    assert products_result.data["inventoryTransactionCount"] == len(products_result.data["inventoryTransactionList"])
 
 
 def test_create_order_no_customer(product, gql_client):

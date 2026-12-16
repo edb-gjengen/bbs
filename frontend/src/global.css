@@ -179,6 +179,10 @@ td.number {
   text-align: right;
   white-space: nowrap;
 }
+/* Rows about to be replaced by the next page's */
+[aria-busy="true"] tbody {
+  opacity: 0.5;
+}
 
 /* Fonts*/
 @font-face {

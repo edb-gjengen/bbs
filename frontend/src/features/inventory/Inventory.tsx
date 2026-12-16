@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import styles from "./Inventory.module.css";
 import { perPack } from "./purchase";
 import { GQLError } from "../../components/GQLError";
+import { Pager } from "../../components/Pager";
 import { SortHeader } from "../../components/SortHeader";
 import { useSort } from "../../hooks/useSort";
 import type { SortColumns } from "../../hooks/useSort";
@@ -28,11 +29,19 @@ const sortColumns: SortColumns<InventoryPageQuery["allProducts"][number]> = {
 const Inventory = () => {
   const { sort, sorted } = useSort(sortColumns);
   const [offset, setOffset] = useState(0);
-  const { data, loading, error } = useQuery(InventoryPageDocument, {
+  const {
+    data: newData,
+    previousData,
+    loading,
+    error,
+  } = useQuery(InventoryPageDocument, {
     variables: { limit: PAGE_SIZE, offset },
   });
 
-  if (loading) return <div>Laster …</div>;
+  // The page before stays until the next one is here. Without it, the window would jump to the top.
+  const data = newData ?? previousData;
+
+  if (loading && !data) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
 
   const products = [...(data?.allProducts || [])].sort(
@@ -110,7 +119,7 @@ const Inventory = () => {
       </section>
       <section className={styles.transactions}>
         <h3>Varetransaksjoner</h3>
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} aria-busy={loading}>
           <table>
             <thead>
               <tr>
@@ -155,18 +164,13 @@ const Inventory = () => {
             </tbody>
           </table>
         </div>
-        <div className={styles.pagination}>
-          <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-            Forrige
-          </button>
-          <button
-            type="button"
-            disabled={transactions.length < PAGE_SIZE}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-          >
-            Neste
-          </button>
-        </div>
+        <Pager
+          label="Bla i varetransaksjoner"
+          offset={offset}
+          total={data?.inventoryTransactionCount ?? 0}
+          pageSize={PAGE_SIZE}
+          onOffset={setOffset}
+        />
       </section>
     </div>
   );

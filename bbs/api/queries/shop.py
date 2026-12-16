@@ -22,6 +22,10 @@ class ShopQueries:
     all_orders: list[Order] = strawberry_django.field()
     order_list: list[Order] = strawberry_django.field(pagination=True, ordering=OrderOrdering)
 
+    @strawberry.field(description="How many there are in all, to count the pages of `orderList` with.")
+    def order_count(self) -> int:
+        return models.Order.objects.count()
+
     @strawberry.field(description="The highest balance a deposit may bring someone to.")
     def saldo_max(self) -> int:
         return settings.BBS_SALDO_MAX

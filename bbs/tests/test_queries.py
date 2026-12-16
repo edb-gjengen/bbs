@@ -11,10 +11,10 @@ USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName
 USER_PROFILE = "query User($userId: ID!) { user(userId: $userId) { profile { balance topMonths { period count sum } productOrderStats { productName data { x y } } } } }"
 ALL_PRODUCTS = "query { allProducts { id name } }"
 ALL_ORDERS = "query { allOrders { id orderSum } }"
-ORDER_LIST = "query { orderList { id orderSum } }"
+ORDER_LIST = "query { orderCount orderList { id orderSum } }"
 ORDER_STATS = "query { orderStats { yearly { period count } monthly { period count } daily { period count } hourly { period count } } }"
 PRODUCT_STATS = "query { productStats { productName data { x y } } }"
-TRANSACTION_LIST = "query { transactionList { id amount } }"
+TRANSACTION_LIST = "query { transactionCount transactionList { id amount } }"
 
 
 def test_user(user, gql_client):
@@ -44,7 +44,7 @@ def test_all_orders(order, gql_client):  # noqa: ARG001
 def test_order_list(order, gql_client):  # noqa: ARG001
     res = gql_client.query(ORDER_LIST)
     assert not res.errors
-    assert len(res.data["orderList"]) == 1
+    assert len(res.data["orderList"]) == res.data["orderCount"] == 1
 
 
 def test_order_stats(db, gql_client):  # noqa: ARG001
@@ -62,7 +62,7 @@ def test_product_stats(order, gql_client):  # noqa: ARG001
 def test_transaction_list(transaction, gql_client):  # noqa: ARG001
     res = gql_client.query(TRANSACTION_LIST)
     assert not res.errors
-    assert len(res.data["transactionList"]) == 1
+    assert len(res.data["transactionList"]) == res.data["transactionCount"] == 1
 
 
 def test_user_profile(user, gql_client):

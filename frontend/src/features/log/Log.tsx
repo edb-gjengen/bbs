@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
-import clsx from "clsx";
 import { useUrlSearchParams } from "use-url-search-params";
 
 import styles from "./Log.module.css";
 import { GQLError } from "../../components/GQLError";
+import { Pager } from "../../components/Pager";
 import { OrderListDocument, TransactionListDocument } from "../../types";
 import type { PaymentMethod } from "../../types";
 import { formatTime } from "../../utils/time";
@@ -26,33 +26,37 @@ const Log = () => {
   const orderOffset = Number(params.orderOffset) || 0;
   const transactionOffset = Number(params.transactionOffset) || 0;
   const {
-    data: ordersData,
+    data: newOrders,
+    previousData: previousOrders,
     loading: ordersLoading,
     error: ordersError,
   } = useQuery(OrderListDocument, {
-    variables: { offset: orderOffset },
+    variables: { limit: PAGE_SIZE, offset: orderOffset },
   });
   const {
-    data: transactionsData,
+    data: newTransactions,
+    previousData: previousTransactions,
     loading: transactionsLoading,
     error: transactionsError,
   } = useQuery(TransactionListDocument, {
-    variables: { offset: transactionOffset },
+    variables: { limit: PAGE_SIZE, offset: transactionOffset },
   });
-  const loading = ordersLoading || transactionsLoading;
+  // The page before stays until the next one is here. Without it, the window would jump to the top.
+  const ordersData = newOrders ?? previousOrders;
+  const transactionsData = newTransactions ?? previousTransactions;
   const error = ordersError || transactionsError;
 
-  if (loading) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
+  if (!ordersData || !transactionsData) return <div>Laster …</div>;
 
-  const orders = ordersData?.orderList || [];
-  const transactions = transactionsData?.transactionList || [];
+  const orders = ordersData.orderList;
+  const transactions = transactionsData.transactionList;
 
   return (
     <div className={styles.log}>
       <div>
         <h2>Ordre</h2>
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} aria-busy={ordersLoading}>
           <table>
             <thead>
               <tr>
@@ -93,36 +97,17 @@ const Log = () => {
             </tbody>
           </table>
         </div>
-        <nav aria-label="Bla i ordre">
-          <ul className={styles.pagination}>
-            <li className={clsx({ [styles.disabled]: orderOffset <= 0 })}>
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setParams({ orderOffset: Math.max(0, orderOffset - PAGE_SIZE) });
-                }}
-              >
-                ⬅
-              </a>
-            </li>
-            <li>
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setParams({ orderOffset: Math.max(0, orderOffset + PAGE_SIZE) });
-                }}
-              >
-                ➡
-              </a>
-            </li>
-          </ul>
-        </nav>
+        <Pager
+          label="Bla i ordre"
+          offset={orderOffset}
+          total={ordersData.orderCount}
+          pageSize={PAGE_SIZE}
+          onOffset={(offset) => setParams({ orderOffset: offset })}
+        />
       </div>
       <div>
         <h2>Transaksjoner</h2>
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} aria-busy={transactionsLoading}>
           <table>
             <thead>
               <tr>
@@ -151,32 +136,13 @@ const Log = () => {
             </tbody>
           </table>
         </div>
-        <nav aria-label="Bla i transaksjoner">
-          <ul className={styles.pagination}>
-            <li className={clsx({ [styles.disabled]: transactionOffset <= 0 })}>
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setParams({ transactionOffset: Math.max(0, transactionOffset - PAGE_SIZE) });
-                }}
-              >
-                ⬅
-              </a>
-            </li>
-            <li>
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setParams({ transactionOffset: Math.max(transactionOffset + PAGE_SIZE) });
-                }}
-              >
-                ➡
-              </a>
-            </li>
-          </ul>
-        </nav>
+        <Pager
+          label="Bla i transaksjoner"
+          offset={transactionOffset}
+          total={transactionsData.transactionCount}
+          pageSize={PAGE_SIZE}
+          onOffset={(offset) => setParams({ transactionOffset: offset })}
+        />
       </div>
     </div>
   );

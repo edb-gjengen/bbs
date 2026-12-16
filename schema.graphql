@@ -312,6 +312,16 @@ type Query {
   inventoryTransactionList(ordering: [InventoryTransactionOrdering!]! = [], pagination: OffsetPaginationInput): [InventoryTransaction!]!
 
   """
+  How many there are in all, to count the pages of `transactionList` with.
+  """
+  transactionCount: Int!
+
+  """
+  How many there are in all, to count the pages of `inventoryTransactionList` with.
+  """
+  inventoryTransactionCount: Int!
+
+  """
   The last time a product was bought at a price, to compare a new purchase with.
   """
   lastPurchase(productId: ID!): InventoryTransaction
@@ -319,6 +329,9 @@ type Query {
   allProducts(filters: ProductFilter): [Product!]!
   allOrders: [Order!]!
   orderList(ordering: [OrderOrdering!]! = [], pagination: OffsetPaginationInput): [Order!]!
+
+  """How many there are in all, to count the pages of `orderList` with."""
+  orderCount: Int!
 
   """The highest balance a deposit may bring someone to."""
   saldoMax: Int!

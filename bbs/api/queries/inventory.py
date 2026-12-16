@@ -30,6 +30,14 @@ class InventoryQueries:
         ordering=InventoryTransactionOrdering,
     )
 
+    @strawberry.field(description="How many there are in all, to count the pages of `transactionList` with.")
+    def transaction_count(self) -> int:
+        return models.Transaction.objects.count()
+
+    @strawberry.field(description="How many there are in all, to count the pages of `inventoryTransactionList` with.")
+    def inventory_transaction_count(self) -> int:
+        return models.InventoryTransaction.objects.count()
+
     @strawberry.field(description="The last time a product was bought at a price, to compare a new purchase with.")
     def last_purchase(self, product_id: ID) -> InventoryTransaction | None:
         # Corrections take from the stock, or add to it for free
