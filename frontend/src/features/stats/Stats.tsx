@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import clsx from "clsx";
 
 import { PurchasesOverTimeChart } from "./PurchasesOverTimeChart";
 import styles from "./Stats.module.css";
@@ -13,7 +14,7 @@ const Stats = () => {
   return (
     <StatsView loading={loading} error={error} empty={!data?.productStats.length}>
       <h2>Kjøp over tid</h2>
-      <div className={styles.chart}>
+      <div className={clsx(styles.chart, styles.overview)}>
         <PurchasesOverTimeChart stats={data?.productStats || []} />
       </div>
     </StatsView>

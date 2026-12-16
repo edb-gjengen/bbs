@@ -2,9 +2,7 @@ import clsx from "clsx";
 import React, { useEffect, useRef } from "react";
 
 import styles from "./PeopleList.module.css";
-
-/** As in PeopleList.module.css */
-const PHONE = "(max-width: 640px)";
+import { isPhone } from "../../hooks/usePhone";
 
 type PeopleListProps = {
   /** Who is chosen, or "" */
@@ -22,7 +20,7 @@ export const PeopleList = ({ chosen, onChange, className, children }: PeopleList
   useEffect(() => {
     if (shown.current === chosen) return;
     shown.current = chosen;
-    if (window.matchMedia(PHONE).matches) window.scrollTo({ top: 0 });
+    if (isPhone()) window.scrollTo({ top: 0 });
   }, [chosen]);
 
   return (

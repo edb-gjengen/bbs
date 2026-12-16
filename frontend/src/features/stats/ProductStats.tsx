@@ -2,17 +2,15 @@ import { useQuery } from "@apollo/client/react";
 import { Pie, PieChart, PieLabelRenderProps, Sector, Tooltip } from "recharts";
 
 import { ChartTooltip } from "./ChartTooltip";
+import { ProductBars } from "./ProductBars";
+import type { UserCount } from "./ProductBars";
 import styles from "./Stats.module.css";
 import { StatsView } from "./StatsView";
 import { chartCharWidth, chartColor, chartStyle, chartTextColor, labelColorOn } from "./chartTheme";
 import { usePeriod } from "./usePeriod";
+import { usePhone } from "../../hooks/usePhone";
 import { AllProductStatsDocument } from "../../types";
 import { wrapText } from "../../utils/wrap";
-
-type UserCount = {
-  name: string;
-  count: number;
-};
 
 const RADIAN = Math.PI / 180;
 // Slices narrower than this are too small to hold their count
@@ -70,6 +68,7 @@ const renderLabel = ({
 
 const ProductStats = () => {
   const { period, range } = usePeriod();
+  const phone = usePhone();
   const { data, loading, error } = useQuery(AllProductStatsDocument, {
     variables: { active: true, ...range },
   });
@@ -85,32 +84,36 @@ const ProductStats = () => {
   return (
     <StatsView loading={loading} error={error} empty={!sold.length}>
       <div className={styles.products}>
-        {sold.map((product) => (
-          <div key={product.id}>
-            {product.name}
-            <div className={styles.productChart}>
-              <PieChart responsive style={chartStyle} margin={{ top: 30, right: 50, bottom: 30, left: 50 }}>
-                <Pie
-                  data={product.userCounts}
-                  dataKey="count"
-                  nameKey="name"
-                  outerRadius="80%"
-                  label={renderLabel}
-                  labelLine={{ stroke: "#b9a3c5" }}
-                  shape={(props) => <Sector {...props} fill={chartColor(props.index)} />}
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    const entry = payload[0];
-                    if (!active || !entry) return null;
-                    const index = product.userCounts.findIndex((uc) => uc.name === entry.name);
-                    return <ChartTooltip rows={[{ name: entry.name, value: entry.value, color: chartColor(index) }]} />;
-                  }}
-                />
-              </PieChart>
+        {phone && sold.map(({ id, name, userCounts }) => <ProductBars key={id} name={name} userCounts={userCounts} />)}
+        {!phone &&
+          sold.map((product) => (
+            <div key={product.id}>
+              {product.name}
+              <div className={styles.productChart}>
+                <PieChart responsive style={chartStyle} margin={{ top: 30, right: 50, bottom: 30, left: 50 }}>
+                  <Pie
+                    data={product.userCounts}
+                    dataKey="count"
+                    nameKey="name"
+                    outerRadius="80%"
+                    label={renderLabel}
+                    labelLine={{ stroke: "#b9a3c5" }}
+                    shape={(props) => <Sector {...props} fill={chartColor(props.index)} />}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      const entry = payload[0];
+                      if (!active || !entry) return null;
+                      const index = product.userCounts.findIndex((uc) => uc.name === entry.name);
+                      return (
+                        <ChartTooltip rows={[{ name: entry.name, value: entry.value, color: chartColor(index) }]} />
+                      );
+                    }}
+                  />
+                </PieChart>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
       </div>
       {unsold.length > 0 && (
         <section>

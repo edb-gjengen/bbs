@@ -18,6 +18,64 @@
   height: 300px;
 }
 
+/* In place of the pie charts on phones */
+.productName {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.75rem;
+  gap: 1rem;
+}
+
+.sold {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  font-weight: normal;
+}
+
+.buyers {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: 0.35rem;
+  list-style: none;
+}
+
+.buyers li {
+  display: grid;
+  align-items: center;
+  gap: 0.75rem;
+  grid-template-columns: 8.5rem minmax(0, 1fr) 2rem;
+}
+
+.buyer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barSpace {
+  height: 0.9rem;
+}
+
+/* The first of the chart colours */
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  background: #3987e5;
+}
+
+.count {
+  text-align: right;
+}
+
+.rest summary {
+  padding: 0.6rem 0;
+  color: var(--interlace);
+  cursor: pointer;
+}
+
 .chart {
   width: 100%;
   height: 360px;
@@ -100,10 +158,25 @@
 @media (max-width: 640px) {
   .statsNav ul {
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0 0.1rem;
+  }
+
+  .statsNav a {
+    display: inline-block;
+    padding: 0.75rem 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  .statsNav li:first-child a {
+    padding-left: 0;
   }
 
   .chart {
     height: 300px;
+  }
+
+  /* The names of the products take several lines above it */
+  .overview {
+    height: 460px;
   }
 }
