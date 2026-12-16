@@ -18,6 +18,19 @@
   height: 300px;
 }
 
+/* The box about a slice can reach into the next chart */
+.productChart:hover {
+  position: relative;
+  z-index: 1;
+}
+
+.others {
+  max-width: 18rem;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
 /* In place of the pie charts on phones */
 .productName {
   display: flex;

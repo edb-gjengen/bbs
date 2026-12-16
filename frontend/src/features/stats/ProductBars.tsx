@@ -1,9 +1,5 @@
 import styles from "./Stats.module.css";
-
-export type UserCount = {
-  name: string;
-  count: number;
-};
+import type { UserCount } from "./pieSlices";
 
 /** How many buyers show before the rest are opened */
 const TOP = 5;

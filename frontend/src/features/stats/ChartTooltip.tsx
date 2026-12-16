@@ -9,7 +9,14 @@ type TooltipRow = {
   color?: string;
 };
 
-export const ChartTooltip = ({ title, rows }: { title?: React.ReactNode; rows: TooltipRow[] }) => (
+type ChartTooltipProps = {
+  title?: React.ReactNode;
+  rows: TooltipRow[];
+  /** More, below the rows */
+  children?: React.ReactNode;
+};
+
+export const ChartTooltip = ({ title, rows, children }: ChartTooltipProps) => (
   <div style={chartTooltipStyle}>
     {title !== undefined && (
       <div>
@@ -26,5 +33,6 @@ export const ChartTooltip = ({ title, rows }: { title?: React.ReactNode; rows: T
         <strong>{row.value}</strong> {row.name}
       </div>
     ))}
+    {children}
   </div>
 );
