@@ -33,6 +33,7 @@
   height: 50px;
   margin-left: 1rem;
   clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  object-fit: cover;
 }
 .avatarWrap {
   filter: drop-shadow(0 0 4px var(--background)) drop-shadow(0 0 11px var(--background))

@@ -5,6 +5,13 @@
   grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
 }
 
+/* The picture can be a link to one of any size and shape */
+.picture {
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+}
+
 .chart {
   width: 100%;
   height: 360px;

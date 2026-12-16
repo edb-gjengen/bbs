@@ -35,7 +35,10 @@ const UserDetail = () => {
     <div className={styles.userDetail}>
       <div>
         <h1>
-          {profile.image && <img src={profile.image} alt={`Profilbilde av ${user.firstName}`} />} {user.firstName}
+          {profile.image && (
+            <img className={styles.picture} src={profile.image} alt={`Profilbilde av ${user.firstName}`} />
+          )}{" "}
+          {user.firstName}
         </h1>
         <div>
           <div>Statistikk</div>
