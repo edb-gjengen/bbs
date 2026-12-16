@@ -47,7 +47,7 @@ const Cards = (): React.JSX.Element => {
       showToast("Det var en strekkode. Hold et kort mot kortleseren.", "danger");
       return;
     }
-    setUid(code);
+    setUid(normalizeScan(code));
     // If the description field had focus, the reader typed the code into it too
     setLabel((current) => (current.endsWith(code) ? current.slice(0, -code.length) : current));
   });
@@ -98,50 +98,53 @@ const Cards = (): React.JSX.Element => {
     }
   };
 
+  const readerOff = scannerConfig.devices.nfc.driver === "off";
+
   return (
-    <div>
+    <div className={styles.page}>
       <h2>Kort</h2>
-      <p>
+      <p className={styles.intro}>
         Koble et kort til en person, så kan de skanne kortet i kassa i stedet for å lete etter navnet sitt. En person
-        kan ha flere kort. <Link to="/scanners">Skanneroppsett</Link>
+        kan ha flere kort.
       </p>
 
-      <section className={styles.scanBox} aria-live="polite">
-        {!uid && (
-          <p className={styles.waiting}>
-            {scannerConfig.devices.nfc.driver === "off"
-              ? "Kortleseren er slått av i skanneroppsettet. Skriv inn kort-ID-en under."
-              : "Hold et kort mot kortleseren …"}
-          </p>
-        )}
-        {uid && (
-          <p>
-            Kort-ID <code className={styles.uid}>{normalizeScan(uid)}</code>
-          </p>
-        )}
-        {existingCard && (
-          <>
-            <p className={styles.taken}>
-              Dette kortet er allerede registrert på <strong>{fullName(existingCard.user)}</strong>.
-            </p>
-            <button type="button" className={styles.scanAction} onClick={() => onDelete(existingCard)}>
-              Fjern det
-            </button>
-          </>
-        )}
-      </section>
-
-      <form className={styles.form} onSubmit={onSubmit}>
-        <label>
-          Kort-ID
-          <input
-            required
-            value={uid}
-            onChange={(event) => setUid(event.target.value)}
-            placeholder="Skann et kort, eller skriv inn ID-en"
-            autoComplete="off"
-          />
-        </label>
+      <form className={styles.register} onSubmit={onSubmit}>
+        <header>
+          <h3>Registrer et kort</h3>
+          <Link to="/scanners">Skanneroppsett</Link>
+        </header>
+        <div className={styles.wide}>
+          <label>
+            Kort-ID
+            <input
+              required
+              className={styles.uid}
+              value={uid}
+              onChange={(event) => setUid(event.target.value)}
+              placeholder={readerOff ? "Skriv inn" : "Skann eller skriv inn"}
+              autoComplete="off"
+              aria-describedby="card-status"
+            />
+          </label>
+          <div id="card-status" className={styles.status} aria-live="polite">
+            {existingCard ? (
+              <>
+                <span className={styles.taken}>
+                  Kortet er allerede registrert på <strong>{fullName(existingCard.user)}</strong>.
+                </span>
+                <button type="button" onClick={() => onDelete(existingCard)}>
+                  Fjern det
+                </button>
+              </>
+            ) : uid ? (
+              "Kortet er ikke registrert på noen ennå."
+            ) : readerOff ? (
+              "Kortleseren er slått av i skanneroppsettet."
+            ) : (
+              "Hold et kort mot kortleseren, så fylles ID-en ut av seg selv."
+            )}
+          </div>
+        </div>
         <label>
           Person
           <select required value={userId} onChange={(event) => setUserId(event.target.value)}>
@@ -163,7 +166,7 @@ const Cards = (): React.JSX.Element => {
           />
         </label>
         <div className={styles.actions}>
-          <button type="submit" className="primary" disabled={saving || !!existingCard}>
+          <button type="submit" className={`primary ${styles.submit}`} disabled={saving || !!existingCard}>
             {saving ? "Lagrer..." : "Registrer kort"}
           </button>
           <button type="button" onClick={reset}>
@@ -173,7 +176,9 @@ const Cards = (): React.JSX.Element => {
       </form>
 
       <section className={styles.section}>
-        <h3>Registrerte kort</h3>
+        <h3>
+          Registrerte kort <span className={styles.count}>({cards.length})</span>
+        </h3>
         {!cards.length && <p>Ingen kort er registrert ennå.</p>}
         {!!cards.length && (
           <div className={styles.tableWrap}>
