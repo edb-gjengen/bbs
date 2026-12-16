@@ -6,12 +6,13 @@ import { GQLError } from "../../components/GQLError";
 import styles from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
 import { StaffOnly } from "../../components/StaffOnly";
+import { useAllUsers } from "../../hooks/useFresh";
 import { useSort } from "../../hooks/useSort";
 import type { SortColumns } from "../../hooks/useSort";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import { AllUsersDocument, CardsPageDocument, DeleteCardDocument, RegisterCardDocument } from "../../types";
+import { CardsPageDocument, DeleteCardDocument, RegisterCardDocument } from "../../types";
 import type { CardsPageQuery } from "../../types";
 import { formatDate } from "../../utils/time";
 
@@ -28,8 +29,8 @@ const Cards = (): React.JSX.Element => {
   const { sort, sorted } = useSort(sortColumns);
   const { showToast } = useToast();
   const { config: scannerConfig } = useScanner();
-  const { data, loading, error } = useQuery(CardsPageDocument, { fetchPolicy: "cache-and-network" });
-  const { data: usersData } = useQuery(AllUsersDocument);
+  const { data, loading, error } = useQuery(CardsPageDocument);
+  const { users: allUsers } = useAllUsers();
   const [registerCard, { loading: saving }] = useMutation(RegisterCardDocument, {
     refetchQueries: [CardsPageDocument],
   });
@@ -39,7 +40,7 @@ const Cards = (): React.JSX.Element => {
   const [label, setLabel] = useState("");
 
   const cards = data?.allCards || [];
-  const users = [...(usersData?.allUsers || [])].sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
+  const users = [...(allUsers ?? [])].sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
   const existingCard = uid ? cards.find((card) => card.uid === normalizeScan(uid)) : undefined;
 
   useScan(({ code, role }) => {

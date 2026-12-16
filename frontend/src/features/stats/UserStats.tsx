@@ -51,7 +51,7 @@ const UserStats = () => {
   const shown = found.slice(0, limit);
 
   return (
-    <StatsView loading={loading} error={error} empty={!buyers.length}>
+    <StatsView loading={loading && !data} error={error} empty={!buyers.length}>
       <h3>Hvem har kjøpt for mest?</h3>
       <SearchField label="Søk etter person" placeholder="Søk på navn" value={search} onChange={onSearch} />
       {shown.length ? (

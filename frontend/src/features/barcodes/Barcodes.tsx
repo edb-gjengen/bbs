@@ -26,7 +26,7 @@ const Barcodes = (): React.JSX.Element => {
   const { sort, sorted } = useSort(sortColumns);
   const { showToast } = useToast();
   const { config: scannerConfig } = useScanner();
-  const { data, loading, error, refetch } = useQuery(BarcodesPageDocument, { fetchPolicy: "cache-and-network" });
+  const { data, loading, error, refetch } = useQuery(BarcodesPageDocument);
   const [setProductBarcode, { loading: saving }] = useMutation(SetProductBarcodeDocument);
   const [barcode, setBarcode] = useState("");
   const [productId, setProductId] = useState("");

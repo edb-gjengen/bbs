@@ -27,7 +27,7 @@ const ProductStats = () => {
   const unsold = products.filter((product) => !product.userCounts.length);
 
   return (
-    <StatsView loading={loading} error={error} empty={!sold.length}>
+    <StatsView loading={loading && !data} error={error} empty={!sold.length}>
       <div className={styles.products}>
         {phone && sold.map(({ id, name, userCounts }) => <ProductBars key={id} name={name} userCounts={userCounts} />)}
         {!phone &&

@@ -12,7 +12,7 @@ const Stats = () => {
   const { data, loading, error } = useQuery(ProductStatsDocument, { variables: range });
 
   return (
-    <StatsView loading={loading} error={error} empty={!data?.productStats.length}>
+    <StatsView loading={loading && !data} error={error} empty={!data?.productStats.length}>
       <h2>Kjøp over tid</h2>
       <div className={clsx(styles.chart, styles.overview)}>
         <PurchasesOverTimeChart stats={data?.productStats || []} />

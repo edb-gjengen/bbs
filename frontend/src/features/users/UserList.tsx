@@ -1,4 +1,3 @@
-import { useQuery } from "@apollo/client/react";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -6,17 +5,17 @@ import styles from "./UserList.module.css";
 import { byLetter, fullName } from "./directory";
 import { GQLError } from "../../components/GQLError";
 import { SearchField } from "../../components/SearchField";
-import { AllUsersDocument } from "../../types";
+import { useAllUsers } from "../../hooks/useFresh";
 import { matchesSearch } from "../../utils/search";
 import { isOldTimer } from "../../utils/users";
 
 /** A directory, which is to look nothing like the cards where one chooses who buys or deposits. */
 const UserList = (): React.JSX.Element => {
-  const { data, loading, error } = useQuery(AllUsersDocument);
+  const { users, loading, error } = useAllUsers();
   const [showAll, setShowAll] = useState(false);
   const [search, setSearch] = useState("");
 
-  const everyone = data?.allUsers || [];
+  const everyone = users ?? [];
   const searching = search.trim() !== "";
   const oldTimers = everyone.filter((user) => isOldTimer(user)).length;
   const people = searching
@@ -38,7 +37,7 @@ const UserList = (): React.JSX.Element => {
 
       {loading && <div>Laster …</div>}
       {error && <GQLError error={error} />}
-      {data && (
+      {users && (
         <section>
           <h3>
             Alle som er registrert <span className={styles.count}>({everyone.length})</span>

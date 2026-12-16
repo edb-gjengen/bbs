@@ -12,7 +12,7 @@ const UserDetail = () => {
   const { userId } = useParams();
   const { data, loading, error } = useQuery(UserDetailDocument, { variables: { userId: userId || "" }, skip: !userId });
 
-  if (loading) return <div>Laster …</div>;
+  if (loading && !data) return <div>Laster …</div>;
 
   if (error) return <GQLError error={error} />;
 

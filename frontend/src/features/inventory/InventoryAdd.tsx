@@ -76,8 +76,8 @@ const InventoryAdd = () => {
     setChosenPackSize(null);
   };
 
-  if (loading) return <div>Laster …</div>;
-  if (error) return <GQLError error={error} />;
+  if (loading && !data) return <div>Laster …</div>;
+  if (error && !data) return <GQLError error={error} />;
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
