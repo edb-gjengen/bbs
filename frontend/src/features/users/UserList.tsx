@@ -28,8 +28,8 @@ const UserList = (): React.JSX.Element => {
       <h2>Folk</h2>
       <section className={styles.create}>
         <div>
-          <h3>Ny her?</h3>
-          <p>Opprett en person for å kunne sette inn penger og kjøpe drikke på saldo.</p>
+          <h3>Ny person?</h3>
+          <p>Opprett en profil, så kan vedkommende sette inn penger og kjøpe drikke på saldo.</p>
         </div>
         <Link to="/users/create" className={`btn-primary ${styles.createLink}`}>
           + Opprett ny person
