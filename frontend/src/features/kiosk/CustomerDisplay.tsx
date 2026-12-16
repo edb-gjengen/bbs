@@ -1,9 +1,9 @@
 import React, { useEffect } from "react";
 
+import { formatCurrency } from "../../utils/currency";
 import styles from "./CustomerDisplay.module.css";
 import type { DisplayState, PaidWith } from "./display";
 import { useDisplayState } from "./useDisplayChannel";
-import { formatCurrency } from "../../utils/currency";
 
 const kr = (value: number) => `${formatCurrency(value)} kr`;
 // The last lines of a long order; earlier ones are summed up in a note

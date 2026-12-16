@@ -3,10 +3,10 @@ import clsx from "clsx";
 import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+import { GQLError } from "../../components/GQLError";
 import { PeriodPicker } from "./PeriodPicker";
 import styles from "./Stats.module.css";
 import { usePeriod } from "./usePeriod";
-import { GQLError } from "../../components/GQLError";
 
 const navLinkStyles = ({ isActive }: { isActive: boolean }) => clsx(styles.navLink, { [styles.active]: isActive });
 

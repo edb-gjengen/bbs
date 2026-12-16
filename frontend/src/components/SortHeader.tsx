@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import React from "react";
 
-import styles from "./SortHeader.module.css";
 import type { Sort } from "../hooks/useSort";
+import styles from "./SortHeader.module.css";
 
 type SortHeaderProps = {
   sort: Sort;

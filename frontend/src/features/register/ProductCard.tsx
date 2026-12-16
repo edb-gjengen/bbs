@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import React, { MouseEventHandler } from "react";
 
-import styles from "./ProductCard.module.css";
 import { AllProductsQuery } from "../../types";
+import styles from "./ProductCard.module.css";
 
 type ProductCardProps = {
   product: AllProductsQuery["allProducts"][number];

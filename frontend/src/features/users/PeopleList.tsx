@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import React, { useEffect, useRef } from "react";
 
-import styles from "./PeopleList.module.css";
 import { isPhone } from "../../hooks/usePhone";
+import styles from "./PeopleList.module.css";
 
 type PeopleListProps = {
   /** Who is chosen, or "" */

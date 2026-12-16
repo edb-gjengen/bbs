@@ -1,11 +1,11 @@
 import clsx from "clsx";
 import React from "react";
 
-import styles from "./Deposit.module.css";
-import { useDeposit } from "./useDeposit";
 import { QUICK_AMOUNTS } from "../kiosk/deposit";
 import { PeopleList } from "../users/PeopleList";
 import { UserCard } from "../users/UserCard";
+import styles from "./Deposit.module.css";
+import { useDeposit } from "./useDeposit";
 
 const Deposit = (): React.JSX.Element => {
   const {

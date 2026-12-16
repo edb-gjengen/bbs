@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 
-import styles from "./ScannerSettings.module.css";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { DEFAULT_CONFIG, DEVICE_DEFAULTS, DeviceConfig, DriverKind, isSerialPortPicked } from "../../scanner/config";
@@ -8,6 +7,7 @@ import { DRIVER_INFO } from "../../scanner/drivers";
 import { pickWCopyReader } from "../../scanner/drivers/wcopy";
 import { describePort, pickSerialPort } from "../../scanner/drivers/webSerial";
 import { DriverStatus, SCAN_ROLES, Scan, ScanRole } from "../../scanner/types";
+import styles from "./ScannerSettings.module.css";
 
 const ROLE_LABELS: Record<ScanRole, { title: string; name: string; use: string }> = {
   barcode: { title: "Strekkodeleser", name: "strekkodeleseren", use: "Velger varer i kassa." },

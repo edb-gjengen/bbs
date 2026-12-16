@@ -2,6 +2,8 @@ import clsx from "clsx";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { Toast } from "../../components/Toast";
+import { formatCurrency } from "../../utils/currency";
 import styles from "./Kasse.module.css";
 import { PersonPicker } from "./PersonPicker";
 import { ProductTile } from "./ProductTile";
@@ -9,8 +11,6 @@ import { QUICK_AMOUNTS } from "./deposit";
 import { cashSuggestions } from "./payment";
 import { vippsLogo } from "./paymentLogos";
 import { EXTERNAL, fullName, useKasse } from "./useKasse";
-import { Toast } from "../../components/Toast";
-import { formatCurrency } from "../../utils/currency";
 
 const kr = (value: number) => `${formatCurrency(value)} kr`;
 

@@ -3,7 +3,6 @@ import clsx from "clsx";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import styles from "./Barcodes.module.css";
 import { GQLError } from "../../components/GQLError";
 import form from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
@@ -16,6 +15,7 @@ import { normalizeScan } from "../../scanner/normalize";
 import { BarcodesPageDocument, SetProductBarcodeDocument } from "../../types";
 import type { BarcodesPageQuery } from "../../types";
 import { djangoUrl } from "../../utils/api";
+import styles from "./Barcodes.module.css";
 
 const sortColumns: SortColumns<BarcodesPageQuery["allProducts"][number]> = {
   name: (product) => product.name,

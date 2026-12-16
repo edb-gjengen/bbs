@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import React from "react";
 
-import styles from "./Toast.module.css";
 import { useToast } from "../hooks/useToast";
+import styles from "./Toast.module.css";
 
 type ToastProps = {
   /** Corner suits normal pages; the kasse keeps its buttons at the bottom free and uses top. */

@@ -2,8 +2,8 @@ import clsx from "clsx";
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
-import styles from "./Header.module.css";
 import { djangoUrl } from "../utils/api";
+import styles from "./Header.module.css";
 
 const ADMIN_URL = djangoUrl("/admin/");
 

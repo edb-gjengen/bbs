@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 
-import styles from "./Inventory.module.css";
 import { GQLError } from "../../components/GQLError";
 import { SortHeader } from "../../components/SortHeader";
 import { useSort } from "../../hooks/useSort";
@@ -11,6 +10,7 @@ import { formatCurrency } from "../../utils/currency";
 import { PeriodPicker } from "../stats/PeriodPicker";
 import { REPORT_PERIODS, isoDate } from "../stats/period";
 import { usePeriod } from "../stats/usePeriod";
+import styles from "./Inventory.module.css";
 
 /** Before anything was sold, for a report without a first day */
 const BEGINNING = "2000-01-01";

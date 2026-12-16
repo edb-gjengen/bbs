@@ -1,6 +1,7 @@
 import { parseISO, subDays } from "date-fns";
 import { Area, AreaChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 
+import { formatDate } from "../../utils/time";
 import { ChartTooltip } from "./ChartTooltip";
 import {
   axisLabelStyle,
@@ -13,7 +14,6 @@ import {
   otherColor,
 } from "./chartTheme";
 import { dateTicks } from "./dateTicks";
-import { formatDate } from "../../utils/time";
 
 type ProductOrderStat = {
   productName: string;

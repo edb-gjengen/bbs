@@ -1,6 +1,6 @@
-import { BEEP, FIND_CARD, buildFrame, parseResponse, uidFromFindCard } from "./wcopyProtocol.ts";
 import type { WCopyDeviceConfig } from "../config.ts";
 import type { Driver, DriverStatus } from "../types.ts";
+import { BEEP, FIND_CARD, buildFrame, parseResponse, uidFromFindCard } from "./wcopyProtocol.ts";
 
 /*
  * WebHID isn't in TypeScript's DOM library yet; just what is used here.

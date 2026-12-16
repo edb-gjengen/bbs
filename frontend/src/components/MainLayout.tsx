@@ -1,11 +1,11 @@
 import React from "react";
 import { Outlet } from "react-router-dom";
 
+import styles from "../App.module.css";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { Toast } from "./Toast";
 import { Wireframe } from "./Wireframe";
-import styles from "../App.module.css";
 
 /** The normal pages: menu bar, background grid and footer. */
 export const MainLayout = (): React.JSX.Element => (

@@ -1,12 +1,12 @@
 import { useQuery } from "@apollo/client/react";
 import { useParams } from "react-router-dom";
 
-import styles from "./UserDetail.module.css";
 import { GQLError } from "../../components/GQLError";
 import { SchemaUser as User, UserDetailDocument, SchemaUserProfile as UserProfile } from "../../types";
 import { formatDate, formatMonth } from "../../utils/time";
 import { PurchasesOverTimeChart } from "../stats/PurchasesOverTimeChart";
 import { NoPurchases } from "../stats/StatsView";
+import styles from "./UserDetail.module.css";
 
 const UserDetail = () => {
   const { userId } = useParams();

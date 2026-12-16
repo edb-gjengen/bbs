@@ -1,10 +1,6 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
-import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit";
-import { IDLE } from "./display";
-import type { DisplayBuyer, DisplayState } from "./display";
-import { useDisplayPublisher } from "./useDisplayChannel";
 import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
 import { useAllProducts, useAllUsers } from "../../hooks/useFresh";
 import { useRequestId } from "../../hooks/useRequestId";
@@ -17,6 +13,10 @@ import type { AllUsersQuery, PaymentMethod } from "../../types";
 import { addBong, addLine, priceOrder, removeBong, removeLine } from "../../utils/order";
 import { activeUserFilter, isOldTimer } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
+import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit";
+import { IDLE } from "./display";
+import type { DisplayBuyer, DisplayState } from "./display";
+import { useDisplayPublisher } from "./useDisplayChannel";
 
 export const EXTERNAL = "external";
 

@@ -1,13 +1,13 @@
 import clsx from "clsx";
 import React from "react";
 
-import { ProductCard } from "./ProductCard";
-import styles from "./Register.module.css";
-import { useRegister } from "./useRegister";
 import { SearchField } from "../../components/SearchField";
 import { AllProductsQuery, OrderLineInput } from "../../types";
 import { PeopleList } from "../users/PeopleList";
 import { UserCard } from "../users/UserCard";
+import { ProductCard } from "./ProductCard";
+import styles from "./Register.module.css";
+import { useRegister } from "./useRegister";
 
 const USER_EXTERNAL = "external";
 

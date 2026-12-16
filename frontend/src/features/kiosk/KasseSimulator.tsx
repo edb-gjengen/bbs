@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import styles from "./KasseSimulator.module.css";
 import { SIMULATED_SCAN } from "../../scanner/types";
 import type { ScanRole, SimulatedScanMessage } from "../../scanner/types";
+import styles from "./KasseSimulator.module.css";
 
 const KASSE = { width: 1024, height: 768 };
 const DISPLAY = { width: 800, height: 400 };

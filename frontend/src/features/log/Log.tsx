@@ -1,12 +1,12 @@
 import { useQuery } from "@apollo/client/react";
 import { useUrlSearchParams } from "use-url-search-params";
 
-import styles from "./Log.module.css";
 import { GQLError } from "../../components/GQLError";
 import { Pager } from "../../components/Pager";
 import { OrderListDocument, TransactionListDocument } from "../../types";
 import type { OrderListQuery, PaymentMethod } from "../../types";
 import { formatTime } from "../../utils/time";
+import styles from "./Log.module.css";
 
 const PAGE_SIZE = 10;
 

@@ -2,12 +2,12 @@ import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { useMutation, useQuery } from "@apollo/client/react";
 import React, { useState } from "react";
 
-import styles from "./UserCreate.module.css";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CreateUserDocument, ViewerDocument } from "../../types";
 import { djangoUrl } from "../../utils/api";
+import styles from "./UserCreate.module.css";
 
 const EMPTY = { firstName: "", lastName: "", email: "", cardUid: "", cardLabel: "" };
 

@@ -1,8 +1,8 @@
+import type { DriverKind } from "../config.ts";
 import { keyboardWedgeDriver } from "./keyboardWedge.ts";
 import { wcopyDriver } from "./wcopy.ts";
 import { webSerialDriver } from "./webSerial.ts";
 import { webSocketDriver } from "./webSocket.ts";
-import type { DriverKind } from "../config.ts";
 
 /** Every way of connecting a reader, by the name used in ScannerConfig. */
 export const DRIVER_INFO: Record<DriverKind, { label: string; description: string }> = {

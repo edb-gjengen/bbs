@@ -1,9 +1,9 @@
 import clsx from "clsx";
 import React, { useState } from "react";
 
-import styles from "./PersonPicker.module.css";
 import type { AllUsersQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
+import styles from "./PersonPicker.module.css";
 
 type User = AllUsersQuery["allUsers"][number];
 

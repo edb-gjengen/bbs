@@ -1,11 +1,11 @@
 import { useQuery } from "@apollo/client/react";
 import React, { useEffect, useState } from "react";
 
+import { MenuDocument } from "../../types";
+import type { MenuQuery } from "../../types";
 import styles from "./Menu.module.css";
 import { ProductTypeIcon } from "./ProductTypeIcon";
 import { formatAlcohol, formatPrice, formatVolume, menuLayout, nameScale, sortMenu, splitColumns } from "./menu";
-import { MenuDocument } from "../../types";
-import type { MenuQuery } from "../../types";
 
 /** How often an open menu looks for new prices and sold-out products. */
 const REFRESH_MS = 60_000;

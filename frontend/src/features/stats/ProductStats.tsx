@@ -1,5 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 
+import { usePhone } from "../../hooks/usePhone";
+import { AllProductStatsDocument } from "../../types";
 import { ProductBars } from "./ProductBars";
 import { ProductPie } from "./ProductPie";
 import styles from "./Stats.module.css";
@@ -7,8 +9,6 @@ import { StatsView } from "./StatsView";
 import { pieSlices } from "./pieSlices";
 import type { UserCount } from "./pieSlices";
 import { usePeriod } from "./usePeriod";
-import { usePhone } from "../../hooks/usePhone";
-import { AllProductStatsDocument } from "../../types";
 
 const ProductStats = () => {
   const { period, range } = usePeriod();

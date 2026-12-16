@@ -1,7 +1,7 @@
 import React from "react";
 
-import styles from "./Footer.module.css";
 import Brick from "../assets/brick.svg?react";
+import styles from "./Footer.module.css";
 
 export const Footer = (): React.JSX.Element => {
   return (

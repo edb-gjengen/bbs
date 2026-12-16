@@ -1,7 +1,7 @@
 import React from "react";
 
-import styles from "./Pager.module.css";
 import { pageAt } from "../utils/pages";
+import styles from "./Pager.module.css";
 
 type PagerProps = {
   /** What is paged through, for screen readers */

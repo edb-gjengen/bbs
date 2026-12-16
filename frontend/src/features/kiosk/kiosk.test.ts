@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { addBong, addLine, bongCover, orderTotal, priceOrder, removeBong, removeLine } from "../../utils/order.ts";
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit.ts";
 import { IDLE, MIN_THANKS_MS, START, THANKS_MS, nextShown, thanksEnd } from "./display.ts";
 import type { DisplayBuyer, DisplayState } from "./display.ts";
 import { cashSuggestions } from "./payment.ts";
 import { hue, initials } from "./productLook.ts";
-import { addBong, addLine, bongCover, orderTotal, priceOrder, removeBong, removeLine } from "../../utils/order.ts";
 
 describe("order lines", () => {
   const products = [

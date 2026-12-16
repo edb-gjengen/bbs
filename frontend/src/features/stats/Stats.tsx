@@ -1,11 +1,11 @@
 import { useQuery } from "@apollo/client/react";
 import clsx from "clsx";
 
+import { ProductStatsDocument } from "../../types";
 import { PurchasesOverTimeChart } from "./PurchasesOverTimeChart";
 import styles from "./Stats.module.css";
 import { StatsView } from "./StatsView";
 import { usePeriod } from "./usePeriod";
-import { ProductStatsDocument } from "../../types";
 
 const Stats = () => {
   const { range } = usePeriod();

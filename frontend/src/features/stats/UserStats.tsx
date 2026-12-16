@@ -2,6 +2,9 @@ import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from "recharts";
 
+import { SearchField } from "../../components/SearchField";
+import { UserStatsDocument } from "../../types";
+import { matchesSearch } from "../../utils/search";
 import { ChartTooltip } from "./ChartTooltip";
 import styles from "./Stats.module.css";
 import { StatsView } from "./StatsView";
@@ -15,9 +18,6 @@ import {
   tooltipCursor,
 } from "./chartTheme";
 import { usePeriod } from "./usePeriod";
-import { SearchField } from "../../components/SearchField";
-import { UserStatsDocument } from "../../types";
-import { matchesSearch } from "../../utils/search";
 
 const PAGE_SIZE = 10;
 const BAR_HEIGHT = 44;

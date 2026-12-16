@@ -3,8 +3,6 @@ import clsx from "clsx";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import styles from "./Inventory.module.css";
-import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 import { GQLError } from "../../components/GQLError";
 import { LogoutButton } from "../../components/LogoutButton";
 import { useToast } from "../../hooks/useToast";
@@ -18,6 +16,8 @@ import type { LastPurchaseQuery } from "../../types";
 import { djangoUrl } from "../../utils/api";
 import { formatCurrency } from "../../utils/currency";
 import { formatDate } from "../../utils/time";
+import styles from "./Inventory.module.css";
+import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 
 const LOGIN_URL = djangoUrl("/accounts/login/?next=/inventory/add");
 

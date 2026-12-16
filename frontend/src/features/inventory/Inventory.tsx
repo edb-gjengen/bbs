@@ -2,8 +2,6 @@ import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import styles from "./Inventory.module.css";
-import { perPack } from "./purchase";
 import { GQLError } from "../../components/GQLError";
 import { Pager } from "../../components/Pager";
 import { SortHeader } from "../../components/SortHeader";
@@ -13,6 +11,8 @@ import { InventoryPageDocument } from "../../types";
 import type { InventoryPageQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { formatTime } from "../../utils/time";
+import styles from "./Inventory.module.css";
+import { perPack } from "./purchase";
 
 const PAGE_SIZE = 20;
 
