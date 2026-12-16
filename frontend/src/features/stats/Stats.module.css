@@ -62,6 +62,18 @@
   color: var(--text);
 }
 
+.periodPicker select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  margin-top: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgb(35, 15, 41);
+  color: var(--text);
+  font: inherit;
+}
+
 .statsNav {
   margin-bottom: 1rem;
 }

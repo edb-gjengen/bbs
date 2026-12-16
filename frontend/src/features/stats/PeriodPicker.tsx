@@ -1,8 +1,9 @@
+import clsx from "clsx";
 import React, { useState } from "react";
 
 import styles from "./Stats.module.css";
-import { PERIODS } from "./period";
-import type { DateRange, Period } from "./period";
+import { PERIODS, STATS_PERIODS } from "./period";
+import type { DateRange, Period, PeriodOptions } from "./period";
 import { usePeriod } from "./usePeriod";
 
 type OwnDatesProps = {
@@ -49,12 +50,28 @@ const OwnDates = ({ range, onChange }: OwnDatesProps): React.JSX.Element => {
   );
 };
 
-export const PeriodPicker = (): React.JSX.Element => {
-  const { period, range, setPeriod, setRange } = usePeriod();
+type PeriodPickerProps = {
+  /** The same as the page gives `usePeriod` */
+  options?: PeriodOptions;
+};
+
+export const PeriodPicker = ({ options = STATS_PERIODS }: PeriodPickerProps): React.JSX.Element => {
+  const { period, range, setPeriod, setRange } = usePeriod(options);
   return (
     <div className={styles.periodPicker}>
-      <div className={styles.periods} role="group" aria-label="Periode">
-        {(Object.keys(PERIODS) as Period[]).map((each) => (
+      {/* The buttons take three rows on a phone */}
+      <label className="phone-only">
+        Periode
+        <select value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
+          {options.choices.map((each) => (
+            <option key={each} value={each}>
+              {PERIODS[each]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className={clsx(styles.periods, "phone-hidden")} role="group" aria-label="Periode">
+        {options.choices.map((each) => (
           <button
             type="button"
             key={each}

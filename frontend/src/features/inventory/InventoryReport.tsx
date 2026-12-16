@@ -1,6 +1,4 @@
 import { useQuery } from "@apollo/client/react";
-import { format, subDays } from "date-fns";
-import React, { useState } from "react";
 
 import styles from "./Inventory.module.css";
 import { GQLError } from "../../components/GQLError";
@@ -10,9 +8,13 @@ import type { SortColumns } from "../../hooks/useSort";
 import { InventoryReportDocument } from "../../types";
 import type { InventoryReportQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
+import { PeriodPicker } from "../stats/PeriodPicker";
+import { REPORT_PERIODS, isoDate } from "../stats/period";
+import { usePeriod } from "../stats/usePeriod";
 
-const today = () => format(new Date(), "yyyy-MM-dd");
-const monthAgo = () => format(subDays(new Date(), 30), "yyyy-MM-dd");
+/** Before anything was sold, for a report without a first day */
+const BEGINNING = "2000-01-01";
+
 const timestampAt = (date: string, endOfDay = false) => `${date}T${endOfDay ? "23:59:59.999999" : "00:00:00"}`;
 
 const sortColumns: SortColumns<InventoryReportQuery["inventoryReport"]["products"][number]> = {
@@ -27,21 +29,20 @@ const Kr = () => <span className="phone-hidden"> kr</span>;
 
 const InventoryReport = () => {
   const { sort, sorted } = useSort(sortColumns);
-  const [startDate, setStartDate] = useState(monthAgo);
-  const [endDate, setEndDate] = useState(today);
-  const [appliedRange, setAppliedRange] = useState({ startDate: monthAgo(), endDate: today() });
-  const invalidRange = startDate > endDate;
-  const { data, loading, error } = useQuery(InventoryReportDocument, {
+  const { range } = usePeriod(REPORT_PERIODS);
+  const {
+    data: newData,
+    previousData,
+    loading,
+    error,
+  } = useQuery(InventoryReportDocument, {
     variables: {
-      startTime: timestampAt(appliedRange.startDate),
-      endTime: timestampAt(appliedRange.endDate, true),
+      startTime: timestampAt(range.start || BEGINNING),
+      endTime: timestampAt(range.end || isoDate(new Date()), true),
     },
   });
-
-  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!invalidRange) setAppliedRange({ startDate, endDate });
-  };
+  // The report before stays until the next one is here. Without it, the window would jump to the top.
+  const data = newData ?? previousData;
 
   if (error) return <GQLError error={error} />;
 
@@ -52,23 +53,10 @@ const InventoryReport = () => {
   return (
     <div>
       <h2>Varerapport</h2>
-      <form className={styles.summary} onSubmit={onSubmit}>
-        <label>
-          Fra
-          <input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <label>
-          Til
-          <input type="date" required value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-        </label>
-        <button type="submit" disabled={invalidRange}>
-          Oppdater
-        </button>
-      </form>
-      {invalidRange && <p className={styles.error}>Startdato må være før eller lik sluttdato.</p>}
-      {loading && <div>Laster …</div>}
+      <PeriodPicker options={REPORT_PERIODS} />
+      {loading && !report && <div>Laster …</div>}
       {report && (
-        <>
+        <div aria-busy={loading}>
           <p className="phone-only">Alle beløp er i kroner.</p>
           <section className={styles.report}>
             <h3>Beholdningsendring</h3>
@@ -246,7 +234,7 @@ const InventoryReport = () => {
               </table>
             </div>
           </section>
-        </>
+        </div>
       )}
     </div>
   );

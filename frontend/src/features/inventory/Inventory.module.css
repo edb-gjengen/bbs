@@ -111,10 +111,6 @@
   margin-top: 2rem;
 }
 
-.error {
-  color: var(--sun);
-}
-
 /* How many, after the sum or, on a phone, below it */
 @media (max-width: 640px) {
   .units {
