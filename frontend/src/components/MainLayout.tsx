@@ -1,7 +1,8 @@
 import React from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 
 import styles from "../App.module.css";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { Toast } from "./Toast";
@@ -12,9 +13,11 @@ export const MainLayout = (): React.JSX.Element => (
   <>
     <Header />
     <div className={styles.app}>
-      <React.Suspense fallback={<div>Laster …</div>}>
-        <Outlet />
-      </React.Suspense>
+      <ErrorBoundary path={useLocation().pathname}>
+        <React.Suspense fallback={<div>Laster …</div>}>
+          <Outlet />
+        </React.Suspense>
+      </ErrorBoundary>
       <Wireframe />
     </div>
     <Footer />
