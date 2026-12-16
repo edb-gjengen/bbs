@@ -1,12 +1,14 @@
-import { useMutation, useQuery } from "@apollo/client/react";
-import { useState } from "react";
+import { useMutation } from "@apollo/client/react";
+import { useEffect, useRef, useState } from "react";
 
 import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
+import { useAllProducts, useAllUsers } from "../../hooks/useFresh";
 import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
+import { useUpNext } from "../../hooks/useUpNext";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import { AllProductsDocument, AllUsersDocument, CreateOrderDocument, OrderLineInput } from "../../types";
+import { CreateOrderDocument, OrderLineInput } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { addLine, orderTotal } from "../../utils/order";
 import { matchesSearch } from "../../utils/search";
@@ -27,8 +29,7 @@ export const useRegister = () => {
   const lookupCard = useCardLookup();
   const { config: scannerConfig } = useScanner();
 
-  const { data, loading } = useQuery(AllProductsDocument);
-  const allProducts = data?.allProducts || [];
+  const { products: allProducts = [], loading } = useAllProducts();
   const foundProducts = allProducts.filter(
     (product) => (showAllProducts || product.active) && matchesSearch(product.name, productSearch),
   );
@@ -38,8 +39,7 @@ export const useRegister = () => {
     (product) => foundProducts.includes(product) || order.some((orderLine) => orderLine.productId === product.id),
   );
 
-  const { data: usersData, loading: usersLoading } = useQuery(AllUsersDocument);
-  const allUsers = usersData?.allUsers || [];
+  const { users: allUsers = [], loading: usersLoading } = useAllUsers();
   // A search is for everyone, also those hidden as inactive
   const foundUsers = allUsers.filter((user) =>
     userSearch.trim()
@@ -51,6 +51,12 @@ export const useRegister = () => {
   const externalFound = matchesSearch("Ekstern", userSearch);
 
   const [createOrderMutation, { loading: buying }] = useMutation(CreateOrderDocument);
+  const upNext = useUpNext();
+  // For a card lookup, which can take until after it has changed
+  const buyingNow = useRef(buying);
+  useEffect(() => {
+    buyingNow.current = buying;
+  }, [buying]);
 
   const clearSearches = () => {
     setUserSearch("");
@@ -64,11 +70,24 @@ export const useRegister = () => {
     requestId.renew();
   };
 
+  /** Starts over after a purchase, with what was scanned while it was being sent. */
+  const startNext = () => {
+    reset();
+    const { productIds, userId } = upNext.take();
+    setOrder(productIds.reduce(addLine, []));
+    if (userId) setSelectedUser(userId);
+  };
+
   const toggleSelectedUser = (userId: string) => {
-    setSelectedUser((currentUserId) => (currentUserId === userId ? "" : userId));
+    if (buying) upNext.setUser(userId);
+    else setSelectedUser((currentUserId) => (currentUserId === userId ? "" : userId));
   };
 
   const addToOrder = (productId: string) => {
+    if (buying) {
+      upNext.addProduct(productId);
+      return;
+    }
     // Updates from the current state, since several scans can arrive before the next render
     setOrder((currentOrder) => addLine(currentOrder, productId));
   };
@@ -106,6 +125,10 @@ export const useRegister = () => {
       );
       return;
     }
+    if (buyingNow.current) {
+      upNext.setUser(user.id);
+      return;
+    }
     setSelectedUser(user.id);
     showToast(`Hei, ${user.firstName}!`);
   });
@@ -126,7 +149,7 @@ export const useRegister = () => {
       });
     } catch (error) {
       console.error("Purchase failed", error);
-      showToast("Kunne ikke registrere kjøpet. Prøv igjen.", "danger");
+      showToast(`Kunne ikke registrere kjøpet. Prøv igjen.${upNext.drop()}`, "danger");
       return;
     }
     const { data } = res;
@@ -138,24 +161,27 @@ export const useRegister = () => {
         .join(", ");
       const who = !order.customer ? "Ekstern" : `${order.customer?.firstName} ${order.customer?.lastName}`;
       showToast(`${who} kjøpte: ${orderLines}`);
-      reset();
+      startNext();
       return;
     }
 
     if (createOrderResponse?.__typename === "AlreadyRegistered") {
       // What was sent now is something else. Starting over keeps what did go through from being registered again.
       showToast(createOrderResponse.message, "danger", ALREADY_REGISTERED_MS);
-      reset();
+      startNext();
       return;
     }
 
     if (createOrderResponse?.__typename === "FormErrors") {
-      showToast(createOrderResponse.message, "danger");
+      showToast(`${createOrderResponse.message}${upNext.drop()}`, "danger");
       return;
     }
 
     if (createOrderResponse?.__typename === "InsufficientFunds") {
-      showToast(`${createOrderResponse.message} Du mangler ${createOrderResponse.amountLacking},-`, "danger");
+      showToast(
+        `${createOrderResponse.message} Du mangler ${createOrderResponse.amountLacking},-${upNext.drop()}`,
+        "danger",
+      );
     }
   };
   return {
@@ -181,6 +207,8 @@ export const useRegister = () => {
     total,
     onSubmit,
     buying,
-    reset,
+    reset: () => {
+      if (!buying) reset();
+    },
   };
 };

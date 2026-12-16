@@ -1,26 +1,35 @@
-import { useMutation, useQuery } from "@apollo/client/react";
-import { useState } from "react";
+import { useMutation } from "@apollo/client/react";
+import { useEffect, useRef, useState } from "react";
 
 import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
+import { useAllUsers } from "../../hooks/useFresh";
 import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
+import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
-import { AllUsersDocument, CreateDepositDocument } from "../../types";
+import { CreateDepositDocument } from "../../types";
 import { useCardLookup } from "../cards/useCardLookup";
 
 export const useDeposit = () => {
-  const { data, loading } = useQuery(AllUsersDocument);
+  const { users = [], loading } = useAllUsers();
   const [createDeposit, { loading: depositing }] = useMutation(CreateDepositDocument);
   const [selectedUser, setSelectedUser] = useState("");
   const [amount, setAmount] = useState("");
   const [userQuery, setUserQuery] = useState("");
+  const upNext = useUpNext();
+  // For a card lookup, which can take until after it has changed
+  const depositingNow = useRef(depositing);
+  useEffect(() => {
+    depositingNow.current = depositing;
+  }, [depositing]);
   const toggleSelectedUser = (userId: string) => {
-    setSelectedUser((currentUserId) => (currentUserId === userId ? "" : userId));
+    if (depositing) upNext.setUser(userId);
+    else setSelectedUser((currentUserId) => (currentUserId === userId ? "" : userId));
   };
-  const filteredUsers = (data?.allUsers || []).filter((user) =>
+  const filteredUsers = users.filter((user) =>
     `${user.firstName.toLowerCase()} ${user.lastName.toLowerCase()}`.includes(userQuery.toLowerCase()),
   );
-  const selectedUserDetails = data?.allUsers.find((user) => user.id === selectedUser);
+  const selectedUserDetails = users.find((user) => user.id === selectedUser);
   const { showToast } = useToast();
   const requestId = useRequestId();
   const lookupCard = useCardLookup();
@@ -40,7 +49,8 @@ export const useDeposit = () => {
       showToast("Ukjent kort. Be en admin registrere det under Kort.", "danger");
       return;
     }
-    setSelectedUser(user.id);
+    if (depositingNow.current) upNext.setUser(user.id);
+    else setSelectedUser(user.id);
     // The reader may have typed the code into the name filter
     setUserQuery("");
   });
@@ -54,22 +64,23 @@ export const useDeposit = () => {
       res = await createDeposit({ variables });
     } catch (e) {
       console.error("Deposit failed", e);
-      showToast("Kunne ikke sette inn penger. Prøv igjen.", "danger");
+      showToast(`Kunne ikke sette inn penger. Prøv igjen.${upNext.drop()}`, "danger");
       return;
     }
+    const next = upNext.take();
 
     if (res.data?.createDeposit?.__typename === "CreateDepositSuccess") {
       const { transaction } = res.data.createDeposit;
       showToast(
         `${transaction.user.firstName} har satt inn ${transaction.amount}. Ny saldo er ${transaction.user.profile?.balance}.`,
       );
-      reset();
+      reset(next.userId);
       return;
     }
     if (res.data?.createDeposit?.__typename === "AlreadyRegistered") {
       // What was sent now is something else. Starting over keeps what did go through from being registered again.
       showToast(res.data.createDeposit.message, "danger", ALREADY_REGISTERED_MS);
-      reset();
+      reset(next.userId);
       return;
     }
     if (res.data?.createDeposit?.__typename === "FormErrors") {
@@ -83,8 +94,8 @@ export const useDeposit = () => {
       );
     }
   };
-  const reset = () => {
-    setSelectedUser("");
+  const reset = (nextUser = "") => {
+    setSelectedUser(nextUser);
     setAmount("");
     setUserQuery("");
     requestId.renew();
@@ -100,7 +111,9 @@ export const useDeposit = () => {
     setUserQuery,
     filteredUsers,
     selectedUserDetails,
-    reset,
+    reset: () => {
+      if (!depositing) reset();
+    },
     onSubmit,
     depositing,
   };

@@ -1,23 +1,18 @@
 import { useMutation, useQuery } from "@apollo/client/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit";
 import { IDLE } from "./display";
 import type { DisplayBuyer, DisplayState } from "./display";
 import { useDisplayPublisher } from "./useDisplayChannel";
 import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
+import { useAllProducts, useAllUsers } from "../../hooks/useFresh";
 import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
+import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import {
-  AllProductsDocument,
-  AllUsersDocument,
-  CreateDepositDocument,
-  CreateOrderDocument,
-  KasseSettingsDocument,
-  OrderLineInput,
-} from "../../types";
+import { CreateDepositDocument, CreateOrderDocument, KasseSettingsDocument, OrderLineInput } from "../../types";
 import type { AllUsersQuery, PaymentMethod } from "../../types";
 import { addBong, addLine, priceOrder, removeBong, removeLine } from "../../utils/order";
 import { activeUserFilter, isOldTimer } from "../../utils/users";
@@ -34,6 +29,8 @@ const SOLD_WITH: Record<PaymentMethod, string> = {
 // Until the server says otherwise; matches the backend's default
 const FALLBACK_SALDO_MAX = 1000;
 const FALLBACK_BONG_VALUE = 50;
+/** How often the kasse, which stays open all evening, looks for new prices, people and settings. */
+const REFRESH_MS = 60_000;
 
 /** Paid at the bar rather than from the balance: confirmed by hand once the money is there. */
 export type PaidOnTheSpot = "KONTANT" | "VIPPS";
@@ -66,19 +63,30 @@ export const useKasse = () => {
   const [paying, setPaying] = useState<PaidOnTheSpot | null>(null);
   const [received, setReceived] = useState<number | null>(null);
 
-  const { data: usersData, loading: usersLoading } = useQuery(AllUsersDocument);
-  const { data: productsData, loading: productsLoading } = useQuery(AllProductsDocument);
-  // The bong value is changed in the Django admin; a minute later the open kasse has it too
-  const { data: settingsData } = useQuery(KasseSettingsDocument, { pollInterval: 60_000 });
+  // What is being paid was said out loud, so it isn't the time for new prices
+  const pollInterval = paying ? 0 : REFRESH_MS;
+  const { users: allUsers = [], loading: usersLoading } = useAllUsers({ pollInterval });
+  const { products: allProducts = [], loading: productsLoading } = useAllProducts({ pollInterval });
+  const { data: newSettings, previousData: previousSettings } = useQuery(KasseSettingsDocument, { pollInterval });
+  const settings = newSettings ?? previousSettings;
   const orderRequestId = useRequestId();
   const depositRequestId = useRequestId();
   const [createOrder, { loading: buying }] = useMutation(CreateOrderDocument);
   const [createDeposit, { loading: depositing }] = useMutation(CreateDepositDocument);
 
-  const allUsers = usersData?.allUsers ?? [];
-  const allProducts = productsData?.allProducts ?? [];
-  const saldoMax = settingsData?.saldoMax ?? FALLBACK_SALDO_MAX;
-  const bongValue = settingsData?.bongValue ?? FALLBACK_BONG_VALUE;
+  const saldoMax = settings?.saldoMax ?? FALLBACK_SALDO_MAX;
+  const bongValue = settings?.bongValue ?? FALLBACK_BONG_VALUE;
+
+  const upNext = useUpNext();
+  const sending = buying || depositing;
+  /** A dialog asks about this buyer and this amount, so neither may change under it. */
+  const asking = paying !== null || lacking !== null || confirmingDeposit;
+  // For a card lookup, which can take until after one of them has changed
+  const now = useRef({ sending, asking });
+  useEffect(() => {
+    now.current = { sending, asking };
+  }, [sending, asking]);
+  const lookups = useRef(0);
 
   const isExternal = selectedUser === EXTERNAL;
   const buyer = allUsers.find((user) => user.id === selectedUser);
@@ -124,21 +132,36 @@ export const useKasse = () => {
     orderRequestId.renew();
   };
 
+  /** Starts over after a sale, with what was scanned while it was being sent. */
+  const startNextSale = () => {
+    resetSale();
+    const { productIds, userId } = upNext.take();
+    setOrder(productIds.reduce(addLine, []));
+    if (userId) setSelectedUser(userId);
+  };
+
   const switchTab = (next: KasseTab) => {
     setTab(next);
     setReturnToSale(false);
     if (next === "deposit" && isExternal) setSelectedUser("");
   };
 
-  const chooseUser = (userId: string) => setSelectedUser(userId);
-  const clearUser = () => setSelectedUser("");
-  const addProduct = (productId: string) => setOrder((current) => addLine(current, productId));
-  const removeProduct = (productId: string) => setOrder((current) => removeLine(current, productId));
-  const addBongTo = (productId: string) => setOrder((current) => addBong(current, productId));
-  const removeBongFrom = (productId: string) => setOrder((current) => removeBong(current, productId));
+  const chooseUser = (userId: string) => (sending ? upNext.setUser(userId) : setSelectedUser(userId));
+  const addProduct = (productId: string) =>
+    buying ? upNext.addProduct(productId) : setOrder((current) => addLine(current, productId));
+  /** For what changes the sale or deposit itself, which is too late while it is being sent. */
+  const unlessSending =
+    <Args extends unknown[]>(change: (...args: Args) => void) =>
+    (...args: Args) => {
+      if (!sending) change(...args);
+    };
+  const clearUser = unlessSending(() => setSelectedUser(""));
+  const removeProduct = unlessSending((productId: string) => setOrder((current) => removeLine(current, productId)));
+  const addBongTo = unlessSending((productId: string) => setOrder((current) => addBong(current, productId)));
+  const removeBongFrom = unlessSending((productId: string) => setOrder((current) => removeBong(current, productId)));
 
   const readyToSell = () => {
-    if (!selectedUser) {
+    if (!buyer && !isExternal) {
       showToast("Velg hvem som kjøper, eller Ekstern.", "danger");
       return false;
     }
@@ -189,10 +212,12 @@ export const useKasse = () => {
       response = result.data?.createOrder;
     } catch (error) {
       console.error("Purchase failed", error);
-      showToast("Kunne ikke registrere kjøpet. Prøv igjen.", "danger");
+      showToast(`Kunne ikke registrere kjøpet. Prøv igjen.${upNext.drop()}`, "danger");
       return;
     }
     if (response?.__typename === "InsufficientFunds") {
+      const dropped = upNext.drop();
+      if (dropped) showToast(dropped.trim(), "danger");
       setLacking(response.amountLacking);
       return;
     }
@@ -200,12 +225,12 @@ export const useKasse = () => {
       // What was sent now is something else. Starting over keeps what did go through from being registered again.
       showToast(response.message, "danger", ALREADY_REGISTERED_MS);
       cancelPayment();
-      resetSale();
+      startNextSale();
       return;
     }
     if (response?.__typename === "FormErrors") {
       cancelPayment();
-      showToast(response.message, "danger");
+      showToast(`${response.message}${upNext.drop()}`, "danger");
       return;
     }
     if (response?.__typename === "CreateOrderSuccess") {
@@ -221,7 +246,7 @@ export const useKasse = () => {
       const who = isExternal ? "Ekstern" : buyer ? fullName(buyer) : "kunden";
       showToast(`Solgt til ${who}${SOLD_WITH[paymentMethod]}.`);
       cancelPayment();
-      resetSale();
+      startNextSale();
     }
   };
 
@@ -233,8 +258,9 @@ export const useKasse = () => {
     setLacking(null);
   };
 
-  const typeDigit = (digit: string) => setAmount((current) => appendDigit(current, digit));
-  const eraseDigit = () => setAmount((current) => current.slice(0, -1));
+  const typeAmount = unlessSending(setAmount);
+  const typeDigit = (digit: string) => typeAmount((current) => appendDigit(current, digit));
+  const eraseDigit = () => typeAmount((current) => current.slice(0, -1));
 
   const requestDeposit = () => {
     if (!buyer) {
@@ -259,9 +285,10 @@ export const useKasse = () => {
       response = result.data?.createDeposit;
     } catch (error) {
       console.error("Deposit failed", error);
-      showToast("Kunne ikke sette inn penger. Prøv igjen.", "danger");
+      showToast(`Kunne ikke sette inn penger. Prøv igjen.${upNext.drop()}`, "danger");
       return;
     }
+    const next = upNext.take();
     if (response?.__typename === "AlreadyRegistered") {
       // What was sent now is something else. Starting over keeps what did go through from being registered again.
       showToast(response.message, "danger", ALREADY_REGISTERED_MS);
@@ -288,13 +315,17 @@ export const useKasse = () => {
         setReturnToSale(false);
       } else {
         showToast(`Satt inn ${depositAmount} kr for ${fullName(buyer)}.`);
-        setSelectedUser("");
+        setSelectedUser(next.userId ?? "");
       }
     }
   };
 
   /** A barcode adds a product (switching to the sale), a card picks the person. */
   useScan(async ({ code, role }) => {
+    if (asking && !sending) {
+      showToast("Fullfør eller avbryt først, og skann igjen.", "danger");
+      return;
+    }
     if (role !== "nfc") {
       const barcode = normalizeScan(code);
       const product = allProducts.find((product) => product.barcode && product.barcode === barcode);
@@ -308,6 +339,7 @@ export const useKasse = () => {
         return;
       }
     }
+    const lookup = ++lookups.current;
     let user;
     try {
       user = await lookupCard(code);
@@ -320,7 +352,11 @@ export const useKasse = () => {
       showToast(role === "nfc" ? "Ukjent kort." : `Ukjent kort eller strekkode: ${code}`, "danger");
       return;
     }
-    setSelectedUser(user.id);
+    // Another card has been scanned since
+    if (lookup !== lookups.current) return;
+    if (now.current.sending) upNext.setUser(user.id);
+    else if (now.current.asking) showToast("Fullfør eller avbryt først, og skann igjen.", "danger");
+    else setSelectedUser(user.id);
   });
 
   return {
@@ -350,7 +386,7 @@ export const useKasse = () => {
     removeProduct,
     addBong: addBongTo,
     removeBong: removeBongFrom,
-    resetSale,
+    resetSale: unlessSending(resetSale),
     checkout,
     buying,
     paying,
@@ -363,7 +399,7 @@ export const useKasse = () => {
     startTopUp,
     amount,
     depositAmount,
-    setAmount,
+    setAmount: typeAmount,
     typeDigit,
     eraseDigit,
     room: depositRoom(balance, saldoMax),
