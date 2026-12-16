@@ -2,8 +2,8 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
-import styles from "./Cards.module.css";
 import { GQLError } from "../../components/GQLError";
+import styles from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
 import { StaffOnly } from "../../components/StaffOnly";
 import { useSort } from "../../hooks/useSort";
@@ -118,7 +118,7 @@ const Cards = (): React.JSX.Element => {
             Kort-ID
             <input
               required
-              className={styles.uid}
+              className={styles.code}
               value={uid}
               onChange={(event) => setUid(event.target.value)}
               placeholder={readerOff ? "Skriv inn" : "Skann eller skriv inn"}
@@ -129,7 +129,7 @@ const Cards = (): React.JSX.Element => {
           <div id="card-status" className={styles.status} aria-live="polite">
             {existingCard ? (
               <>
-                <span className={styles.taken}>
+                <span className={styles.notice}>
                   Kortet er allerede registrert på <strong>{fullName(existingCard.user)}</strong>.
                 </span>
                 <button type="button" onClick={() => onDelete(existingCard)}>

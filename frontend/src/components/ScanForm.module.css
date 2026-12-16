@@ -1,3 +1,4 @@
+/* The pages that connect what is scanned to something: Kort and Strekkoder */
 .page {
   max-width: 64rem;
 }
@@ -60,7 +61,7 @@
   font-family: inherit;
 }
 
-.register .uid {
+.register .code {
   font-size: 1.4rem;
 }
 
@@ -76,7 +77,7 @@
   text-shadow: none;
 }
 
-.taken {
+.notice {
   color: var(--sun-end);
 }
 

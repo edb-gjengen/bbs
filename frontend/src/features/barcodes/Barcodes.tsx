@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 
 import styles from "./Barcodes.module.css";
 import { GQLError } from "../../components/GQLError";
+import form from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
 import { StaffOnly } from "../../components/StaffOnly";
 import { useSort } from "../../hooks/useSort";
@@ -80,7 +81,7 @@ const Barcodes = (): React.JSX.Element => {
 
   const onLink = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!chosen) return;
+    if (!chosen || !code) return;
     const moving = owner && owner.id !== chosen.id;
     if (moving && !window.confirm(`Strekkoden hører til ${owner.name}. Flytte den til ${chosen.name}?`)) return;
     if (await save(chosen.id, code, !!moving)) {
@@ -96,53 +97,65 @@ const Barcodes = (): React.JSX.Element => {
     }
   };
 
+  const readerOff = scannerConfig.devices.barcode.driver === "off";
+
   return (
-    <div>
+    <div className={form.page}>
       <h2>Strekkoder</h2>
-      <p>
-        Skann en vare for å se hvilken vare strekkoden hører til, koble den til en vare, eller opprett en ny vare med
-        den. <Link to="/scanners">Skanneroppsett</Link>
+      <p className={form.intro}>
+        Koble strekkoden på en vare til varen i BBS, så kan den skannes i kassa. Skann en vare for å se hva strekkoden
+        hører til.
       </p>
 
-      <section className={styles.scanBox} aria-live="polite">
-        {!code && (
-          <p className={styles.muted}>
-            {scannerConfig.devices.barcode.driver === "off"
-              ? "Strekkodeleseren er slått av i skanneroppsettet. Skriv inn strekkoden under."
-              : "Skann en vare …"}
-          </p>
-        )}
-        {code && (
-          <p>
-            Strekkode <code className={styles.code}>{code}</code>
-          </p>
-        )}
-        {owner && (
-          <>
-            <p>
-              Hører til <strong>{owner.name}</strong>.
-            </p>
-            <button type="button" className={styles.scanAction} onClick={() => onRemove(owner)}>
-              Fjern strekkoden
-            </button>
-          </>
-        )}
-        {code && !owner && <p className={styles.unknown}>Ingen vare har denne strekkoden ennå.</p>}
-      </section>
-
-      <form className={styles.form} onSubmit={onLink}>
-        <label>
-          Strekkode
-          <input
-            required
-            value={barcode}
-            onChange={(event) => setBarcode(event.target.value)}
-            placeholder="Skann, eller skriv inn"
-            autoComplete="off"
-            inputMode="numeric"
-          />
-        </label>
-        <label>
+      <form className={form.register} onSubmit={onLink}>
+        <header>
+          <h3>Koble til en strekkode</h3>
+          <Link to="/scanners">Skanneroppsett</Link>
+        </header>
+        <div className={form.wide}>
+          <label>
+            Strekkode
+            <input
+              required
+              className={form.code}
+              value={barcode}
+              onChange={(event) => setBarcode(event.target.value)}
+              placeholder={readerOff ? "Skriv inn" : "Skann eller skriv inn"}
+              autoComplete="off"
+              inputMode="numeric"
+              aria-describedby="barcode-status"
+            />
+          </label>
+          <div id="barcode-status" className={form.status} aria-live="polite">
+            {owner ? (
+              <>
+                <span>
+                  Hører til <strong>{owner.name}</strong>.
+                </span>
+                <button type="button" onClick={() => onRemove(owner)}>
+                  Fjern strekkoden
+                </button>
+              </>
+            ) : code ? (
+              <>
+                <span className={form.notice}>Ingen vare har denne strekkoden ennå.</span>
+                <a
+                  className={styles.buttonLink}
+                  href={djangoUrl(`/admin/bbs/product/add/?barcode=${encodeURIComponent(code)}`)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Opprett ny vare med strekkoden
+                </a>
+              </>
+            ) : readerOff ? (
+              "Strekkodeleseren er slått av i skanneroppsettet."
+            ) : (
+              "Skann en vare, så fylles strekkoden ut av seg selv."
+            )}
+          </div>
+        </div>
+        <label className={form.wide}>
           {owner ? "Flytt til vare" : "Vare"}
           <select required value={productId} onChange={(event) => setProductId(event.target.value)}>
             <option value="">Velg vare</option>
@@ -158,32 +171,22 @@ const Barcodes = (): React.JSX.Element => {
             <small className={styles.muted}>Strekkoden {chosen.barcode} byttes ut.</small>
           )}
         </label>
-        <div className={styles.actions}>
-          <button type="submit" className="primary" disabled={saving || !code || !chosen}>
+        <div className={form.actions}>
+          <button type="submit" className={`primary ${form.submit}`} disabled={saving}>
             {owner ? "Flytt strekkoden" : "Koble til vare"}
           </button>
-          {code && !owner && (
-            <a
-              className={styles.buttonLink}
-              href={djangoUrl(`/admin/bbs/product/add/?barcode=${encodeURIComponent(code)}`)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Opprett ny vare med strekkoden
-            </a>
-          )}
           <button type="button" onClick={reset}>
             Start på nytt
           </button>
         </div>
       </form>
 
-      <section className={styles.section}>
+      <section className={form.section}>
         <h3>Varer</h3>
         <p className={styles.muted}>
           {products.filter((product) => !product.barcode).length} av {products.length} varer mangler strekkode.
         </p>
-        <div className={styles.tableWrap}>
+        <div className={form.tableWrap}>
           <table>
             <thead>
               <tr>
