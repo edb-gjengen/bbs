@@ -7,7 +7,12 @@ import styles from "./Inventory.module.css";
 import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 import { GQLError } from "../../components/GQLError";
 import { useToast } from "../../hooks/useToast";
-import { CreateInventoryTransactionDocument, InventoryProductsDocument, LastPurchaseDocument } from "../../types";
+import {
+  CreateInventoryTransactionDocument,
+  InventoryProductsDocument,
+  LastPurchaseDocument,
+  ViewerDocument,
+} from "../../types";
 import type { LastPurchaseQuery } from "../../types";
 import { djangoUrl } from "../../utils/api";
 import { formatCurrency } from "../../utils/currency";
@@ -42,6 +47,8 @@ const InventoryAdd = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { data, loading, error } = useQuery(InventoryProductsDocument);
+  const { data: viewerData } = useQuery(ViewerDocument);
+  const viewer = viewerData?.viewer;
   const [createInventoryTransaction, { loading: saving }] = useMutation(CreateInventoryTransactionDocument);
   const [productId, setProductId] = useState("");
   const [amount, setAmount] = useState("");
@@ -107,9 +114,19 @@ const InventoryAdd = () => {
   return (
     <div>
       <h2>Registrer varetransaksjon</h2>
-      <p>
-        Du må være innlogget for å registrere varer. <a href={LOGIN_URL}>Logg inn</a>.
-      </p>
+      {viewer && (
+        <p>
+          {viewer.isAuthenticated ? (
+            <>
+              Du er logget inn som <strong>{viewer.username}</strong>.
+            </>
+          ) : (
+            <>
+              Du må være innlogget for å registrere varer. <a href={LOGIN_URL}>Logg inn</a>.
+            </>
+          )}
+        </p>
+      )}
       <form className={styles.form} onSubmit={onSubmit}>
         <label>
           Vare
