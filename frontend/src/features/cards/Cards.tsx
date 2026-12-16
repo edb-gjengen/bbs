@@ -111,7 +111,9 @@ const Cards = (): React.JSX.Element => {
       <form className={styles.register} onSubmit={onSubmit}>
         <header>
           <h3>Registrer et kort</h3>
-          <Link to="/scanners">Skanneroppsett</Link>
+          <Link className="tap-target" to="/scanners">
+            Skanneroppsett
+          </Link>
         </header>
         <div className={styles.wide}>
           <label>
@@ -204,7 +206,9 @@ const Cards = (): React.JSX.Element => {
                 {sorted(cards).map((card) => (
                   <tr key={card.id}>
                     <td>
-                      <Link to={`/user/${card.user.id}`}>{fullName(card.user)}</Link>
+                      <Link className="tap-target" to={`/user/${card.user.id}`}>
+                        {fullName(card.user)}
+                      </Link>
                       {card.label && <small className="phone-only">{card.label}</small>}
                     </td>
                     <td>

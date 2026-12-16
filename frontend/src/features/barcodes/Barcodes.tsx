@@ -110,7 +110,9 @@ const Barcodes = (): React.JSX.Element => {
       <form className={form.register} onSubmit={onLink}>
         <header>
           <h3>Koble til en strekkode</h3>
-          <Link to="/scanners">Skanneroppsett</Link>
+          <Link className="tap-target" to="/scanners">
+            Skanneroppsett
+          </Link>
         </header>
         <div className={form.wide}>
           <label>

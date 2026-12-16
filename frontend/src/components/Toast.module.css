@@ -79,6 +79,11 @@
     max-width: none;
   }
 
+  .close {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
   .toast:not(.visible, .top) {
     transform: translateY(-0.75rem);
   }

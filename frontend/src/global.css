@@ -189,6 +189,15 @@ td small {
   display: none;
 }
 @media (max-width: 640px) {
+  /* A link by itself, rather than in a sentence, as easy to hit as a button */
+  .tap-target {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  summary {
+    padding-block: 0.75rem;
+  }
   .phone-hidden.phone-hidden {
     display: none;
   }

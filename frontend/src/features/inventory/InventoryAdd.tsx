@@ -190,7 +190,9 @@ const InventoryAdd = () => {
           <button type="submit" className="primary" disabled={saving || !products.length}>
             {saving ? "Lagrer..." : "Registrer"}
           </button>
-          <Link to="/inventory">Avbryt</Link>
+          <Link className="tap-target" to="/inventory">
+            Avbryt
+          </Link>
         </div>
       </form>
       {!products.length && <p>Ingen varer å registrere.</p>}
