@@ -36,15 +36,8 @@ class ShopQueries:
 
     @strawberry.field(description="Between two days, both included. Without them, for all time.")
     def order_stats(self, start: date | None = None, end: date | None = None) -> OrderStats:
-        return OrderStats(
-            **{
-                period: [
-                    OrderStatsByTime(**stat)
-                    for stat in models.Order.objects.count_by_created_period(period, start, end).order_by("period")
-                ]
-                for period in ["yearly", "monthly", "daily", "hourly"]
-            }
-        )
+        periods = models.Order.objects.count_by_period(start, end)
+        return OrderStats(**{name: [OrderStatsByTime(**stat) for stat in stats] for name, stats in periods.items()})
 
     @strawberry.field(description="Between two days, both included. Without them, for all time.")
     def product_stats(self, start: date | None = None, end: date | None = None) -> list[ProductOrderStat]:
@@ -54,5 +47,5 @@ class ShopQueries:
                 product_name=stat["product_name"],
                 data=[Point(**p) for p in stat["data"]],
             )
-            for stat in order_lines.product_order_stats().as_series()
+            for stat in order_lines.product_order_stats()
         ]

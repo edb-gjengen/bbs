@@ -1,6 +1,7 @@
 import strawberry
 from django.core.exceptions import ObjectDoesNotExist
 from strawberry.extensions import MaxAliasesLimiter, MaxTokensLimiter, QueryDepthLimiter, SchemaExtension
+from strawberry_django.optimizer import DjangoOptimizerExtension
 
 from bbs.api.mutations.inventory import InventoryMutations
 from bbs.api.mutations.shop import ShopMutations
@@ -40,4 +41,10 @@ LIMITS = [
     lambda: MaxTokensLimiter(max_token_count=1000),
 ]
 
-schema = strawberry.Schema(query=Query, mutation=Mutation, extensions=[HandleNotFound, *LIMITS])
+schema = strawberry.Schema(
+    query=Query,
+    mutation=Mutation,
+    # The optimizer fetches what a list refers to in a few queries. Fields that are computed from other columns must
+    # say which, with `only`, or each row will fetch them again.
+    extensions=[DjangoOptimizerExtension, HandleNotFound, *LIMITS],
+)

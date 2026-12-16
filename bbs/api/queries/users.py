@@ -1,6 +1,6 @@
 import strawberry
+import strawberry_django
 from django.contrib.auth.models import User as DjangoUser
-from django.db.models import Prefetch
 from strawberry import ID, Info
 
 from bbs import models
@@ -10,11 +10,9 @@ from bbs.api.types.users import Card, User, Viewer
 
 @strawberry.type
 class UsersQueries:
-    @strawberry.field
+    @strawberry_django.field
     def all_users(self) -> list[User]:
-        # All the profiles in one query, however many people there are
-        profiles = Prefetch("profile", models.UserProfile.objects.with_last_purchase())
-        return DjangoUser.objects.filter(profile__isnull=False).prefetch_related(profiles)
+        return DjangoUser.objects.filter(profile__isnull=False)
 
     @strawberry.field
     def user(self, user_id: ID) -> User:

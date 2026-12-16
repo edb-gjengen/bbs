@@ -4,9 +4,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from django.contrib.auth.models import User as DjangoUser
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from bbs.models import Order, OrderLine, ProductType, UserProfile
+from bbs.models import InventoryTransaction, Order, OrderLine, Product, ProductType, Transaction, UserProfile
 
 ALL_USERS = "query { allUsers { id firstName lastName } }"
 USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName } }"
@@ -200,3 +203,81 @@ def test_the_frontends_queries_are_within_the_limits(db, gql_client):  # noqa: A
         result = gql_client.query(document.read_text(), assert_no_errors=False)
         # Without variables many of them fail, but not before the limits are checked
         assert not any(LIMIT_EXCEEDED.search(error["message"]) for error in result.errors or []), document
+
+
+def _sell_and_stock(number):
+    """A person, a product, and everything that can happen to them."""
+    person = DjangoUser.objects.create(username=f"buyer{number}", first_name=f"Person {number}", last_name="Nord")
+    UserProfile.objects.create(user=person, balance=100)
+    product = Product.objects.create(name=f"Vare {number}", sale_price_int=20, sale_price_ext=30, inventory_amount=3)
+    for amount, unit_price in ((2, 10 + number), (2, 20 + number)):
+        InventoryTransaction.objects.create(user=person, product=product, amount=amount, unit_price=unit_price)
+    order = Order.objects.create(customer=person, order_sum=20 * number)
+    OrderLine.objects.create(order=order, product=product, amount=number, unit_price=20)
+    Transaction.objects.create(user=person, amount=100)
+
+
+LIST_PAGES = [
+    "inventory/inventoryPage",
+    "log/orderList",
+    "log/transactionList",
+    "menu/menu",
+    "register/allProducts",
+    "register/allUsers",
+    "stats/allProductUserCounts",
+    "stats/userStats",
+]
+
+
+@pytest.mark.parametrize("page", LIST_PAGES)
+def test_a_longer_list_takes_no_more_queries(db, gql_client, page):  # noqa: ARG001
+    query = Path(f"frontend/src/features/{page}.graphql").read_text()
+    queries = []
+    for numbers in ((1,), (2, 3, 4)):
+        for number in numbers:
+            _sell_and_stock(number)
+        with CaptureQueriesContext(connection) as captured:
+            gql_client.query(query)
+        queries.append(len(captured))
+    assert queries[0] == queries[1]
+
+
+def test_each_row_of_a_list_has_its_own_numbers(db, gql_client):  # noqa: ARG001
+    for number in (1, 2):
+        _sell_and_stock(number)
+    Product.objects.create(name="Vare 3", sale_price_int=20, sale_price_ext=30)
+    UserProfile.objects.create(user=DjangoUser.objects.create(username="other", first_name="Other"))
+
+    data = gql_client.query("""{
+        allProducts { userCounts wholesaleUnitPrice wholesaleValue }
+        allUsers { firstName profile { orderSumTotal never: orderSumTotal(end: "2000-01-01") } }
+    }""").data
+
+    products = [
+        (each["userCounts"], Decimal(each["wholesaleUnitPrice"]), Decimal(each["wholesaleValue"]))
+        for each in data["allProducts"]
+    ]
+    assert products == [
+        ([{"name": "Person 1 N", "count": 1}], 21, 63),
+        ([{"name": "Person 2 N", "count": 2}], 22, 66),
+        ([], 0, 0),
+    ]
+    people = {each["firstName"]: each["profile"] for each in data["allUsers"]}
+    assert {name: Decimal(each["orderSumTotal"]) for name, each in people.items()} == {
+        "Person 1": 20,
+        "Person 2": 40,
+        "Other": 0,
+    }
+    assert {Decimal(each["never"]) for each in people.values()} == {0}
+
+
+def test_numbers_are_fetched_again_for_each_change(user, product, gql_client, client):
+    """Two purchases in one request: the second answer must not repeat the first one's price."""
+    client.force_login(user)
+    buy = """createInventoryTransaction(data: {productId: %s, amount: 1, unitPrice: "%s"}) {
+        ... on CreateInventoryTransactionSuccess { inventoryTransaction { product { wholesaleUnitPrice } } }
+    }"""
+    Product.objects.filter(pk=product.pk).update(inventory_amount=0)
+    data = gql_client.query(f"mutation {{ a: {buy % (product.pk, 7)} b: {buy % (product.pk, 9)} }}").data
+    prices = [Decimal(data[each]["inventoryTransaction"]["product"]["wholesaleUnitPrice"]) for each in "ab"]
+    assert prices == [7, 9]

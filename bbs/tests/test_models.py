@@ -118,30 +118,15 @@ def test_user_counts_keeps_namesakes_apart(user, product):
 # ============
 
 
-def test_count_by_created_period_yearly(order):  # noqa: ARG001
-    qs = list(Order.objects.count_by_created_period("yearly"))
-    assert len(qs) == 1
-    assert "period" in qs[0]
-
-
-def test_count_by_created_period_monthly(order):  # noqa: ARG001
-    qs = list(Order.objects.count_by_created_period("monthly"))
-    assert len(qs) == 1
-
-
-def test_count_by_created_period_daily(order):  # noqa: ARG001
-    qs = list(Order.objects.count_by_created_period("daily"))
-    assert len(qs) == 1
-
-
-def test_count_by_created_period_hourly(order):  # noqa: ARG001
-    qs = list(Order.objects.count_by_created_period("hourly"))
-    assert len(qs) == 1
-
-
-def test_count_by_created_period_invalid():
-    with pytest.raises(AssertionError):
-        Order.objects.count_by_created_period("weekly")
+def test_count_by_period_is_in_local_time(order):
+    # New Year's Day 2026, a Thursday, in Norway
+    Order.objects.filter(pk=order.pk).update(created=datetime(2025, 12, 31, 23, 30, tzinfo=UTC))
+    assert Order.objects.count_by_period() == {
+        "yearly": [{"period": 2026, "count": 1}],
+        "monthly": [{"period": 1, "count": 1}],
+        "daily": [{"period": 4, "count": 1}],
+        "hourly": [{"period": 0, "count": 1}],
+    }
 
 
 # Order
@@ -199,31 +184,17 @@ def test_orderline_str(order):
     assert str(ol) == f"{ol.amount} {ol.product} ({ol.unit_price} kr each)"
 
 
-def test_product_order_stats(order):  # noqa: ARG001
-    qs = list(OrderLine.objects.all().product_order_stats())
-    assert len(qs) == 1
-    assert qs[0]["product_name"] == "borg"
-    assert qs[0]["count"] == 1
-
-
-def test_as_series_single_product(order):  # noqa: ARG001
-    qs = OrderLine.objects.all().product_order_stats()
-    series = qs.as_series()
-    assert len(series) == 1
-    assert series[0]["product_name"] == "borg"
-    assert len(series[0]["data"]) == 1
-    assert "x" in series[0]["data"][0]
-    assert "y" in series[0]["data"][0]
-
-
-def test_as_series_multiple_products(user, product):
-    product2 = Product.objects.create(name="cola", sale_price_ext=20, sale_price_int=15)
-    o = Order.objects.create(customer=user, order_sum=55)
-    OrderLine.objects.create(order=o, product=product, amount=2, unit_price=30)
-    OrderLine.objects.create(order=o, product=product2, amount=1, unit_price=20)
-    qs = OrderLine.objects.all().product_order_stats()
-    series = qs.as_series()
-    assert {s["product_name"] for s in series} == {"borg", "cola"}
+def test_product_order_stats(user, product):
+    cola = Product.objects.create(name="cola", sale_price_ext=20, sale_price_int=15)
+    # Either side of midnight in Norway, and two on the same day
+    for hour, bought, amount in ((21, product, 2), (22, product, 3), (23, product, 4), (23, cola, 1)):
+        order = Order.objects.create(customer=user, order_sum=55)
+        Order.objects.filter(pk=order.pk).update(created=datetime(2026, 6, 1, hour, 30, tzinfo=UTC))
+        OrderLine.objects.create(order=order, product=bought, amount=amount, unit_price=30)
+    assert OrderLine.objects.product_order_stats() == [
+        {"product_name": "borg", "data": [{"x": "2026-06-01", "y": 2}, {"x": "2026-06-02", "y": 7}]},
+        {"product_name": "cola", "data": [{"x": "2026-06-02", "y": 1}]},
+    ]
 
 
 # Transaction

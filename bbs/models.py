@@ -1,23 +1,16 @@
 import hashlib  # noqa: EXE002
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from itertools import groupby
+from operator import itemgetter
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Count, F, Max, Sum
-from django.db.models.functions import (
-    Extract,
-    ExtractHour,
-    ExtractIsoWeekDay,
-    ExtractMonth,
-    ExtractYear,
-    TruncDay,
-    TruncMonth,
-)
+from django.db.models import Count, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from django_countries.fields import CountryField
 
@@ -88,6 +81,31 @@ class ProductType(models.TextChoices):
     SNUS = "snus", "Snus"
 
 
+def _unit_price_in_stock(in_stock: int, purchases) -> Decimal | int:
+    """What a unit in stock cost, from the amount and unit price of each purchase, oldest first. Not accurate."""
+    if in_stock <= 0 or not purchases:
+        return 0
+    units = 0
+    for amount, unit_price in purchases:
+        units += amount
+        if in_stock <= units:
+            return unit_price
+    return purchases[0][1]
+
+
+class ProductQuerySet(models.QuerySet):
+    def wholesale_unit_prices(self) -> dict[int, Decimal | int]:
+        """`wholesale_unit_price` of each product, by its ID, without a query for each."""
+        purchases = defaultdict(list)
+        rows = InventoryTransaction.objects.order_by("created").values_list("product_id", "amount", "unit_price")
+        for product_id, amount, unit_price in rows:
+            purchases[product_id].append((amount, unit_price))
+        return {
+            product_id: _unit_price_in_stock(in_stock, purchases[product_id])
+            for product_id, in_stock in self.values_list("pk", "inventory_amount")
+        }
+
+
 class Product(models.Model):
     name = models.CharField(max_length=64)
     sale_price_int = models.DecimalField(
@@ -132,25 +150,12 @@ class Product(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True, verbose_name="last updated")
 
+    objects = ProductQuerySet.as_manager()
+
     @property
     def wholesale_unit_price(self):
-        """
-        This is not accurate.
-        """
-        if self.inventory_amount <= 0:
-            return 0
-
-        unit_prices = self.transactions.order_by("created").values("amount", "unit_price")
-        sum_units = 0
-        for up in unit_prices:
-            sum_units += up["amount"]
-            if self.inventory_amount <= sum_units:
-                return up["unit_price"]
-
-        if len(unit_prices) > 0:
-            return unit_prices[0]["unit_price"]
-
-        return 0
+        purchases = self.transactions.order_by("created").values_list("amount", "unit_price")
+        return _unit_price_in_stock(self.inventory_amount, purchases)
 
     @property
     def wholesale_value(self):
@@ -170,12 +175,7 @@ class Product(models.Model):
         return self.image.url if self.image else ""
 
     def user_counts(self, start: date | None = None, end: date | None = None):
-        name_fields = ["order__customer__first_name", "order__customer__last_name"]
-        per_user = OrderLine.objects.filter(created_between(start, end, "order__created"), product=self)
-        # By person and not by name, which two people can share
-        per_user = per_user.values("order__customer_id", *name_fields).annotate(count=Sum("amount")).order_by("-count")
-
-        return _format_counts(per_user)
+        return OrderLine.objects.filter(product=self).user_counts(start, end).get(self.pk, [])
 
     def __str__(self):  # noqa: DJ012
         return self.name
@@ -197,25 +197,24 @@ class Product(models.Model):
 
 
 class OrderManager(models.Manager):
-    def count_by_created(self, extract_class: type[Extract], start: date | None = None, end: date | None = None):
-        period = extract_class("created")
-        return (
-            self.get_queryset()
-            .filter(created_between(start, end))
-            .annotate(period=period)
-            .values("period")
-            .annotate(count=Count("id"))
-        )
+    def count_by_period(self, start: date | None = None, end: date | None = None) -> dict[str, list[dict]]:
+        """
+        How many orders were made each year, month, weekday (Monday is 1) and hour.
 
-    def count_by_created_period(self, period: str, start: date | None = None, end: date | None = None):
+        Counted here and not in the database: SQLite calls Python for the local time of every row, which is slower.
+        """
+        created = self.get_queryset().filter(created_between(start, end)).values_list("created", flat=True)
+        times = [timezone.localtime(each) for each in created]
         periods = {
-            "yearly": ExtractYear,
-            "monthly": ExtractMonth,
-            "daily": ExtractIsoWeekDay,
-            "hourly": ExtractHour,
+            "yearly": Counter(each.year for each in times),
+            "monthly": Counter(each.month for each in times),
+            "daily": Counter(each.isoweekday() for each in times),
+            "hourly": Counter(each.hour for each in times),
         }
-        assert period in periods  # noqa: S101
-        return self.count_by_created(periods[period], start, end)
+        return {
+            name: [{"period": period, "count": counts[period]} for period in sorted(counts)]
+            for name, counts in periods.items()
+        }
 
 
 class BarSettings(models.Model):
@@ -277,12 +276,12 @@ class Order(models.Model):
     )
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
-    created = models.DateTimeField(auto_now_add=True)
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
 
     objects = OrderManager()
 
     def is_external(self):
-        return self.customer is None
+        return self.customer_id is None
 
     @transaction.atomic
     def undo(self):
@@ -301,23 +300,31 @@ class Order(models.Model):
 
 
 class OrderLineManager(models.QuerySet):
-    def product_order_stats(self):
-        return (
-            self.annotate(date=TruncDay("order__created"))
-            .values("date", product_name=F("product__name"))
+    def user_counts(self, start: date | None = None, end: date | None = None) -> dict[int, list[dict]]:
+        """How many units each person has bought, the most first, by the product's ID."""
+        name_fields = ["order__customer__first_name", "order__customer__last_name"]
+        per_user = (
+            self.filter(created_between(start, end, "order__created"))
+            # By person and not by name, which two people can share
+            .values("product_id", "order__customer_id", *name_fields)
             .annotate(count=Sum("amount"))
-            .order_by("date")
+            .order_by("product_id", "-count")
         )
+        by_product = groupby(per_user, key=itemgetter("product_id"))
+        return {product_id: _format_counts(rows) for product_id, rows in by_product}
 
-    def as_series(self):
-        datas = list(self)
-        datas.sort(key=lambda x: x["product_name"])
+    def product_order_stats(self) -> list[dict]:
+        """
+        How many units were sold each day, by product.
+
+        Added up here and not in the database: SQLite calls Python for the local date of every row, which is slower.
+        """
+        sold = defaultdict(Counter)
+        for name, created, amount in self.values_list("product__name", "order__created", "amount"):
+            sold[name][timezone.localdate(created)] += amount
         return [
-            {
-                "product_name": key,
-                "data": [{"x": item["date"].date().isoformat(), "y": item["count"]} for item in list(group)],
-            }
-            for key, group in groupby(datas, key=lambda x: x["product_name"])
+            {"product_name": name, "data": [{"x": day.isoformat(), "y": sold[name][day]} for day in sorted(sold[name])]}
+            for name in sorted(sold)
         ]
 
 
@@ -355,7 +362,7 @@ class Transaction(models.Model):
     amount = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="amount (kr)")
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
-    created = models.DateTimeField(auto_now_add=True)
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
 
     @transaction.atomic
     def undo(self):
@@ -396,7 +403,7 @@ class InventoryTransaction(models.Model):
         help_text="6 for a six-pack. Quantity and unit price are still for single units.",
     )
     comment = models.TextField(blank=True)
-    created = models.DateTimeField(auto_now_add=True)
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
 
     @property
     def price(self):
@@ -413,8 +420,10 @@ class InventoryTransaction(models.Model):
 
 
 class UserProfileQuerySet(models.QuerySet):
-    def with_last_purchase(self):
-        return self.annotate(last_order_created=Max("user__orders__created"))
+    def order_sums(self, start: date | None = None, end: date | None = None) -> dict[int, Decimal]:
+        """`order_sum_total` of those who have bought something, by the ID of the user."""
+        orders = Order.objects.filter(created_between(start, end), customer__isnull=False)
+        return dict(orders.values_list("customer_id").annotate(sum=Sum("order_sum")))
 
 
 class UserProfile(models.Model):
@@ -439,7 +448,7 @@ class UserProfile(models.Model):
         return self.user.orders.order_by("-created").first()
 
     def last_purchase_date(self) -> datetime:
-        # Lists of people have it from `with_last_purchase`, rather than a query for each person
+        # Lists of people have it from the API's `UserProfile`, rather than a query for each person
         if hasattr(self, "last_order_created"):
             created = self.last_order_created
         else:

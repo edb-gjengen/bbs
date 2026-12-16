@@ -4,9 +4,11 @@ from decimal import Decimal
 import strawberry
 import strawberry_django
 from django.contrib.auth.models import User as DjangoUser
-from strawberry import auto
+from django.db.models import Max
+from strawberry import Info, auto
 
 from bbs import models
+from bbs.api.rows import for_row
 from bbs.api.types.shop import Point, ProductOrderStat
 
 
@@ -22,11 +24,24 @@ class UserProfile:
     id: auto
     balance: auto
     image: auto
-    last_purchase_date: datetime
+    last_purchase_date: datetime = strawberry_django.field(
+        only=["user_id"], annotate={"last_order_created": Max("user__orders__created")}
+    )
 
-    @strawberry_django.field(description="What they have bought for in all, between two days if given, both included.")
-    def order_sum_total(self, root: models.UserProfile, start: date | None = None, end: date | None = None) -> Decimal:
-        return root.order_sum_total(start, end)
+    @strawberry_django.field(
+        only=["user_id"], description="What they have bought for in all, between two days if given, both included."
+    )
+    def order_sum_total(
+        self, root: models.UserProfile, info: Info, start: date | None = None, end: date | None = None
+    ) -> Decimal:
+        total = for_row(
+            info,
+            root.user_id,
+            ("order_sums", start, end),
+            of_all=lambda: models.UserProfile.objects.order_sums(start, end),
+            of_one=lambda: root.order_sum_total(start, end),
+        )
+        return total or Decimal(0)
 
     @strawberry.field()
     def top_months(self) -> list[TopMonth]:
@@ -42,7 +57,7 @@ class UserProfile:
                 product_name=stat["product_name"],
                 data=[Point(**p) for p in stat["data"]],
             )
-            for stat in self.product_order_stats().as_series()
+            for stat in self.product_order_stats()
         ]
 
 
