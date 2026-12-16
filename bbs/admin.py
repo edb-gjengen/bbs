@@ -16,8 +16,35 @@ from bbs.models import (
 )
 
 
+class KeepsSalesAdmin(admin.ModelAdmin):
+    """
+    For forms with numbers that sales and deposits change while somebody has the form open.
+
+    Saving the form leaves them as they are in the database, unless they were changed in the form itself.
+    """
+
+    changed_by_sales: tuple[str, ...] = ()
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name in self.changed_by_sales:
+            # The form remembers what it showed. Otherwise Django compares with what is in the database by now, and
+            # takes an old number for a change.
+            field.show_hidden_initial = True
+        return field
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            super().save_model(request, obj, form, change)
+            return
+        untouched = set(self.changed_by_sales) - set(form.changed_data)
+        fields = [field.name for field in self.opts.concrete_fields if not field.primary_key]
+        obj.save(update_fields=[name for name in fields if name not in untouched])
+
+
 @admin.register(Product)
-class ProductAdmin(admin.ModelAdmin):
+class ProductAdmin(KeepsSalesAdmin):
+    changed_by_sales = ("inventory_amount", "active")
     list_display = ["name", "product_type", "volume_liter", "country", "active", "inventory_amount", "barcode"]
     # Filled in for many products at a time, right in the list
     list_editable = ["product_type", "volume_liter"]
@@ -103,7 +130,9 @@ class InventoryTransactionAdmin(UndoOnDeleteAdmin):
             obj.product.adjust_inventory(obj.amount)
 
 
-admin.site.register(UserProfile)
+@admin.register(UserProfile)
+class UserProfileAdmin(KeepsSalesAdmin):
+    changed_by_sales = ("balance",)
 
 
 @admin.register(BarSettings)

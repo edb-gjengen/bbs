@@ -133,3 +133,51 @@ def test_people_and_products_with_a_history_are_kept(admin_client, user, product
 def test_a_person_without_a_history_can_be_deleted(admin_client, user):
     admin_client.post(f"/admin/auth/user/{user.pk}/delete/", {"post": "yes"})
     assert not UserProfile.objects.filter(user=user).exists()
+
+
+def open_form(admin_client, url):
+    """What the browser would send back if the form were saved as it is."""
+    form = admin_client.get(url).context["adminform"].form
+    fields = {}
+    for bound in form:
+        value = bound.value()
+        if value is not None and value is not False and not (hasattr(value, "name") and not value):
+            fields[bound.html_name] = value
+        if bound.field.show_hidden_initial:
+            fields[bound.html_initial_name] = value
+    return fields
+
+
+def test_saving_a_product_keeps_what_was_sold_meanwhile(admin_client):
+    borg = Product.objects.create(name="Borg", sale_price_int=30, sale_price_ext=35, inventory_amount=5, active=True)
+    url = f"/admin/bbs/product/{borg.id}/change/"
+    form = open_form(admin_client, url)
+    Product.objects.get(pk=borg.pk).adjust_inventory(-5)
+
+    assert admin_client.post(url, {**form, "sale_price_int": "32"}).status_code == 302
+    borg.refresh_from_db()
+    assert (borg.sale_price_int, borg.inventory_amount, borg.active) == (32, 0, False)
+
+
+def test_the_stock_can_still_be_corrected_in_the_admin(admin_client):
+    borg = Product.objects.create(name="Borg", sale_price_int=30, sale_price_ext=35, inventory_amount=5, active=True)
+    url = f"/admin/bbs/product/{borg.id}/change/"
+    form = open_form(admin_client, url)
+    form.pop("active")
+
+    assert admin_client.post(url, {**form, "inventory_amount": "9"}).status_code == 302
+    borg.refresh_from_db()
+    assert (borg.inventory_amount, borg.active) == (9, False)
+
+
+def test_saving_a_profile_keeps_what_was_spent_meanwhile(admin_client, user):
+    url = f"/admin/bbs/userprofile/{user.profile.pk}/change/"
+    form = open_form(admin_client, url)
+    UserProfile.adjust_balance(user, Decimal(-7))
+
+    picture = "https://example.com/me.png"
+    assert admin_client.post(url, {**form, "image": picture}).status_code == 302
+    assert (balance(user), UserProfile.objects.get(user=user).image) == (3, picture)
+
+    assert admin_client.post(url, {**open_form(admin_client, url), "balance": "50.5"}).status_code == 302
+    assert balance(user) == Decimal("50.5")
