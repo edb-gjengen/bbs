@@ -43,9 +43,6 @@ SECRET_KEY = "osv$uy-ea$*%lc)+xiwt5@2b7au%u*c!pa6hmh#vl)*+tp%fss"  # noqa: S105
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [
-            os.path.join(BASE_DIR, "templates"),  # noqa: PTH118
-        ],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -81,8 +78,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.admin",
-    "django_extensions",
-    "easy_thumbnails",
     "corsheaders",
     "django_countries",
 ]
@@ -97,18 +92,11 @@ LOGIN_REDIRECT_URL = "/"
 # them under api/ beside the frontend; in development Vite proxies them at the root.
 BBS_API_PREFIX = ""
 
-SESSION_COOKIE_AGE = 1209600  # 15 minutes
+SESSION_COOKIE_AGE = 1209600  # 14 days
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 BBS_SALDO_MAX = 1000
 BBS_LIMIT_DEPOSITS = False
-
-# Thumbnails
-THUMBNAIL_ALIASES = {
-    "": {
-        "product": {"size": (64, 64), "crop": True},
-    },
-}
 
 LOGGING = {
     "version": 1,

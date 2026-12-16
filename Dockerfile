@@ -20,7 +20,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY . .
-# Vite writes into static/, beside the files already tracked there
+# Where Vite writes it in development too
 COPY --from=frontend /src/static/ static/
 RUN DJANGO_SETTINGS_MODULE=bbs.settings_prod SECRET_KEY=collectstatic /venv/bin/python manage.py collectstatic --noinput
 # whitenoise sends the .gz files this makes. collectstatic has made them for its own.
