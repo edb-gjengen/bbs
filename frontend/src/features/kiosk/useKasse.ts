@@ -20,7 +20,7 @@ import {
 } from "../../types";
 import type { AllUsersQuery, PaymentMethod } from "../../types";
 import { addBong, addLine, priceOrder, removeBong, removeLine } from "../../utils/order";
-import { activeUserFilter } from "../../utils/users";
+import { activeUserFilter, isOldTimer } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
 
 export const EXTERNAL = "external";
@@ -86,9 +86,11 @@ export const useKasse = () => {
   const { lines, total, bongSum, toPay } = priceOrder(allProducts, order, isExternal, bongValue);
   const shortBy = buyer && !isExternal ? Math.max(0, toPay - balance) : 0;
 
+  // Someone with no money can't buy, but is just who may be about to make a deposit
+  const isOffered = (user: User) => (tab === "deposit" ? !isOldTimer(user) : activeUserFilter(user));
   // People who scanned a card, and products in the order, show even when hidden as inactive
   const users = [...allUsers]
-    .filter((user) => showAllUsers || activeUserFilter(user) || user.id === selectedUser)
+    .filter((user) => showAllUsers || isOffered(user) || user.id === selectedUser)
     .sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
   const products = allProducts.filter(
     (product) => showAllProducts || product.active || order.some((line) => line.productId === product.id),

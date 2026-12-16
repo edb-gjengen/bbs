@@ -1,25 +1,8 @@
-import { parseISO, subMonths } from "date-fns";
-
-export type Person = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  profile?: { lastPurchaseDate: string; image?: string | null } | null;
-};
+export type Person = { id: string; firstName: string; lastName: string };
 
 const collator = new Intl.Collator("nb", { sensitivity: "base" });
 
 export const fullName = ({ firstName, lastName }: Person) => `${firstName} ${lastName}`.trim();
-
-/**
- * Whether it has been half a year since they last bought something. Not those who never have, who the API says
- * did it in the year 1: they may have been created just now.
- */
-export const isOldTimer = ({ profile }: Person, now = new Date()): boolean => {
-  if (!profile) return false;
-  const last = parseISO(profile.lastPurchaseDate);
-  return last.getFullYear() > 1 && last < subMonths(now, 6);
-};
 
 /** The heading to find a name under: É is with E, but Æ, Ø and Å are letters of their own. */
 const letterOf = (name: string) => {

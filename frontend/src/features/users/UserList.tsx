@@ -3,11 +3,12 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 import styles from "./UserList.module.css";
-import { byLetter, fullName, isOldTimer } from "./directory";
+import { byLetter, fullName } from "./directory";
 import { GQLError } from "../../components/GQLError";
 import { SearchField } from "../../components/SearchField";
 import { AllUsersDocument } from "../../types";
 import { matchesSearch } from "../../utils/search";
+import { isOldTimer } from "../../utils/users";
 
 /** A directory, which is to look nothing like the cards where one chooses who buys or deposits. */
 const UserList = (): React.JSX.Element => {
