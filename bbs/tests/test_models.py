@@ -96,6 +96,24 @@ def test_user_counts(user, product):
     assert counts[0]["count"] == 2
 
 
+def test_user_counts_keeps_namesakes_apart(user, product):
+    people = [user]
+    for number, last_name in enumerate(("User", "Ulv", "Hansen")):
+        people.append(DjangoUser.objects.create(username=str(number), first_name="Test", last_name=last_name))
+    for amount, person in enumerate((*people, None), start=1):
+        order = Order.objects.create(customer=person, order_sum=30)
+        OrderLine.objects.create(order=order, product=product, amount=amount, unit_price=30)
+
+    # Those who would both be "Test U" have their full names
+    assert product.user_counts() == [
+        {"name": EXTERNAL_USER, "count": 5},
+        {"name": "Test H", "count": 4},
+        {"name": "Test Ulv", "count": 3},
+        {"name": "Test User", "count": 2},
+        {"name": "Test User", "count": 1},
+    ]
+
+
 # OrderManager
 # ============
 

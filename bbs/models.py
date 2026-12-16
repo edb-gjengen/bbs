@@ -1,5 +1,6 @@
 import hashlib  # noqa: EXE002
 import re
+from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from itertools import groupby
@@ -41,18 +42,24 @@ def created_between(start: date | None, end: date | None, field: str = "created"
 
 
 def _format_counts(per_user):
-    per_user = list(per_user)
+    """The rows with a name each: "Ada N", or the full name for those who would have the same."""
+    counts = []
+    full_names = []
     for row in per_user:
-        if row.get("order__customer__first_name") is None:
-            who = EXTERNAL_USER
+        first_name, last_name = row["order__customer__first_name"], row["order__customer__last_name"]
+        if first_name is None:
+            name = full_name = EXTERNAL_USER
         else:
-            first_name = row.pop("order__customer__first_name")
-            last_name = row.pop("order__customer__last_name")
-            last_name_initial = f" {last_name[0]}" if last_name else ""
-            who = f"{first_name}{last_name_initial}"
-        row["name"] = who
+            name = f"{first_name} {last_name[:1]}".strip()
+            full_name = f"{first_name} {last_name}".strip()
+        counts.append({"name": name, "count": row["count"]})
+        full_names.append(full_name)
 
-    return per_user
+    times_used = Counter(row["name"] for row in counts)
+    for row, full_name in zip(counts, full_names, strict=True):
+        if times_used[row["name"]] > 1:
+            row["name"] = full_name
+    return counts
 
 
 _SCAN_SEPARATORS = re.compile(r"[\s:\-]")
@@ -165,7 +172,8 @@ class Product(models.Model):
     def user_counts(self, start: date | None = None, end: date | None = None):
         name_fields = ["order__customer__first_name", "order__customer__last_name"]
         per_user = OrderLine.objects.filter(created_between(start, end, "order__created"), product=self)
-        per_user = per_user.values(*name_fields).annotate(count=Sum("amount")).order_by("-count")
+        # By person and not by name, which two people can share
+        per_user = per_user.values("order__customer_id", *name_fields).annotate(count=Sum("amount")).order_by("-count")
 
         return _format_counts(per_user)
 
