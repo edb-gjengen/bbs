@@ -5,6 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/src/assets/brick.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BBS</title>
+    <script>
+      // The till opens BBS with nginx's login in the address (bin/kasse). fetch() refuses to work from such an
+      // address, so go on to the same page without it: the browser remembers the login until it is closed.
+      if (new URL(document.baseURI).username) location.replace(location.origin + location.pathname + location.search);
+    </script>
   </head>
   <body>
     <div id="root"></div>

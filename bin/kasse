@@ -13,6 +13,10 @@
 # The site can also come from BBS_URL. Both windows share a browser profile (~/.local/share/bbs-kasse),
 # which the customer display needs to follow the kasse; pick the readers once on Skanneroppsett in it.
 #
+# To get past the site's login (nginx's, before BBS) without a keyboard, save it in /etc/bbs/login, as one
+# line: user:password. Let only root and the user running this read the file. It is used for the saved site
+# only.
+#
 # Tiling desktops (Hyprland, sway, i3) place windows themselves. There, add window rules that put the
 # windows titled "BBS kasse" and "BBS kundeskjerm" fullscreen on their monitors.
 #
@@ -20,6 +24,7 @@
 set -eu
 
 SITES_FILE=/etc/bbs/sites
+LOGIN_FILE=/etc/bbs/login
 DEFAULT_SITE=https://bbs.neuf.no
 BROWSERS=(chromium google-chrome-stable google-chrome brave brave-browser microsoft-edge-stable)
 KASSE_SIZE=1024,768
@@ -27,6 +32,7 @@ DISPLAY_SIZE=800,400
 PROFILE="${XDG_DATA_HOME:-$HOME/.local/share}/bbs-kasse"
 
 site="${BBS_URL:-}"
+saved_site=false
 browser=""
 kasse_at=0,0
 display_at=""
@@ -64,6 +70,7 @@ done
 
 if [ -z "$site" ] && [ -s "$SITES_FILE" ]; then
     site="$(grep -v '^[[:space:]]*\(#\|$\)' "$SITES_FILE" | head -n 1)"
+    saved_site=true
 fi
 site="${site:-$DEFAULT_SITE}"
 # A bare host name means https; only scheme://host[:port] is kept
@@ -79,6 +86,29 @@ if [[ ! "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]]; t
     exit 2
 fi
 origin="$scheme://${host,,}"
+
+# Everything but plain letters and digits as %XX, byte by byte
+encode() {
+    local LC_ALL=C text="$1" i char
+    for ((i = 0; i < ${#text}; i++)); do
+        char="${text:i:1}"
+        case "$char" in
+            [a-zA-Z0-9]) printf '%s' "$char" ;;
+            *) printf '%%%02X' "$(($(printf '%d' "'$char") & 255))" ;;
+        esac
+    done
+}
+
+# Only for the site saved on this machine, not for one given with --url
+login=""
+if $saved_site && [ -r "$LOGIN_FILE" ]; then
+    IFS= read -r line <"$LOGIN_FILE" || true
+    if [[ "$line" != ?*:?* ]]; then
+        echo "$LOGIN_FILE should have one line: user:password" >&2
+    else
+        login="$(encode "${line%%:*}"):$(encode "${line#*:}")@"
+    fi
+fi
 
 for position in "$kasse_at" ${display_at:+"$display_at"}; do
     if [[ ! "$position" =~ ^-?[0-9]+,-?[0-9]+$ ]]; then
@@ -117,9 +147,10 @@ fi
 
 open_window() {
     local path="$1" position="$2" size="$3"
-    local command=("$browser" "${common[@]}" --app="$origin$path" --window-position="$position" --window-size="$size")
+    local command=("$browser" "${common[@]}" --app="$scheme://$login${origin#*://}$path" --window-position="$position" --window-size="$size")
     if $dry_run; then
-        echo "${command[*]}"
+        local shown="${command[*]}"
+        echo "${shown/"$login"/${login:+LOGIN@}}"
     else
         "${command[@]}" >/dev/null 2>&1 &
         disown
