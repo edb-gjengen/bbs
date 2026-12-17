@@ -27,7 +27,7 @@ Vite prints the frontend URL when it starts (normally <http://localhost:5173/>; 
 
 To test the frontend against a different backend, set `VITE_DEV_API_PROXY` when starting Vite, for example `VITE_DEV_API_PROXY=https://bbs.neuf.no mise run frontend-run`. This affects the development proxy only; use caution with a live backend, since app changes and submissions may modify production data.
 
-The demo products are what the bar had for sale in December 2026. The demo data includes a barcode on every demo product (EAN-13 codes in the 200 range, which real products never use), a card for every demo person (UIDs `DE300001` and up), and a photo for the beers without one (public domain and CC0 photos in `bbs/demo_photos/`, credited in its `CREDITS.md`), so the register, the kasse and `/kasse/simulator` can be tried with scans. Barcodes, cards and photos set by hand are left alone.
+The demo products are what the bar had for sale in December 2026. The demo data includes a barcode on every demo product (EAN-13 codes in the 200 range, which real products never use), a card for every demo person (UIDs `DE300001` and up), and a photo for the beers without one (public domain and CC0 photos in `bbs/demo_photos/`, credited in its `CREDITS.md`), so the register, the kasse and `/pos/simulator` can be tried with scans. Barcodes, cards and photos set by hand are left alone.
 
 For more realistic statistics, `uv run manage.py seed_demo_data --size medium` also generates random users, orders and deposits spread over time (`small`, `medium` or `large`; add `--seed N` for reproducible output). It adds more data on every run.
 
@@ -87,7 +87,7 @@ To support a new kind of reader, add a driver implementing `Driver` in `frontend
 
 ## Kasse (POS mode)
 
-`/kasse` is a full-screen till for a touchscreen (designed for 1024×768), with a customer display at `/kundeskjerm` (designed for 800×400) on a second monitor. Both are in the Admin menu as Kassemodus.
+`/pos` is a full-screen till for a touchscreen (designed for 1024×768), with a customer display at `/customer-display` (designed for 800×400) on a second monitor. Both are in the Admin menu as Kassemodus.
 
 - **Salg**: scan the customer's card, or tap Ekstern, or "Velg person" for someone without their card (a list narrowed by first letter, no keyboard needed). "Ny person" in that list adds someone by name alone, with an on-screen keyboard; with staff logged in, a card scanned there becomes theirs. Their email, which their picture comes from, can be added later in the Django admin. Then scan or tap products, shown with their photo, or their initials on a colour of their own if they have none (photos are uploaded in the Django admin). The receipt on the right has − and + per line. It warns when there is more in the order than in stock, as does Kjøp drikke, but sells it all the same. If the buyer's balance is too low, Kjøp offers "Sett inn penger", which switches to Innskudd with that person and a round amount, and comes back to the same order afterwards.
 - **Paying**: a person pays from their balance with Kjøp, or on the spot in cash or by Vipps; Ekstern pays in cash or by Vipps, at external prices. For cash, tap what the customer handed over to see the change. Vipps is confirmed by hand: tap Mottatt once the payment has come. The low-balance prompt offers cash and Vipps too. The Vipps button shows Vipps's logo once the official file is put in `frontend/src/assets/payment/` (see the README there); none is included.
@@ -97,7 +97,7 @@ To support a new kind of reader, add a driver implementing `Driver` in `frontend
 
 On the till, run `bin/kasse` (after `sudo bin/setup-readers --url SITE`). It opens both as browser windows without address bars, placed for a 1024×768 monitor with the customer monitor to its right; `--kasse X,Y` and `--display X,Y` move them, `--fullscreen` fills each monitor, and `--url` opens another deployment. Tiling desktops place windows themselves, so add window rules there for the titles "BBS kasse" and "BBS kundeskjerm". [docs/kasse-machine.md](docs/kasse-machine.md) is the plan for setting up the till itself: Ubuntu, sway and Chrome. The "Kundeskjerm" button in the kasse opens the display too, on another monitor if the browser is allowed to see them.
 
-To see and try it without the till, open **`/kasse/simulator`** on any computer: both screens side by side at their real sizes (scaled down on smaller screens), working together like on the till. Below them you can type a code and send it to the kasse as a test scan, as a barcode or as a card (the demo cards are `DE300001` and up), and connected readers work too while the kasse has focus. Each touch or click on the kasse shows as a fading ring, for screen recordings (turn it off with "Vis berøringer"); for touch without a touchscreen, turn on device emulation in the browser's developer tools.
+To see and try it without the till, open **`/pos/simulator`** on any computer: both screens side by side at their real sizes (scaled down on smaller screens), working together like on the till. Below them you can type a code and send it to the kasse as a test scan, as a barcode or as a card (the demo cards are `DE300001` and up), and connected readers work too while the kasse has focus. Each touch or click on the kasse shows as a fading ring, for screen recordings (turn it off with "Vis berøringer"); for touch without a touchscreen, turn on device emulation in the browser's developer tools.
 
 ## When no answer comes
 
@@ -111,11 +111,11 @@ When a product is chosen, the form shows what it cost last time, per unit and pe
 
 ## Menu screen
 
-`/meny` (Menyskjerm in the Admin menu) is a menu for people to look at, on a screen on the wall, in landscape or portrait. It lists the products that are for sale (active), cheapest first, with the country's flag, an icon for what it's served in, volume, alcohol and the external price. It picks the number of columns and the text size so that everything fits, since nobody can scroll it.
+`/menu` (Menyskjerm in the Admin menu) is a menu for people to look at, on a screen on the wall, in landscape or portrait. It lists the products that are for sale (active), cheapest first, with the country's flag, an icon for what it's served in, volume, alcohol and the external price. It picks the number of columns and the text size so that everything fits, since nobody can scroll it.
 
 It needs no kasse, readers or login in BBS, so it can run on any computer that reaches the site. It looks for changes every minute: a product that sells out in the kasse disappears, and one that's restocked comes back. If the network goes down, the last menu stays up.
 
-To show it without anything around it: `google-chrome-stable --kiosk https://bbs.neuf.no/meny`, or open the page and click it for fullscreen. Turn off sleep and screen blanking on that computer. On Linux the flags need a colour emoji font (`fonts-noto-color-emoji`); on Windows, Chrome shows the country codes instead.
+To show it without anything around it: `google-chrome-stable --kiosk https://bbs.neuf.no/menu`, or open the page and click it for fullscreen. Turn off sleep and screen blanking on that computer. On Linux the flags need a colour emoji font (`fonts-noto-color-emoji`); on Windows, Chrome shows the country codes instead.
 
 The icon comes from the product's **Type** (Can, Bottle, Glass, Wine glass, Shot, Snacks or Snus), chosen when it's made or in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
 

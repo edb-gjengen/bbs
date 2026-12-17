@@ -16,7 +16,7 @@
 # Tiling desktops (Hyprland, sway, i3) place windows themselves. There, add window rules that put the
 # windows titled "BBS kasse" and "BBS kundeskjerm" fullscreen on their monitors.
 #
-# To try the kasse on another computer first, open /kasse/simulator on the site instead.
+# To try the kasse on another computer first, open /pos/simulator on the site instead.
 set -eu
 
 SITES_FILE=/etc/bbs/sites
@@ -126,8 +126,8 @@ open_window() {
     fi
 }
 
-open_window /kasse "$kasse_at" "$KASSE_SIZE"
+open_window /pos "$kasse_at" "$KASSE_SIZE"
 # The second window joins the browser the first one started
 $dry_run || sleep 2
-open_window /kundeskjerm "$display_at" "$DISPLAY_SIZE"
-$dry_run || echo "Opened $origin/kasse and $origin/kundeskjerm"
+open_window /customer-display "$display_at" "$DISPLAY_SIZE"
+$dry_run || echo "Opened $origin/pos and $origin/customer-display"

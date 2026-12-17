@@ -99,8 +99,8 @@ const KasseSimulator = (): React.JSX.Element => {
       </header>
 
       <div className={styles.screens} style={{ gap: GAP }}>
-        {frame(KASSE, "Kasse (berøringsskjerm)", "/kasse", kasse)}
-        {frame(DISPLAY, "Kundeskjerm", "/kundeskjerm")}
+        {frame(KASSE, "Kasse (berøringsskjerm)", "/pos", kasse)}
+        {frame(DISPLAY, "Kundeskjerm", "/customer-display")}
       </div>
 
       <section className={styles.scans}>

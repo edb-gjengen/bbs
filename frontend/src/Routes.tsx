@@ -40,11 +40,11 @@ export const Routes = (): React.JSX.Element => (
   <ErrorBoundary path={useLocation().pathname}>
     <React.Suspense fallback={<div>Laster …</div>}>
       <ReactRouterRoutes>
-        <Route path="/kundeskjerm" element={<CustomerDisplay />} />
-        <Route path="/meny" element={<Menu />} />
-        <Route path="/kasse/simulator" element={<KasseSimulator />} />
+        <Route path="/customer-display" element={<CustomerDisplay />} />
+        <Route path="/menu" element={<Menu />} />
+        <Route path="/pos/simulator" element={<KasseSimulator />} />
         <Route element={<WithScanners />}>
-          <Route path="/kasse" element={<Kasse />} />
+          <Route path="/pos" element={<Kasse />} />
           <Route element={<MainLayout />}>
             <Route path="/barcodes" element={<Barcodes />} />
             <Route path="/cards" element={<Cards />} />

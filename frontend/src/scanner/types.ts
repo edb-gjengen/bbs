@@ -48,6 +48,6 @@ export type Driver<Options> = {
   start: (options: Options, callbacks: DriverCallbacks) => DriverHandle;
 };
 
-/** A message type the kasse simulator (/kasse/simulator) posts to the kasse in its frame, to fake a scan. */
+/** A message type the kasse simulator (/pos/simulator) posts to the kasse in its frame, to fake a scan. */
 export const SIMULATED_SCAN = "bbs.simulated-scan";
 export type SimulatedScanMessage = { type: typeof SIMULATED_SCAN; code: string; role: ScanRole | null };

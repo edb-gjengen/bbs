@@ -32,7 +32,7 @@ const openCustomerDisplay = async () => {
       // Permission refused: open it here, to be dragged over
     }
   }
-  window.open("/kundeskjerm", "bbs-kundeskjerm", `popup,width=800,height=400${placement}`);
+  window.open("/customer-display", "bbs-kundeskjerm", `popup,width=800,height=400${placement}`);
 };
 
 const NUMPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
