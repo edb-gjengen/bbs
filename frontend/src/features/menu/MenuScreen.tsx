@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 
 import { MenuDocument } from "../../types";
 import type { MenuQuery } from "../../types";
+import { serverAnswers } from "../../utils/loadPage";
 import styles from "./Menu.module.css";
 import { ProductTypeIcon } from "./ProductTypeIcon";
 import {
@@ -24,6 +25,8 @@ import { MENU_GROUP_NAMES } from "./menuGroups";
 
 /** How often an open menu looks for new prices and sold-out products. */
 const REFRESH_MS = 60_000;
+/** The whole page is reloaded this often, so that a screen left on for days gets a new version of BBS. */
+const RELOAD_MS = 10 * 60_000;
 
 type Product = MenuQuery["allProducts"][number];
 
@@ -163,6 +166,16 @@ const Menu = (): React.JSX.Element => {
 
   useEffect(() => {
     document.title = "BBS meny";
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      // Only when the server answers: while the network is down, the menu on the screen is better than an error
+      void serverAnswers().then((answers) => {
+        if (answers) window.location.reload();
+      });
+    }, RELOAD_MS);
+    return () => window.clearInterval(timer);
   }, []);
 
   // When the network is down, the last menu is better than an error on the wall

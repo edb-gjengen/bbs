@@ -11,17 +11,20 @@ export type Browser = {
   reload: () => void;
 };
 
+/** Whether the server answers. Reloading without it would replace the app with the browser's own error page. */
+export const serverAnswers = () =>
+  fetch("/", { method: "HEAD", cache: "no-store" }).then(
+    (response) => response.ok,
+    () => false,
+  );
+
 const browser: Browser = {
   now: () => Date.now(),
   storage: {
     getItem: (key) => sessionStorage.getItem(key),
     setItem: (key, value) => sessionStorage.setItem(key, value),
   },
-  online: () =>
-    fetch("/", { method: "HEAD", cache: "no-store" }).then(
-      (response) => response.ok,
-      () => false,
-    ),
+  online: serverAnswers,
   reload: () => window.location.reload(),
 };
 
