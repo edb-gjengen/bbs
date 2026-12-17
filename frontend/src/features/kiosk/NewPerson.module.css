@@ -40,36 +40,6 @@
   color: var(--sun);
 }
 
-.keyboard {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-  gap: 0.4rem;
-}
-
-.row button {
-  width: calc((100% - 10 * 0.4rem) / 11);
-  min-height: 58px;
-  padding: 0;
-  color: var(--text);
-  font-size: 1.4rem;
-}
-
-.row .wide {
-  width: calc((100% - 10 * 0.4rem) / 11 * 2 + 0.4rem);
-}
-
-.space {
-  width: 60%;
-  min-height: 52px;
-  color: var(--text);
-  justify-self: center;
-}
-
 .card {
   display: flex;
   min-height: 48px;

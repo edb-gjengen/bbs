@@ -77,6 +77,10 @@
   text-shadow: none;
 }
 
+.keyboardToggle {
+  margin-top: 0.5rem;
+}
+
 .notice {
   color: var(--sun-end);
 }

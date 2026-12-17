@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { GQLError } from "../../components/GQLError";
+import { OnScreenKeyboard } from "../../components/OnScreenKeyboard";
 import styles from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
 import { useAllUsers } from "../../hooks/useFresh";
@@ -13,7 +14,10 @@ import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CardsPageDocument, DeleteCardDocument, RegisterCardDocument } from "../../types";
 import type { CardsPageQuery } from "../../types";
+import { typeSentence } from "../../utils/keyboard";
 import { formatDate } from "../../utils/time";
+
+const MAX_LABEL = 64;
 
 const fullName = (user: { firstName: string; lastName: string }) => `${user.firstName} ${user.lastName}`.trim();
 
@@ -37,6 +41,7 @@ const Cards = (): React.JSX.Element => {
   const [uid, setUid] = useState("");
   const [userId, setUserId] = useState("");
   const [label, setLabel] = useState("");
+  const [keyboard, setKeyboard] = useState(false);
 
   const cards = data?.allCards || [];
   const users = [...(allUsers ?? [])].sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
@@ -154,15 +159,35 @@ const Cards = (): React.JSX.Element => {
             ))}
           </select>
         </label>
-        <label>
-          Beskrivelse (valgfritt)
-          <input
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="F.eks. studentkort"
-            maxLength={64}
-          />
-        </label>
+        <div>
+          <label>
+            Beskrivelse (valgfritt)
+            <input
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              placeholder="F.eks. studentkort"
+              maxLength={MAX_LABEL}
+              inputMode={keyboard ? "none" : undefined}
+            />
+          </label>
+          <button
+            type="button"
+            className={styles.keyboardToggle}
+            onClick={() => setKeyboard((shown) => !shown)}
+            aria-expanded={keyboard}
+          >
+            {keyboard ? "Skjul tastatur" : "Vis tastatur"}
+          </button>
+        </div>
+        {keyboard && (
+          <div className={styles.wide}>
+            <OnScreenKeyboard
+              digits
+              onType={(change) => setLabel((current) => change(current).slice(0, MAX_LABEL))}
+              typeLetter={typeSentence}
+            />
+          </div>
+        )}
         <div className={styles.actions}>
           <button type="submit" className={`primary ${styles.submit}`} disabled={saving || !!existingCard}>
             {saving ? "Lagrer..." : "Registrer kort"}

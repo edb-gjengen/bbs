@@ -1,10 +1,3 @@
-/** The Norwegian keyboard, for a touchscreen without one. */
-export const KEYBOARD = ["QWERTYUIOPÅ", "ASDFGHJKLØÆ", "ZXCVBNM-"].map((row) => [...row]);
-
-/** The name with one more letter, with a capital where a name starts. */
-export const typeLetter = (name: string, letter: string) =>
-  name + (/(^|[\s-])$/.test(name) ? letter.toLocaleUpperCase("nb") : letter.toLocaleLowerCase("nb"));
-
 /** The last word is the last name, if there is more than one. */
 export const splitName = (name: string) => {
   const words = name.trim().split(/\s+/);

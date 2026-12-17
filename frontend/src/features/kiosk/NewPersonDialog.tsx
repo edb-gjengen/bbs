@@ -2,16 +2,18 @@ import { useMutation } from "@apollo/client/react";
 import clsx from "clsx";
 import React, { useState } from "react";
 
+import { OnScreenKeyboard } from "../../components/OnScreenKeyboard";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { AllUsersDocument, CreateUserDocument } from "../../types";
 import type { AllUsersQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
+import { keepFocus, typeLetter } from "../../utils/keyboard";
 import { refusal } from "../auth/refusal";
 import kasseStyles from "./Kasse.module.css";
 import styles from "./NewPerson.module.css";
-import { KEYBOARD, alreadyHere, namesake, splitName, typeLetter } from "./newPerson";
+import { alreadyHere, namesake, splitName } from "./newPerson";
 import { balanceOf, fullName } from "./useKasse";
 
 type User = AllUsersQuery["allUsers"][number];
@@ -24,9 +26,6 @@ type NewPersonProps = {
 
 /** Suggestions that fit on one row. */
 const MAX_FOUND = 3;
-
-/** Keeps the cursor in the name field, also for a keyboard that is plugged in. */
-const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 /** Adds someone who is at the bar now, by name alone. The rest can be filled in later, in the Django admin. */
 export const NewPerson = ({ people, onDone, onClose }: NewPersonProps): React.JSX.Element => {
@@ -103,30 +102,7 @@ export const NewPerson = ({ people, onDone, onClose }: NewPersonProps): React.JS
             </button>
           ))}
         </div>
-        <div className={styles.keyboard} onMouseDown={keepFocus}>
-          {KEYBOARD.map((row, index) => (
-            <div key={row[0]} className={styles.row}>
-              {row.map((letter) => (
-                <button type="button" key={letter} onClick={() => setName((current) => typeLetter(current, letter))}>
-                  {letter}
-                </button>
-              ))}
-              {index === KEYBOARD.length - 1 && (
-                <button
-                  type="button"
-                  className={styles.wide}
-                  onClick={() => setName((current) => current.slice(0, -1))}
-                  aria-label="Slett siste bokstav"
-                >
-                  ⌫
-                </button>
-              )}
-            </div>
-          ))}
-          <button type="button" className={styles.space} onClick={() => setName((current) => `${current} `)}>
-            Mellomrom
-          </button>
-        </div>
+        <OnScreenKeyboard onType={setName} typeLetter={typeLetter} />
         <div className={styles.card} onMouseDown={keepFocus}>
           {card ? (
             <>

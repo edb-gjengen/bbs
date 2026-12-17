@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { KEYBOARD, alreadyHere, namesake, splitName, typeLetter } from "./newPerson.ts";
+import { KEYBOARD, typeLetter, typeSentence } from "../../utils/keyboard.ts";
+import { alreadyHere, namesake, splitName } from "./newPerson.ts";
 
 describe("adding a person in the kasse", () => {
   it("has every Norwegian letter", () => {
@@ -10,6 +11,10 @@ describe("adding a person in the kasse", () => {
 
   it("writes capitals where names start", () => {
     assert.equal([..."OLE-MARTIN ØDEGÅRD"].reduce(typeLetter, ""), "Ole-Martin Ødegård");
+  });
+
+  it("writes a capital only where a description starts", () => {
+    assert.equal([..."STUDENTKORT NR 2"].reduce(typeSentence, ""), "Studentkort nr 2");
   });
 
   it("splits off the last name", () => {
