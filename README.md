@@ -68,6 +68,7 @@ BBS works with a barcode reader and an NFC/RFID card reader, and fully without t
 - **Products** get their barcode on the **Strekkoder** page (`/barcodes`). Scan the product, then link it to a product or create a new one with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
 - **Cards** are linked to people on the **Kort** page (`/cards`). Scan the card, pick the person, save. A new person can get their card right away, in the form for creating them. A person can have several cards. Cards can also be managed in the Django admin.
 - **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, in the Admin menu). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.
+- **A keyboard on the screen**, for a touchscreen without one, is turned on per machine on the same page. It comes up when a field is tapped, on every page but the kasse and the Django admin, with a number pad for prices and amounts.
 
 Each reader uses one of these drivers (`frontend/src/scanner/drivers/`):
 

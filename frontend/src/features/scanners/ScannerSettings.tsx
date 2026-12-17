@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 
+import { useKeyboardSetting } from "../../hooks/useKeyboardSetting";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { DEFAULT_CONFIG, DEVICE_DEFAULTS, DeviceConfig, DriverKind, isSerialPortPicked } from "../../scanner/config";
@@ -110,6 +111,7 @@ const DeviceOptions = ({ device, onChange }: DeviceOptionsProps) => {
 
 const ScannerSettings = (): React.JSX.Element => {
   const { config, setConfig, status } = useScanner();
+  const [onScreenKeyboard, setOnScreenKeyboard] = useKeyboardSetting();
   const [recent, setRecent] = useState<(Scan & { at: Date })[]>([]);
 
   useScan((scan) => setRecent((current) => [{ ...scan, at: new Date() }, ...current].slice(0, 8)));
@@ -175,6 +177,23 @@ const ScannerSettings = (): React.JSX.Element => {
           );
         })}
       </div>
+
+      <section className={styles.box}>
+        <header>
+          <h3>Skjermtastatur</h3>
+          <p className={styles.muted}>
+            For en berøringsskjerm uten tastatur. Det kommer opp når du trykker på et felt du kan skrive i.
+          </p>
+        </header>
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={onScreenKeyboard}
+            onChange={(event) => setOnScreenKeyboard(event.target.checked)}
+          />
+          Vis tastatur på skjermen
+        </label>
+      </section>
 
       <section className={styles.box}>
         <header>
