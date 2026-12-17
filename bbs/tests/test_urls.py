@@ -33,7 +33,10 @@ def test_graphql_under_api_prefix(prod_urls, client: Client, db):  # noqa: ARG00
 
 def test_the_app_has_no_login_page(prod_urls, client: Client, db):  # noqa: ARG001
     """nginx decides who reaches the app. Only the Django admin has a login."""
-    assert b"csrfmiddlewaretoken" not in client.get("/api/accounts/login/").content
+    response = client.get("/api/accounts/login/")
+    # The frontend's index.html, once it's built, which is streamed
+    body = b"".join(response.streaming_content) if response.streaming else response.content
+    assert b"csrfmiddlewaretoken" not in body
     assert b"csrfmiddlewaretoken" in client.get("/api/admin/login/").content
 
 
