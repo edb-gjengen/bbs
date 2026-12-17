@@ -78,7 +78,7 @@ phone and logs in to Galtinn, and BBS receives the uuid and name and links them.
   This is the easiest to square with the privacy policy.
 - No Galtinn credential that can read everyone lives in BBS.
 - It needs: an OAuth app for BBS in Galtinn (per deployment, so bbs.neuf.no and
-  stry-bbs.neuf.no each get one), an OIDC client in BBS, and a short-lived link token
+  bbs.stry.no each get one), an OIDC client in BBS, and a short-lived link token
   that the QR code carries, so the phone's login lands on the right new person.
 - Existing users can link the same way, from the kasse or the deposit page whenever
   they're at the bar.
@@ -116,7 +116,7 @@ orders, deposits and balance to one).
 ## Questions to settle first
 
 - What the privacy policy says, and who can approve an addition for BBS.
-- Whether both deployments (bbs.neuf.no and stry-bbs.neuf.no) should link, and to the
+- Whether both deployments (bbs.neuf.no and bbs.stry.no) should link, and to the
   same Galtinn.
 - What BBS does with old accounts and leftover balances, linked or not.
 - Whether Galtinn will add a way to ask about a uuid, or to announce a deletion.

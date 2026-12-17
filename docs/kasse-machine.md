@@ -72,7 +72,7 @@ it needs is on this page.
    sudo /opt/bbs/bin/setup-readers --url bbs.neuf.no --no-dev kasse
    ```
 
-   Use the site the bar belongs to, such as `stry-bbs.neuf.no`. The last argument is the
+   Use the site the bar belongs to, such as `bbs.stry.no`. The last argument is the
    user who gets access to the readers; without it, setup-readers would pick the admin
    account running sudo. `--dry-run` shows what it will do.
 

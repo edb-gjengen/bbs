@@ -2,7 +2,10 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      # Runs on bbs.stry.no until it is merged
+      - feature/barcode-and-card-readers
 
 jobs:
   # The runner gives jobs no docker socket, so kaniko builds the image unprivileged.
@@ -36,8 +39,8 @@ jobs:
             --snapshot-mode=redo --use-new-run \
             --reproducible
 
-  # amiga's authorized_keys sends this key to bbs-deploy, which reads the sha from the
-  # ssh command line and deploys it to every bbs tenant on the host.
+  # amiga's authorized_keys sends this key to bbs-deploy, which reads the sha and the
+  # branch from the ssh command line and deploys to the bbs tenants that run that branch.
   deploy-amiga:
     if: vars.DEPLOY_AMIGA == 'true'
     runs-on: ubuntu-latest
@@ -45,6 +48,8 @@ jobs:
       - image
     steps:
       - name: Deploy
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )
           eval $(ssh-agent -s)
@@ -52,7 +57,7 @@ jobs:
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
           echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
-          ssh bbs-deploy@amiga.neuf.no "${{ github.sha }}"
+          ssh bbs-deploy@amiga.neuf.no "${{ github.sha }} $BRANCH"
 
   prek:
     uses: ./.gitea/workflows/prek.yml

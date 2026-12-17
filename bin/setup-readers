@@ -3,7 +3,7 @@
 #
 #   sudo bin/setup-readers [user]        set up access for user (default: whoever ran sudo)
 #   sudo bin/setup-readers --url SITE    the BBS deployment this machine uses, such as
-#                                        stry-bbs.neuf.no or https://bbs.example.org
+#                                        bbs.stry.no or https://bbs.example.org
 #                                        (repeatable). Default: the sites saved by the last
 #                                        run, or else bbs.neuf.no. BBS_URL works too.
 #   sudo bin/setup-readers --no-dev      leave out the local dev server (localhost:5173)

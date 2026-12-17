@@ -75,7 +75,7 @@ To put the Intermec SG20T in serial mode, scan the "USB Virtual COM" barcode in 
 
 The wCopy reader isn't a keyboard and has no documented protocol. It was worked out from its Windows software (see `frontend/src/scanner/drivers/wcopyProtocol.ts`).
 
-On Linux, readers in serial mode and the wCopy reader are device files only root can open. Run `sudo bin/setup-readers --url SITE` once on each bar machine, then restart the browser. SITE is the deployment the machine uses, such as `bbs.neuf.no` or `stry-bbs.neuf.no` (a host name means https; repeat `--url` for several). The script gives the desktop user access to the readers, and installs browser policies (Chromium, Chrome, Brave, Edge) that let those sites use them without asking, so nobody has to pick the readers again after a restart. It saves the sites in `/etc/bbs/sites`, so later runs (and `bin/kasse`) need no `--url`. The local dev server is included unless `--no-dev`; `--dry-run` shows what it does, and `--uninstall` undoes it. To add a serial scanner from another brand, add its USB vendor ID to the list at the top of the script.
+On Linux, readers in serial mode and the wCopy reader are device files only root can open. Run `sudo bin/setup-readers --url SITE` once on each bar machine, then restart the browser. SITE is the deployment the machine uses, such as `bbs.neuf.no` or `bbs.stry.no` (a host name means https; repeat `--url` for several). The script gives the desktop user access to the readers, and installs browser policies (Chromium, Chrome, Brave, Edge) that let those sites use them without asking, so nobody has to pick the readers again after a restart. It saves the sites in `/etc/bbs/sites`, so later runs (and `bin/kasse`) need no `--url`. The local dev server is included unless `--no-dev`; `--dry-run` shows what it does, and `--uninstall` undoes it. To add a serial scanner from another brand, add its USB vendor ID to the list at the top of the script.
 
 Posiflex terminals and scanners work like any other: in HID mode they type like a keyboard, and in VCOM (serial) mode they use the USB-seriell driver. The script knows Posiflex's vendor IDs. A built-in COM port (not USB) shows up in the port picker as "Innebygd serieport"; the serial group the script adds the user to covers it.
 
@@ -121,7 +121,7 @@ The icon comes from the product's **Type** (Can, Bottle, Glass, Wine glass, Shot
 
 ## Deployment
 
-Every push to main that passes the tests is built into `git.neuf.no/edb/bbs:<sha>` and deployed to amiga by `.gitea/workflows/deploy.yml`, while the repository variable `DEPLOY_AMIGA` is `true`. The image runs with `bbs.settings_prod`: SQLite and uploads in `/data`, Django under `/api/` and the frontend at the root. The stacks on amiga, one per tenant, are the `bbs` role in [edb-infra](https://git.neuf.no/edb/edb-infra).
+Every push to main, or to another branch listed in `.gitea/workflows/deploy.yml`, that passes the tests is built into `git.neuf.no/edb/bbs:<sha>` and deployed to amiga, while the repository variable `DEPLOY_AMIGA` is `true`. The image runs with `bbs.settings_prod`: SQLite and uploads in `/data`, Django under `/api/` and the frontend at the root. The stacks on amiga, one per tenant, are the `bbs` role in [edb-infra](https://git.neuf.no/edb/edb-infra), which also says which branch each tenant runs: bbs.neuf.no runs main, and bbs.stry.no runs `feature/barcode-and-card-readers` until that is merged.
 
 ## References
 

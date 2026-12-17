@@ -13,7 +13,7 @@ reader to "Lokal bro (WebSocket)" under Skanneroppsett.
     uv run tools/nfc-bridge.py [--port 8765] [--url SITE]
 
 Only BBS may listen: the sites saved by bin/setup-readers, or else bbs.neuf.no, and the
-local dev server. Name another site with --url (repeatable), such as stry-bbs.neuf.no.
+local dev server. Name another site with --url (repeatable), such as bbs.stry.no.
 Browsers let any page connect to this machine, but say which site the page is from.
 
 Needs pcscd running (Debian/Ubuntu: apt install pcscd; Arch: pacman -S pcsclite ccid,

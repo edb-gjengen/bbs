@@ -3,7 +3,7 @@
 # second monitor, each as a browser window without address bar or tabs.
 #
 #   bin/kasse                      open the site saved by setup-readers (else bbs.neuf.no)
-#   bin/kasse --url SITE           open another deployment, such as stry-bbs.neuf.no
+#   bin/kasse --url SITE           open another deployment, such as bbs.stry.no
 #   bin/kasse --kasse X,Y          where the cashier's monitor starts in the desktop layout
 #   bin/kasse --display X,Y        where the customer monitor starts (default: right of the kasse)
 #   bin/kasse --fullscreen         start both windows fullscreen on their monitors
