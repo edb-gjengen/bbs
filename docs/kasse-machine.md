@@ -50,7 +50,7 @@ Windows 10 IoT Enterprise 2015, which is no longer on it.)
 | Kasse screen | 1024×768, `eDP-1` |
 | Touch | eGalaxTouch, USB `0eef:c000`, ordinary USB touch |
 | Customer display | 800×480, DisplayLink LM6207, USB `17e9:0486`, `VGA-1` |
-| Barcode scanner | Opticon, USB `065a:a001`, works as a keyboard |
+| Barcode scanner | Opticon, USB `065a`. Switched from keyboard (`a001`) to serial mode (`a002`) |
 | Card reader | wCopy Smart Reader, USB `0416:b030` |
 | Magnetic stripe reader | Posiflex, USB `0d3a:0500` (BBS doesn't use it) |
 | Receipt printer | Posiflex HS35, USB `0d3a:0377`, `/dev/ttyACM0` (BBS doesn't use it) |
@@ -65,7 +65,7 @@ What that means here:
   no graphics processor, and the sway versions before 1.11 have no way around that.
 - **The customer display page fits.** It was designed for 800×400, but follows the window's
   size, and looks right at 800×480.
-- **The readers are supported**: the scanner as "USB-tastatur", the card reader as "wCopy
+- **The readers are supported**: the scanner as "USB-seriell", the card reader as "wCopy
   NFC-leser", and `setup-readers` knows both.
 - **If it freezes at random**: this processor generation was known for that on older Linux
   kernels. Try the kernel option `intel_idle.max_cstate=1`.
@@ -110,11 +110,12 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
 
    ```sh
    sudo adduser --disabled-password --gecos "" kasse
-   sudo git clone https://git.neuf.no/edb/bbs.git /opt/bbs
-   sudo /opt/bbs/bin/setup-readers --url bbs.neuf.no --no-dev kasse
+   sudo git clone --branch feature/barcode-and-card-readers https://git.neuf.no/edb/bbs.git /opt/bbs
+   sudo /opt/bbs/bin/setup-readers --url bbs.stry.no --no-dev kasse
    ```
 
-   Use the site the bar belongs to, such as `bbs.stry.no`. The last argument is the
+   The branch is needed until it is merged: `main` has neither the scripts nor the kasse.
+   For the same reason the site is bbs.stry.no, since bbs.neuf.no runs `main`. The last argument is the
    user who gets access to the readers; without it, setup-readers would pick the admin
    account running sudo. `--dry-run` shows what it will do.
 
@@ -122,10 +123,11 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
 
    ```toml
    [terminal]
-   vt = 1
+   vt = 7
 
    [default_session]
-   command = "agreety --cmd sway"
+   command = "/usr/sbin/agreety --cmd sway"
+   user = "_greetd"
 
    [initial_session]
    command = "sway"
@@ -156,14 +158,26 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
    assign [app_id="__customer-display-"] workspace kunde
    for_window [app_id="__pos-"] fullscreen enable
    for_window [app_id="__customer-display-"] fullscreen enable, focus output $kasse
-   # The scanner types like a keyboard, so the kasse must keep the focus
+   # Keep the focus on the kasse: a reader in keyboard mode types into the focused window
    focus_on_window_activation none
 
    default_border none
    seat * hide_cursor 1000
 
    # No swayidle: the screens never blank or lock
-   exec /opt/bbs/bin/kasse --fullscreen
+   # Chrome takes its language from these
+   exec env LANG=nb_NO.UTF-8 LANGUAGE=nb /opt/bbs/bin/kasse --fullscreen
+   ```
+
+   The language has to exist first: `sudo locale-gen nb_NO.UTF-8`. To keep Chrome from
+   offering to translate the pages, put this in
+   `/etc/opt/chrome/policies/managed/kasse.json`:
+
+   ```json
+   {
+     "TranslateEnabled": false,
+     "DefaultBrowserSettingEnabled": false
+   }
    ```
 
    No key bindings are set, so nothing on a keyboard closes the windows or starts a
@@ -184,12 +198,43 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
    kasse. In BBS, check Skanneroppsett on the till once to see that the readers are
    found.
 
+## The barcode scanner
+
+It came in keyboard mode, which BBS also supports. Serial mode is better on a till: scans
+arrive whatever has the focus, and never end up in a text field.
+
+The commands are in Opticon's
+[MDI-5250/5350 manual](https://www.opticon.com/support/MDI-5350/MDI-5350%20Serial%20Interface%20Software%20Manual.pdf),
+and all but `SU` have been used on this scanner:
+
+| Command | Does |
+| --- | --- |
+| `[C01` | Serial mode, **and resets everything else** |
+| `SU` | Keyboard mode, **and resets everything else** |
+| `+I` | Scan by itself when something is in front of it |
+| `Z2` | Remember the settings after a restart |
+
+The reset turns off scanning by itself. The scanner then stays dark and reads nothing,
+since the till has no trigger button. In serial mode, turn it back on with (check the
+port with `ls /dev/ttyACM*` first):
+
+```sh
+printf '\033[DL5+IZ2\r' | sudo tee /dev/ttyACM0 >/dev/null
+```
+
+The mode is changed by scanning a QR code with the command in it, such as
+`@MENU_OPTO@ZZ@X.Z@C01@X.Z@ZZ@OTPO_UNEM@` for serial mode. Show it about 3 cm wide, 8–14 cm
+from the scanner, then send the command above.
+
+On Skanneroppsett, the scanner is "USB-seriell". The choice is stored in the browser
+profile.
+
 ## On-screen keyboard
 
-The till shouldn't need one from the system. Selling and deposits are all buttons, and "Ny
-person" has its own keyboard. What's left is logging in as staff (to register cards, for
-example), and the login ends when the browser closes, so also at a restart. A USB keyboard
-covers that and maintenance; one is connected already.
+The till shouldn't need one from the system. Selling and deposits are all buttons, "Ny
+person" has its own keyboard, and so does the description of a card on Kort (Vis
+tastatur). BBS itself has no login. What's left is the Django admin, and other pages'
+text fields. A USB keyboard covers those and maintenance; one is connected already.
 
 Ubuntu Server can run one: `wvkbd` and `squeekboard` are in 26.04's repositories and work
 with sway. But both draw below fullscreen windows, so as configured above they would be
@@ -202,5 +247,6 @@ the keyboard by touch.
 - Updating the scripts: `sudo git -C /opt/bbs pull`. The pages themselves update with
   every deploy of the site.
 - If the browser profile ever gets into a bad state, delete
-  `/home/kasse/.local/share/bbs-kasse` and log in again; the readers' permissions come
-  from the policies setup-readers installed, not from the profile.
+  `/home/kasse/.local/share/bbs-kasse` and log in again, then choose the readers on
+  Skanneroppsett again. Their permissions come from the policies setup-readers installed,
+  not from the profile.
