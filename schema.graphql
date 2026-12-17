@@ -508,6 +508,11 @@ type User {
   Their name or, for a login without one, its username. Never an email address.
   """
   displayName: String!
+
+  """
+  Buys at internal prices, as admins and superusers do. Everyone else pays external prices.
+  """
+  internalPrices: Boolean!
 }
 
 input UserInput {

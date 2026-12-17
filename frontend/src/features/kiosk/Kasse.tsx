@@ -81,7 +81,7 @@ const VippsTo = ({ recipients, chosen, onChoose }: VippsToProps) =>
 
 const Kasse = (): React.JSX.Element => {
   const kasse = useKasse();
-  const { tab, buyer, isExternal } = kasse;
+  const { tab, buyer, isExternal, internalPrices } = kasse;
   const [picking, setPicking] = useState(false);
 
   // Window rules on the kasse computer can match this title
@@ -99,7 +99,7 @@ const Kasse = (): React.JSX.Element => {
           <div className={styles.buyerName}>
             <strong>{buyer ? fullName(buyer) : "Ekstern"}</strong>
             {buyer && <span>Saldo {kr(kasse.balance)}</span>}
-            {isExternal && <span className={styles.muted}>Eksterne priser</span>}
+            {internalPrices && <span className={styles.muted}>Interne priser</span>}
           </div>
           <button type="button" className={styles.clear} onClick={kasse.clearUser} aria-label="Fjern kunden">
             ×
@@ -133,7 +133,7 @@ const Kasse = (): React.JSX.Element => {
             imageUrl={product.imageUrl}
             country={product.country}
             active={product.active}
-            price={kr(Number(isExternal ? product.salePriceExt : product.salePriceInt))}
+            price={kr(Number(internalPrices ? product.salePriceInt : product.salePriceExt))}
             count={kasse.order.find((line) => line.productId === product.id)?.amount ?? 0}
             onTap={() => kasse.addProduct(product.id)}
           />

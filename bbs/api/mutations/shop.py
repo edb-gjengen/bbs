@@ -72,13 +72,14 @@ def _customer(customer_id: ID, is_external: bool):  # noqa: FBT001
     return None if is_external else user
 
 
-def _priced_lines(order_lines: list[OrderLineInput], is_external: bool):  # noqa: FBT001
+def _priced_lines(order_lines: list[OrderLineInput], user):
     """The order lines at the buyer's prices, with what they cost in all and what their bonger cover."""
     if not order_lines:
         raise _Refused("order_lines", "Du har ikke valgt hva du skal kjøpe.")
     if len({line.product_id for line in order_lines}) < len(order_lines):
         raise _Refused("order_lines", "Samme vare kan bare stå én gang i en ordre.")
     bong_value = Decimal(models.BarSettings.current().bong_value)
+    internal = models.pays_internal_prices(user)
     lines = []
     total = bong_sum = Decimal(0)
     for line in order_lines:
@@ -92,7 +93,7 @@ def _priced_lines(order_lines: list[OrderLineInput], is_external: bool):  # noqa
             product = models.Product.objects.get(pk=line.product_id)
         except models.Product.DoesNotExist, ValueError:
             raise _Refused("order_lines", "En av varene finnes ikke.") from None
-        price = product.sale_price_ext if is_external else product.sale_price_int
+        price = product.sale_price_int if internal else product.sale_price_ext
         lines.append(models.OrderLine(product=product, amount=line.amount, unit_price=price, bonger=line.bonger))
         total += line.amount * price
         bong_sum += line.bonger * min(price, bong_value)
@@ -167,10 +168,10 @@ def create_order(  # noqa: PLR0913, PLR0917
     vipps_recipient_id: ID | None = None,
 ) -> CreateOrderResponse:
     """
-    Sells the order lines, at external prices for Ekstern. A person pays from their balance by default, and
-    Ekstern in cash; both can pay in cash or by Vipps instead. Bonger pay for single units, each up to the
-    bong value, and the rest is paid by the payment method. Vipps needs the person whose Vipps got the money, and
-    at least the Vipps minimum.
+    Sells the order lines, at external prices unless the buyer is an admin or superuser. A person pays from their
+    balance by default, and Ekstern in cash; both can pay in cash or by Vipps instead. Bonger pay for single units,
+    each up to the bong value, and the rest is paid by the payment method. Vipps needs the person whose Vipps got
+    the money, and at least the Vipps minimum.
 
     With a request ID, the same order can safely be sent again when no answer came: it is only registered once.
 
@@ -186,7 +187,7 @@ def create_order(  # noqa: PLR0913, PLR0917
 
     try:
         user = _customer(customer_id, is_external)
-        lines, total, bong_sum = _priced_lines(order_lines, is_external)
+        lines, total, bong_sum = _priced_lines(order_lines, user)
         to_pay = total - bong_sum
         _check_expected(expected_sum, to_pay)
         method = _payment_method(payment_method, user, to_pay, bong_sum)

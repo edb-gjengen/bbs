@@ -6,13 +6,13 @@ type PricedProduct = { id: string; salePriceExt: string; salePriceInt: string };
 /** To whole øre: adding prices up leaves crumbs, such as 74.85000000000001. */
 export const toOre = (kroner: number) => Math.round(kroner * 100) / 100;
 
-/** What an order costs, at member prices or, for Ekstern, external prices. */
-export const orderTotal = (products: PricedProduct[], order: OrderLineInput[], isExternal: boolean) =>
+/** What an order costs, at external prices or, for admins, internal prices. */
+export const orderTotal = (products: PricedProduct[], order: OrderLineInput[], externalPrices: boolean) =>
   toOre(
     order.reduce((sum, line) => {
       const product = products.find((product) => product.id === line.productId);
       if (!product) return sum;
-      return sum + line.amount * Number(isExternal ? product.salePriceExt : product.salePriceInt);
+      return sum + line.amount * Number(externalPrices ? product.salePriceExt : product.salePriceInt);
     }, 0),
   );
 
@@ -65,13 +65,13 @@ export const bongCover = (unitPrice: number, bongValue: number) => Math.min(unit
 export const priceOrder = <P extends PricedProduct>(
   products: P[],
   order: OrderLineInput[],
-  isExternal: boolean,
+  externalPrices: boolean,
   bongValue: number,
 ) => {
   const lines = order.flatMap((line) => {
     const product = products.find((product) => product.id === line.productId);
     if (!product) return [];
-    const unitPrice = Number(isExternal ? product.salePriceExt : product.salePriceInt);
+    const unitPrice = Number(externalPrices ? product.salePriceExt : product.salePriceInt);
     const bonger = line.bonger ?? 0;
     return [
       {

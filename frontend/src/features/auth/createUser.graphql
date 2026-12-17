@@ -13,6 +13,7 @@ mutation CreateUser(
     id
     firstName
     lastName
+    internalPrices
     profile {
       id
       balance

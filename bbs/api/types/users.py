@@ -78,6 +78,13 @@ class User:
     def display_name(self, root: DjangoUser) -> str:
         return root.get_full_name() or root.username.partition("@")[0]
 
+    @strawberry_django.field(
+        only=["is_staff", "is_superuser"],
+        description="Buys at internal prices, as admins and superusers do. Everyone else pays external prices.",
+    )
+    def internal_prices(self, root: DjangoUser) -> bool:
+        return models.pays_internal_prices(root)
+
 
 @strawberry_django.type(models.Card)
 class Card:

@@ -13,9 +13,9 @@ type Options = {
 };
 
 export const useAllUsers = (options: Options = {}) => {
-  const { data, previousData, loading, error } = useQuery(AllUsersDocument, options);
+  const { data, previousData, loading, error, refetch } = useQuery(AllUsersDocument, options);
   const users = (data ?? previousData)?.allUsers;
-  return { users, loading: loading && !users, error: users ? undefined : error };
+  return { users, loading: loading && !users, error: users ? undefined : error, refetch };
 };
 
 export const useAllProducts = (options: Options = {}) => {

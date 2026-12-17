@@ -313,14 +313,14 @@ def test_create_order_insufficient_funds(user, product, gql_client):
         },
     )
     assert not res.errors
-    assert res.data["createOrder"]["amountLacking"] == 20
+    assert res.data["createOrder"]["amountLacking"] == 25
     assert res.data["createOrder"]["error"] is True
     assert Order.objects.count() == 0
     product.refresh_from_db()
     assert product.inventory_amount == 0
 
 
-def test_create_order_internal_success(user, product, gql_client):
+def test_create_order_from_the_balance(user, product, gql_client):
     user.profile.balance = 100
     user.profile.save()
     res = gql_client.query(
@@ -334,7 +334,7 @@ def test_create_order_internal_success(user, product, gql_client):
     assert not res.errors
     assert res.data["createOrder"]["order"]
     user.profile.refresh_from_db()
-    assert user.profile.balance == 70
+    assert user.profile.balance == 65
     product.refresh_from_db()
     assert product.inventory_amount == -1
     assert not product.active
@@ -367,7 +367,7 @@ def test_create_order_deactivates_sold_out_product(user, product, gql_client):
 
 
 def test_create_order_exact_balance(user, product, gql_client):
-    user.profile.balance = 30
+    user.profile.balance = 35
     user.profile.save()
     res = gql_client.query(
         CREATE_ORDER,
@@ -493,6 +493,28 @@ def test_ekstern_pays_cash_by_default(product, gql_client):
     }
 
 
+@pytest.mark.parametrize(
+    ("rights", "price"),
+    [({}, 35), ({"is_staff": True}, 30), ({"is_superuser": True}, 30)],
+    ids=["person", "admin", "superuser"],
+)
+def test_only_admins_pay_internal_prices(user, product, gql_client, rights, price):
+    get_user_model().objects.filter(pk=user.pk).update(**rights)
+    order = pay(gql_client, user, [{"productId": product.id, "amount": 1}], "KONTANT")["order"]
+    assert (order["orderSum"], order["orderlines"][0]["unitPrice"]) == (price, price)
+    # The kasse shows prices by this
+    assert gql_client.query("{ allUsers { internalPrices } }").data == {"allUsers": [{"internalPrices": price == 30}]}
+
+
+def test_an_admin_selling_to_ekstern_gets_external_prices(admin_user, product, gql_client):
+    variables = {
+        "customerId": str(admin_user.id),
+        "isExternal": True,
+        "orderLines": [{"productId": product.id, "amount": 1}],
+    }
+    assert as_numbers(gql_client.query(PAY, variables).data["createOrder"])["order"]["orderSum"] == 35
+
+
 @pytest.fixture
 def vipps_to(db):  # noqa: ARG001
     """Someone set up in the admin to take Vipps in the kasse."""
@@ -513,7 +535,7 @@ def test_ekstern_can_pay_by_vipps_but_not_from_a_balance(product, gql_client, vi
 def test_a_person_paying_by_vipps_keeps_their_balance(user, product, gql_client, vipps_to):
     result = pay(gql_client, user, [{"productId": product.id, "amount": 1}], "VIPPS", vipps_to)
     assert result["order"]["paymentMethod"] == "VIPPS"
-    assert result["order"]["orderSum"] == 30  # still the internal price
+    assert result["order"]["orderSum"] == 35
     user.profile.refresh_from_db()
     assert user.profile.balance == 10
     assert Order.objects.get().customer == user
@@ -531,20 +553,20 @@ def test_a_bong_pays_up_to_its_value(user, gql_client):
     BarSettings.objects.update_or_create(pk=1, defaults={"bong_value": 50})
     pricey = Product.objects.create(name="Julebrygg", sale_price_int=60, sale_price_ext=70)
     result = pay(gql_client, user, [{"productId": pricey.id, "amount": 2, "bonger": 1}])
-    # 2 x 60, less one bong of 50, from a balance of 10: 60 lacking
-    assert result["amountLacking"] == 60
+    # 2 x 70, less one bong of 50, from a balance of 10: 80 lacking
+    assert result["amountLacking"] == 80
 
     user.profile.balance = 100
     user.profile.save()
     result = pay(gql_client, user, [{"productId": pricey.id, "amount": 1, "bonger": 1}])
     assert result["order"] == {
-        "orderSum": 10,
+        "orderSum": 20,
         "bongSum": 50,
         "paymentMethod": "SALDO",
-        "orderlines": [{"amount": 1, "bonger": 1, "unitPrice": 60}],
+        "orderlines": [{"amount": 1, "bonger": 1, "unitPrice": 70}],
     }
     user.profile.refresh_from_db()
-    assert user.profile.balance == 90
+    assert user.profile.balance == 80
 
 
 def test_bonger_are_checked(product, gql_client):
@@ -565,7 +587,7 @@ def test_inventory_report_splits_payments(user, product, gql_client, vipps_to):
     Transaction.objects.create(user=user, amount=100)
     user.profile.balance = 100
     user.profile.save()
-    pay(gql_client, user, [{"productId": product.id, "amount": 1}])  # 30 from the balance
+    pay(gql_client, user, [{"productId": product.id, "amount": 1}])  # 35 from the balance
     pay(gql_client, None, [{"productId": product.id, "amount": 1}])  # 35 in cash
     pay(gql_client, None, [{"productId": product.id, "amount": 2, "bonger": 1}], "VIPPS", vipps_to)  # 35, one bong
     start_time = timezone.make_naive(timezone.now() - timezone.timedelta(days=1))
@@ -585,14 +607,14 @@ def test_inventory_report_splits_payments(user, product, gql_client, vipps_to):
 
     assert not result.errors
     assert result.data["inventoryReport"] == {
-        "orderPurchases": "100",
-        "balancePurchases": "30",
+        "orderPurchases": "105",
+        "balancePurchases": "35",
         "cashSales": "35",
         "vippsSales": "35",
         "bonger": 1,
         "bongSum": "35",
         # Deposits of 100, less only what was paid from the balance
-        "balanceAtEnd": "70",
+        "balanceAtEnd": "65",
         "products": [{"salesUnits": 4}],
     }
 
@@ -716,7 +738,7 @@ def send_deposit(gql_client, user, amount, request_id):
 
 
 def test_an_order_sent_twice_is_registered_once(user, product, gql_client):
-    UserProfile.objects.filter(user=user).update(balance=30)
+    UserProfile.objects.filter(user=user).update(balance=35)
     Product.objects.filter(pk=product.pk).update(inventory_amount=1)
     lines = [{"productId": product.id, "amount": 1}]
     request_id = uuid4()
@@ -764,7 +786,7 @@ def test_an_order_changed_before_it_is_sent_again(user, product, gql_client):
             "message": "Forrige forsøk gikk gjennom likevel: Test kjøpte 1 borg. Registrer bare det som mangler.",
         }
     assert Order.objects.count() == 1
-    assert UserProfile.objects.get(user=user).balance == 470
+    assert UserProfile.objects.get(user=user).balance == 465
 
 
 def test_an_id_can_be_used_again_after_a_refusal(user, product, gql_client):
@@ -956,7 +978,7 @@ def test_the_report_and_the_last_price_go_by_the_day_of_purchase(user, product, 
 
 
 def test_a_sale_is_kept_to_the_ore(product, user, gql_client):
-    Product.objects.filter(pk=product.pk).update(sale_price_int=Decimal("24.95"), inventory_amount=9)
+    Product.objects.filter(pk=product.pk).update(sale_price_ext=Decimal("24.95"), inventory_amount=9)
     UserProfile.objects.filter(user=user).update(balance=Decimal("74.85"))
     result = gql_client.query(
         """mutation($id: ID!, $lines: [OrderLineInput!]!) {

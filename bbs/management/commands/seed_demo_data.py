@@ -22,6 +22,7 @@ from bbs.models import (
     Product,
     Transaction,
     UserProfile,
+    pays_internal_prices,
 )
 
 # Some users go by first name only, which the frontend handles differently.
@@ -278,7 +279,7 @@ class Command(BaseCommand):
             user = users[user_index][0]
             created_at = self.timestamp(days_ago=days_ago)
             total = sum(
-                (products[name].sale_price_int * amount for name, amount in lines),
+                (products[name].sale_price_ext * amount for name, amount in lines),
                 start=Decimal(0),
             )
             order, created = Order.objects.get_or_create(
@@ -295,7 +296,7 @@ class Command(BaseCommand):
                         order=order,
                         product=product,
                         amount=amount,
-                        unit_price=product.sale_price_int,
+                        unit_price=product.sale_price_ext,
                     )
                     product.inventory_amount -= amount
                     product.save(update_fields=["inventory_amount"])
@@ -450,7 +451,7 @@ class RandomData:
             order_sum = Decimal(0)
             for product in self.rng.sample(products, n_lines):
                 amount = self.rng.choices([1, 2, 3, 6], weights=[55, 30, 10, 5])[0]
-                unit_price = product.sale_price_int if customer else product.sale_price_ext
+                unit_price = product.sale_price_int if pays_internal_prices(customer) else product.sale_price_ext
                 lines.append(OrderLine(product=product, amount=amount, unit_price=unit_price))
                 order_sum += unit_price * amount
                 product.inventory_amount = max(0, product.inventory_amount - amount)

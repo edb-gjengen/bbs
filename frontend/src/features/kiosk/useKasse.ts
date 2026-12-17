@@ -73,7 +73,7 @@ export const useKasse = () => {
 
   // What is being paid was said out loud, so it isn't the time for new prices
   const pollInterval = paying ? 0 : REFRESH_MS;
-  const { users: allUsers = [], loading: usersLoading } = useAllUsers({ pollInterval });
+  const { users: allUsers = [], loading: usersLoading, refetch: refetchUsers } = useAllUsers({ pollInterval });
   const {
     products: allProducts = [],
     loading: productsLoading,
@@ -112,8 +112,10 @@ export const useKasse = () => {
 
   const isExternal = selectedUser === EXTERNAL;
   const buyer = allUsers.find((user) => user.id === selectedUser);
+  /** Only admins have them. Until someone is chosen, prices are the external ones too. */
+  const internalPrices = !!buyer?.internalPrices;
   const balance = balanceOf(buyer);
-  const { lines, total, bongSum, toPay } = priceOrder(allProducts, order, isExternal, bongValue);
+  const { lines, total, bongSum, toPay } = priceOrder(allProducts, order, !internalPrices, bongValue);
   const shortBy = buyer && !isExternal ? Math.max(0, toOre(toPay - balance)) : 0;
 
   // Someone with no money can't buy, but is just who may be about to make a deposit
@@ -275,8 +277,8 @@ export const useKasse = () => {
     if (response?.__typename === "FormErrors") {
       cancelPayment();
       showToast(`${response.message}${upNext.drop()}`, "danger");
-      // It may be that a price is no longer what it says here
-      void Promise.all([refetchProducts(), refetchSettings()]).catch(() => {});
+      // It may be that a price is no longer what it says here, or that the buyer has other prices
+      void Promise.all([refetchProducts(), refetchUsers(), refetchSettings()]).catch(() => {});
       return;
     }
     if (response?.__typename === "CreateOrderSuccess") {
@@ -456,6 +458,7 @@ export const useKasse = () => {
     chooseUser,
     clearUser,
     isExternal,
+    internalPrices,
     buyer,
     balance,
     order,

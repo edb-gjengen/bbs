@@ -141,6 +141,11 @@ class ProductQuerySet(models.QuerySet):
         }
 
 
+def pays_internal_prices(user) -> bool:
+    """External prices are the standard. Only admins and superusers pay the internal ones."""
+    return user is not None and (user.is_staff or user.is_superuser)
+
+
 class Product(models.Model):
     name = models.CharField(max_length=64)
     sale_price_int = models.DecimalField(

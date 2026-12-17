@@ -3,6 +3,7 @@ query userByCard($uid: String!) {
     id
     firstName
     lastName
+    internalPrices
     profile {
       id
       balance

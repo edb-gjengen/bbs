@@ -39,7 +39,7 @@ export const useRegister = () => {
     (product) => foundProducts.includes(product) || order.some((orderLine) => orderLine.productId === product.id),
   );
 
-  const { users: allUsers = [], loading: usersLoading } = useAllUsers();
+  const { users: allUsers = [], loading: usersLoading, refetch: refetchUsers } = useAllUsers();
   // A search is for everyone, also those hidden as inactive
   const foundUsers = allUsers.filter((user) =>
     userSearch.trim()
@@ -133,7 +133,9 @@ export const useRegister = () => {
     showToast(`Hei, ${user.firstName}!`);
   });
 
-  const sum = orderTotal(allProducts, order, selectedUser === USER_EXTERNAL);
+  // Only admins have internal prices
+  const internalPrices = !!allUsers.find((user) => user.id === selectedUser)?.internalPrices;
+  const sum = orderTotal(allProducts, order, !internalPrices);
   const total = formatCurrency(sum);
 
   const onSubmit = async () => {
@@ -176,8 +178,8 @@ export const useRegister = () => {
 
     if (createOrderResponse?.__typename === "FormErrors") {
       showToast(`${createOrderResponse.message}${upNext.drop()}`, "danger");
-      // It may be that a price is no longer what it says here
-      void refetchProducts().catch(() => {});
+      // It may be that a price is no longer what it says here, or that the buyer has other prices
+      void Promise.all([refetchProducts(), refetchUsers()]).catch(() => {});
       return;
     }
 

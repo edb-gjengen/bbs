@@ -42,7 +42,7 @@ describe("order lines", () => {
     assert.deepEqual(removeLine(order, "2"), [{ productId: "1", amount: 2 }]);
   });
 
-  it("totals member and external prices", () => {
+  it("totals internal and external prices", () => {
     const order = [
       { productId: "1", amount: 2 },
       { productId: "2", amount: 1 },
