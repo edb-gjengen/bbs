@@ -912,3 +912,24 @@ def test_a_sale_is_kept_to_the_ore(product, user, gql_client):
     assert result.data["createOrder"]["__typename"] == "CreateOrderSuccess"
     assert Order.objects.get().order_sum == Decimal("74.85")
     assert UserProfile.objects.get(user=user).balance == 0
+
+
+def test_people_can_do_without_an_email(db, gql_client):  # noqa: ARG001
+    for _ in range(2):
+        result = gql_client.query(CREATE_USER, {"input": {"firstName": "Åse", "lastName": "Nord", "email": ""}})
+        assert result.data["createUser"]["firstName"] == "Åse"
+    first, second = get_user_model().objects.filter(first_name="Åse")
+    assert first.username != second.username
+    assert first.username.startswith("åse-nord-")
+    assert (first.email, first.profile.balance, first.profile.image) == ("", 0, "")
+
+
+def test_create_user_with_an_email_someone_got_later(user, gql_client):
+    user.email = "Later@example.com"
+    user.save()
+    res = gql_client.query(
+        CREATE_USER,
+        {"input": {"email": "later@example.com", "firstName": "New", "lastName": "User"}},
+        assert_no_errors=False,
+    )
+    assert res.errors[0]["extensions"]["code"] == "EMAIL_TAKEN"

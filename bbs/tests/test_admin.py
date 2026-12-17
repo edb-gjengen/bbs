@@ -235,3 +235,26 @@ def test_a_product_can_cost_kroner_and_ore(admin_client, product):
     assert admin_client.post(url, {**open_form(admin_client, url), "sale_price_int": "24.95"}).status_code == 302
     product.refresh_from_db()
     assert product.sale_price_int == Decimal("24.95")
+
+
+def test_someone_who_gets_an_email_gets_a_picture(admin_client, django_user_model):
+    person = django_user_model.objects.create_user("kari-abc234", first_name="Kari")
+    profile = UserProfile.objects.create(user=person, balance=50)
+    form = {
+        "username": person.username,
+        "first_name": "Kari",
+        "email": "kari@example.test",
+        "is_active": "on",
+        "date_joined_0": "2026-01-01",
+        "date_joined_1": "10:00:00",
+    }
+    assert admin_client.post(f"/admin/auth/user/{person.pk}/change/", form).status_code == 302
+    profile.refresh_from_db()
+    assert profile.image.startswith("https://www.gravatar.com/avatar/")
+    assert profile.balance == 50
+
+    # A picture chosen by hand stays
+    UserProfile.objects.update(image="https://example.test/kari.jpg")
+    admin_client.post(f"/admin/auth/user/{person.pk}/change/", form | {"email": "other@example.test"})
+    profile.refresh_from_db()
+    assert profile.image == "https://example.test/kari.jpg"

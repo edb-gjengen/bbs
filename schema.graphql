@@ -183,7 +183,7 @@ type Mutation {
   createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
 
   """
-  Create a person, with their card if card_uid is given. Only staff may register cards. When the card can't be registered, the person isn't created either.
+  Create a person, with their card if card_uid is given. They can do without an email. Only staff may register cards. When the card can't be registered, the person isn't created either.
   """
   createUser(input: UserInput!, cardUid: String! = "", cardLabel: String! = ""): User!
 

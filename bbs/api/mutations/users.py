@@ -4,6 +4,9 @@ import strawberry
 import strawberry_django
 from django.contrib.auth.models import User as DjangoUser
 from django.db import transaction
+from django.db.models import Q
+from django.utils.crypto import get_random_string
+from django.utils.text import slugify
 from graphql import GraphQLError
 from strawberry import ID, Info, auto
 
@@ -31,18 +34,25 @@ def _card_taken(uid: str) -> str | None:
     return f"Kortet er allerede registrert på {owner}. Fjern det først."
 
 
+def _username(first_name: str, last_name: str) -> str:
+    """A username for someone without an email. Nobody logs in with it, but it is what the Django admin shows."""
+    name = slugify(f"{first_name} {last_name}", allow_unicode=True)[:100]
+    return f"{name or 'person'}-{get_random_string(6, 'abcdefghjkmnpqrstuvwxyz23456789')}"
+
+
 def _refusal(code: str, message: str) -> GraphQLError:
     return GraphQLError(message, extensions={"code": code})
 
 
 @strawberry.mutation(
-    description="Create a person, with their card if card_uid is given. Only staff may register cards. "
-    "When the card can't be registered, the person isn't created either."
+    description="Create a person, with their card if card_uid is given. They can do without an email. "
+    "Only staff may register cards. When the card can't be registered, the person isn't created either."
 )
 @transaction.atomic
 def register_mutation(info: Info, input: UserInput, card_uid: str = "", card_label: str = "") -> User:  # noqa: A002
-    # The email is also the username, which has to be unique
-    if DjangoUser.objects.filter(username__iexact=input.email).exists():
+    email = (input.email or "").strip()
+    # The email is also the username, which has to be unique. Those who got theirs later have another username
+    if email and DjangoUser.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
         raise _refusal("EMAIL_TAKEN", "Det finnes allerede en person med denne e-posten.")
     card_uid = models.normalize_scan(card_uid)
     if card_uid:
@@ -54,8 +64,8 @@ def register_mutation(info: Info, input: UserInput, card_uid: str = "", card_lab
     user = DjangoUser.objects.create_user(
         first_name=input.first_name,
         last_name=input.last_name,
-        email=input.email,
-        username=input.email,
+        email=email,
+        username=email or _username(input.first_name, input.last_name),
     )
     models.UserProfile.objects.create(user=user)
     if card_uid:

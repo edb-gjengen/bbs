@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -155,6 +156,18 @@ class InventoryTransactionAdmin(UndoOnDeleteAdmin):
 @admin.register(UserProfile)
 class UserProfileAdmin(KeepsSalesAdmin):
     changed_by_sales = ("balance",)
+
+
+admin.site.unregister(get_user_model())
+
+
+@admin.register(get_user_model())
+class PersonAdmin(UserAdmin):
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # People can be created without an email, so this may be when there is one to find a picture by.
+        # Only the picture is written, so that the balance isn't
+        UserProfile.objects.filter(user=obj, image="").update(image=UserProfile(user=obj).image_url())
 
 
 @admin.register(BarSettings)

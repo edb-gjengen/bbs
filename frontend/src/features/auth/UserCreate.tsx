@@ -1,4 +1,3 @@
-import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { useMutation, useQuery } from "@apollo/client/react";
 import React, { useState } from "react";
 
@@ -8,18 +7,11 @@ import { normalizeScan } from "../../scanner/normalize";
 import { CreateUserDocument, ViewerDocument } from "../../types";
 import { djangoUrl } from "../../utils/api";
 import styles from "./UserCreate.module.css";
+import { refusal } from "./refusal";
 
 const EMPTY = { firstName: "", lastName: "", email: "", cardUid: "", cardLabel: "" };
 
 const LOGIN_URL = djangoUrl(`/accounts/login/?next=${encodeURIComponent("/users/create")}`);
-
-/** Why the server refused, if that is something the person filling in the form can do something about. */
-const refusal = (error: unknown) =>
-  CombinedGraphQLErrors.is(error)
-    ? error.errors.find(({ extensions }) =>
-        ["EMAIL_TAKEN", "CARD_TAKEN", "STAFF_ONLY"].includes(String(extensions?.code)),
-      )?.message
-    : undefined;
 
 const UserCreate = () => {
   const [person, setPerson] = useState(EMPTY);
@@ -59,7 +51,7 @@ const UserCreate = () => {
     const lastName = person.lastName.trim();
     const email = person.email.trim();
     const cardUid = person.cardUid.trim();
-    if (!firstName || !lastName || !email) {
+    if (!firstName || !lastName) {
       setChecked(true);
       return;
     }
@@ -86,7 +78,7 @@ const UserCreate = () => {
         value={person[name]}
         onChange={({ target }) => setPerson((current) => ({ ...current, [name]: target.value }))}
       />
-      {checked && !person[name].trim() && <span>Må fylles ut.</span>}
+      {checked && name !== "email" && !person[name].trim() && <span>Må fylles ut.</span>}
     </label>
   );
 
@@ -96,7 +88,7 @@ const UserCreate = () => {
       <form onSubmit={onSubmit} className={styles.form}>
         {field("firstName", "Fornavn")}
         {field("lastName", "Etternavn")}
-        {field("email", "E-post", "email")}
+        {field("email", "E-post (valgfritt)", "email")}
         {viewer?.isStaff && (
           <label>
             Kort (valgfritt)
