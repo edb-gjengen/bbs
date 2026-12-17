@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import React, { MouseEventHandler } from "react";
 
+import { PersonInitials } from "../../components/PersonInitials";
 import { AllUsersQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import styles from "./UserCard.module.css";
@@ -27,7 +28,8 @@ export const UserCard = ({ user, onUser, active = false }: UserCardProps): React
         {user?.profile?.image && (
           <img src={user.profile?.image} alt={`Profilbilde av ${user.firstName}`} className={styles.avatar} />
         )}
-        {!user?.profile?.image && (
+        {user && !user.profile?.image && <PersonInitials person={user} className={styles.avatar} />}
+        {!user && (
           <span className={styles.avatar}>
             <span className={styles.noAvatar} />
           </span>

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import React, { useState } from "react";
 
+import { PersonInitials } from "../../components/PersonInitials";
 import type { AllUsersQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import styles from "./PersonPicker.module.css";
@@ -57,7 +58,7 @@ export const PersonPicker = ({ users, showAll, onShowAll, onPick, onClose }: Per
               {user.profile?.image ? (
                 <img className={styles.avatar} src={user.profile.image} alt="" draggable={false} />
               ) : (
-                <span className={styles.avatar} />
+                <PersonInitials person={user} className={styles.avatar} />
               )}
               <span className={styles.name}>{nameOf(user)}</span>
               <span className={styles.balance}>{formatCurrency(Number(user.profile?.balance) || 0)} kr</span>

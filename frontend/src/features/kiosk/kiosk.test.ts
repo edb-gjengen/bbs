@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { hue, initials, personInitials } from "../../utils/initials.ts";
 import { addBong, addLine, bongCover, orderTotal, priceOrder, removeBong, removeLine } from "../../utils/order.ts";
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit.ts";
 import { IDLE, MIN_THANKS_MS, START, THANKS_MS, nextShown, thanksEnd } from "./display.ts";
 import type { DisplayBuyer, DisplayState } from "./display.ts";
 import { cashSuggestions } from "./payment.ts";
-import { hue, initials } from "./productLook.ts";
 
 describe("order lines", () => {
   const products = [
@@ -170,6 +170,12 @@ describe("product tiles without a photo", () => {
     assert.equal(initials("7 Fjell Hopyards IPA"), "7F");
     assert.equal(initials("ægir  sumble"), "ÆS");
     assert.equal(initials("Munkholm"), "M");
+  });
+
+  it("gives people the initials of their first and last name", () => {
+    assert.equal(personInitials({ firstName: "Anna Maria", lastName: "Berg" }), "AB");
+    assert.equal(personInitials({ firstName: "åse", lastName: "" }), "Å");
+    assert.equal(personInitials({ firstName: "", lastName: "" }), "");
   });
 
   it("get a steady colour of their own", () => {

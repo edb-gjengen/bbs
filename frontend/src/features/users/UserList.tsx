@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { GQLError } from "../../components/GQLError";
+import { PersonInitials } from "../../components/PersonInitials";
 import { SearchField } from "../../components/SearchField";
 import { useAllUsers } from "../../hooks/useFresh";
 import { matchesSearch } from "../../utils/search";
@@ -59,7 +60,7 @@ const UserList = (): React.JSX.Element => {
                           {user.profile?.image ? (
                             <img src={user.profile.image} alt="" loading="lazy" />
                           ) : (
-                            <span className={styles.noPicture} />
+                            <PersonInitials person={user} className={styles.noPicture} />
                           )}
                           <span>{fullName(user) || "Uten navn"}</span>
                         </Link>

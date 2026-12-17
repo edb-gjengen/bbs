@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import React from "react";
 
+import { hue, initials } from "../../utils/initials";
 import styles from "./ProductTile.module.css";
-import { hue, initials } from "./productLook";
 
 type ProductTileProps = {
   name: string;

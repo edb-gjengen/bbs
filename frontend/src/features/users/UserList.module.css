@@ -100,8 +100,15 @@ a.createLink {
   height: 2rem;
   flex: none;
   border-radius: 50%;
-  background: rgb(35, 15, 41);
   object-fit: cover;
+}
+
+.group img {
+  background: rgb(35, 15, 41);
+}
+
+.group .noPicture {
+  font-size: 0.75rem;
 }
 
 .oldTimers {
