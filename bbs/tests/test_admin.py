@@ -196,3 +196,42 @@ def test_the_buyer_is_the_one_registering_unless_chosen(admin_client, user, prod
     assert admin_client.post("/admin/bbs/inventorytransaction/add/", data).status_code == 302
     purchase = InventoryTransaction.objects.get()
     assert (purchase.bought_by, str(purchase.bought_on)) == (user, "2026-01-31")
+
+
+def test_prices_have_two_decimals_in_the_admin(admin_client, user, product):
+    order = Order.objects.create(customer=user, order_sum=40)
+    OrderLine.objects.create(order=order, product=product, amount=1, unit_price=Decimal("24.95"))
+    deposit = Transaction.objects.create(user=user, amount=300)
+    for page, price in (
+        ("order/", "40.00 kr"),
+        (f"order/{order.pk}/change/", "24.95"),
+        ("transaction/", "300.00 kr"),
+        (f"transaction/{deposit.pk}/change/", "300.00"),
+        (f"userprofile/{user.profile.pk}/change/", 'value="10.00"'),
+        (f"product/{product.pk}/change/", 'value="30.00"'),
+    ):
+        assert price in admin_client.get(f"/admin/bbs/{page}").content.decode(), page
+
+
+def test_the_unit_price_is_shown_rounded_but_kept_exact(admin_client, user, product):
+    exact = Decimal("19.9833")
+    purchase = InventoryTransaction.objects.create(user=user, product=product, amount=6, pack_size=6, unit_price=exact)
+    assert "(19.98 kr each)" in admin_client.get("/admin/bbs/inventorytransaction/").content.decode()
+
+    url = f"/admin/bbs/inventorytransaction/{purchase.pk}/change/"
+    page = admin_client.get(url).content.decode()
+    assert 'value="19.98"' in page
+    assert "19.9833" not in page
+
+    form = {"user": user.pk, "bought_by": user.pk, "bought_on": "2026-01-31", "pack_size": 6, "unit_price": "19.98"}
+    for changes, unit_price in (({"comment": "Receipt 12"}, exact), ({"unit_price": "21.5"}, Decimal("21.5"))):
+        assert admin_client.post(url, form | changes).status_code == 302
+        purchase.refresh_from_db()
+        assert purchase.unit_price == unit_price
+
+
+def test_a_product_can_cost_kroner_and_ore(admin_client, product):
+    url = f"/admin/bbs/product/{product.pk}/change/"
+    assert admin_client.post(url, {**open_form(admin_client, url), "sale_price_int": "24.95"}).status_code == 302
+    product.refresh_from_db()
+    assert product.sale_price_int == Decimal("24.95")

@@ -178,3 +178,20 @@ describe("product tiles without a photo", () => {
     assert.ok(hue("Ægir Sumble") >= 0 && hue("Ægir Sumble") < 360);
   });
 });
+
+describe("prices with øre", () => {
+  const products = [
+    { id: "1", salePriceInt: "24.95", salePriceExt: "29.90" },
+    { id: "2", salePriceInt: "0.10", salePriceExt: "0.20" },
+  ];
+  const order = [
+    { productId: "1", amount: 3, bonger: 1 },
+    { productId: "2", amount: 3 },
+  ];
+
+  it("adds up to whole øre", () => {
+    assert.equal(orderTotal(products, order, false), 75.15);
+    const { lines, total, bongSum, toPay } = priceOrder(products, order, false, 50);
+    assert.deepEqual([...lines.map((line) => line.sum), total, bongSum, toPay], [74.85, 0.3, 75.15, 24.95, 50.2]);
+  });
+});

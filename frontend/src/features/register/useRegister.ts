@@ -183,7 +183,7 @@ export const useRegister = () => {
 
     if (createOrderResponse?.__typename === "InsufficientFunds") {
       showToast(
-        `${createOrderResponse.message} Du mangler ${createOrderResponse.amountLacking},-${upNext.drop()}`,
+        `${createOrderResponse.message} Du mangler ${formatCurrency(createOrderResponse.amountLacking)} kr.${upNext.drop()}`,
         "danger",
       );
     }

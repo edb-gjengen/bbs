@@ -8,6 +8,7 @@ import { useToast } from "../../hooks/useToast";
 import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
 import { CreateDepositDocument } from "../../types";
+import { formatCurrency } from "../../utils/currency";
 import { useCardLookup } from "../cards/useCardLookup";
 
 export const useDeposit = () => {
@@ -72,7 +73,7 @@ export const useDeposit = () => {
     if (res.data?.createDeposit?.__typename === "CreateDepositSuccess") {
       const { transaction } = res.data.createDeposit;
       showToast(
-        `${transaction.user.firstName} har satt inn ${transaction.amount}. Ny saldo er ${transaction.user.profile?.balance}.`,
+        `${transaction.user.firstName} har satt inn ${formatCurrency(Number(transaction.amount))} kr. Ny saldo er ${formatCurrency(Number(transaction.user.profile?.balance))} kr.`,
       );
       reset(next.userId);
       return;

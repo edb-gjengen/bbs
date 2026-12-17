@@ -17,7 +17,7 @@ UserModel = get_user_model()
 
 # More than anyone buys at once, and few enough that the sum can be stored
 MAX_UNITS = 1000
-MAX_ORDER_SUM = Decimal(10) ** (models.MAX_DIGITS - models.DECIMAL_PLACES)
+MAX_ORDER_SUM = Decimal(10) ** (models.PRICE_MAX_DIGITS - models.PRICE_DECIMAL_PLACES)
 
 
 @strawberry.input

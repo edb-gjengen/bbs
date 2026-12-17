@@ -10,7 +10,8 @@ import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CreateDepositDocument, CreateOrderDocument, KasseSettingsDocument, OrderLineInput } from "../../types";
 import type { AllUsersQuery, PaymentMethod } from "../../types";
-import { addBong, addLine, priceOrder, removeBong, removeLine } from "../../utils/order";
+import { formatCurrency } from "../../utils/currency";
+import { addBong, addLine, priceOrder, removeBong, removeLine, toOre } from "../../utils/order";
 import { activeUserFilter, isOldTimer } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit";
@@ -100,7 +101,7 @@ export const useKasse = () => {
   const buyer = allUsers.find((user) => user.id === selectedUser);
   const balance = balanceOf(buyer);
   const { lines, total, bongSum, toPay } = priceOrder(allProducts, order, isExternal, bongValue);
-  const shortBy = buyer && !isExternal ? Math.max(0, toPay - balance) : 0;
+  const shortBy = buyer && !isExternal ? Math.max(0, toOre(toPay - balance)) : 0;
 
   // Someone with no money can't buy, but is just who may be about to make a deposit
   const isOffered = (user: User) => (tab === "deposit" ? !isOldTimer(user) : activeUserFilter(user));
@@ -279,7 +280,10 @@ export const useKasse = () => {
       return;
     }
     if (!depositOk) {
-      showToast(`${buyer.firstName} kan sette inn opptil ${depositRoom(balance, saldoMax)} kr.`, "danger");
+      showToast(
+        `${buyer.firstName} kan sette inn opptil ${formatCurrency(depositRoom(balance, saldoMax))} kr.`,
+        "danger",
+      );
       return;
     }
     setConfirmingDeposit(true);

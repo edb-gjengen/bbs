@@ -16,7 +16,10 @@ from django_countries.fields import CountryField
 
 EXTERNAL_USER = "Ekstern"
 MAX_DIGITS = 9
-DECIMAL_PLACES = 1
+# Kroner and øre, up to 99 999 999.99
+PRICE_MAX_DIGITS = 10
+PRICE_DECIMAL_PLACES = 2
+ALCOHOL_DECIMAL_PLACES = 1
 # Bottles come in 0.275 l and cans in 0.187 l
 VOLUME_DECIMAL_PLACES = 3
 # A pack's price divided by its units, exact enough that multiplying gives the pack's price back
@@ -109,10 +112,10 @@ class ProductQuerySet(models.QuerySet):
 class Product(models.Model):
     name = models.CharField(max_length=64)
     sale_price_int = models.DecimalField(
-        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="internal price (kr)"
+        max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, verbose_name="internal price (kr)"
     )
     sale_price_ext = models.DecimalField(
-        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="external price (kr)"
+        max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, verbose_name="external price (kr)"
     )
     description = models.CharField(max_length=256, blank=True)
     product_type = models.CharField(
@@ -131,7 +134,7 @@ class Product(models.Model):
     )
     alcohol_percent = models.DecimalField(
         max_digits=MAX_DIGITS,
-        decimal_places=DECIMAL_PLACES,
+        decimal_places=ALCOHOL_DECIMAL_PLACES,
         null=True,
         blank=True,
         verbose_name="alcohol (%)",
@@ -265,14 +268,17 @@ class Order(models.Model):
     )
     # What was paid, by payment_method: the lines' prices less what bonger covered
     order_sum = models.DecimalField(
-        db_column="sum", max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="total (kr)"
+        db_column="sum", max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, verbose_name="total (kr)"
     )
     payment_method = models.CharField(
         max_length=16, choices=PaymentMethod.choices, default=PaymentMethod.SALDO, verbose_name="paid with"
     )
     # What the order's bonger covered, at the bong value when it was sold
     bong_sum = models.DecimalField(
-        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="covered by vouchers (kr)"
+        max_digits=PRICE_MAX_DIGITS,
+        decimal_places=PRICE_DECIMAL_PLACES,
+        default=0,
+        verbose_name="covered by vouchers (kr)",
     )
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
@@ -296,7 +302,7 @@ class Order(models.Model):
         return ", ".join([str(ol) for ol in self.orderlines.all()])
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.customer or 'External'}: {self.order_sum} kr"
+        return f"{self.customer or 'External'}: {self.order_sum:.2f} kr"
 
 
 class OrderLineManager(models.QuerySet):
@@ -334,7 +340,7 @@ class OrderLine(models.Model):
     # FIXME: rename to quantity
     amount = models.IntegerField(verbose_name="quantity")
     # FIXME: rename to price
-    unit_price = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES)
+    unit_price = models.DecimalField(max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES)
     # How many of the units were paid with a bong
     bonger = models.PositiveIntegerField(default=0, verbose_name="paid with vouchers")
 
@@ -345,7 +351,7 @@ class OrderLine(models.Model):
         return self.amount * self.unit_price
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.amount} {self.product} ({self.unit_price} kr each)"
+        return f"{self.amount} {self.product} ({self.unit_price:.2f} kr each)"
 
     class Meta:  # noqa: DJ012
         constraints = [
@@ -359,7 +365,9 @@ class Transaction(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transactions", verbose_name="person"
     )
-    amount = models.DecimalField(max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, verbose_name="amount (kr)")
+    amount = models.DecimalField(
+        max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, verbose_name="amount (kr)"
+    )
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -371,7 +379,7 @@ class Transaction(models.Model):
         self.delete()
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.id}: {self.user}: {self.amount}"
+        return f"{self.id}: {self.user}: {self.amount:.2f} kr"
 
     class Meta:  # noqa: DJ012
         verbose_name = "deposit"
@@ -425,7 +433,7 @@ class InventoryTransaction(models.Model):
         self.delete()
 
     def __str__(self):  # noqa: DJ012
-        return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} units ({self.unit_price} kr each)"
+        return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} units ({self.unit_price:.2f} kr each)"
 
     def save(self, **kwargs):  # noqa: DJ012
         if self.bought_by_id is None:
@@ -445,7 +453,7 @@ class UserProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile", verbose_name="person"
     )
     balance = models.DecimalField(
-        max_digits=MAX_DIGITS, decimal_places=DECIMAL_PLACES, default=0, verbose_name="balance (kr)"
+        max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, default=0, verbose_name="balance (kr)"
     )
     image = models.URLField(blank=True, verbose_name="picture (link)")
 

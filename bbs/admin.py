@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -118,8 +121,27 @@ class TransactionAdmin(UndoOnDeleteAdmin):
         UserProfile.adjust_balance(obj.user, obj.amount)
 
 
+class InventoryTransactionForm(forms.ModelForm):
+    """Shows the unit price in kroner and øre. It has more decimals when a pack's price didn't divide evenly."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.exact_unit_price = self.instance.unit_price
+            self.initial["unit_price"] = self.exact_unit_price.quantize(Decimal("0.01"))
+
+    def clean_unit_price(self):
+        """The exact price is kept, unless another one was entered."""
+        unit_price = self.cleaned_data["unit_price"]
+        if self.instance.pk and unit_price == self.initial["unit_price"]:
+            return self.exact_unit_price
+        return unit_price
+
+
 @admin.register(InventoryTransaction)
 class InventoryTransactionAdmin(UndoOnDeleteAdmin):
+    form = InventoryTransactionForm
+
     def get_readonly_fields(self, request, obj=None):  # noqa: ARG002
         # These have changed the stock. The price and the comment can be corrected.
         return ["product", "amount"] if obj else []

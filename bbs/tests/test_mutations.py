@@ -898,3 +898,17 @@ def test_the_report_and_the_last_price_go_by_the_day_of_purchase(user, product, 
             {"s": f"{day}T00:00:00", "e": f"{day}T23:59:59.999999"},
         ).data["inventoryReport"]
         assert Decimal(report["inventoryPurchases"]) == value
+
+
+def test_a_sale_is_kept_to_the_ore(product, user, gql_client):
+    Product.objects.filter(pk=product.pk).update(sale_price_int=Decimal("24.95"), inventory_amount=9)
+    UserProfile.objects.filter(user=user).update(balance=Decimal("74.85"))
+    result = gql_client.query(
+        """mutation($id: ID!, $lines: [OrderLineInput!]!) {
+          createOrder(customerId: $id, orderLines: $lines, expectedSum: "74.85") { __typename }
+        }""",
+        variables={"id": user.pk, "lines": [{"productId": product.pk, "amount": 3}]},
+    )
+    assert result.data["createOrder"]["__typename"] == "CreateOrderSuccess"
+    assert Order.objects.get().order_sum == Decimal("74.85")
+    assert UserProfile.objects.get(user=user).balance == 0
