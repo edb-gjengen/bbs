@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from "
 
 import { SearchField } from "../../components/SearchField";
 import { UserStatsDocument } from "../../types";
+import { formatSum } from "../../utils/currency";
 import { matchesSearch } from "../../utils/search";
 import { ChartTooltip } from "./ChartTooltip";
 import styles from "./Stats.module.css";
@@ -24,7 +25,7 @@ const BAR_HEIGHT = 44;
 // The axis below the bars, with its label
 const AXIS_HEIGHT = 70;
 
-const formatKroner = (value: number) => `${value.toLocaleString("no")} kr`;
+const formatKroner = (value: number) => `${formatSum(value)} kr`;
 
 const UserStats = () => {
   const { range } = usePeriod();

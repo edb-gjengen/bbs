@@ -322,7 +322,7 @@ export const useKasse = () => {
       return;
     }
     if (response?.__typename === "AboveMaxSaldo") {
-      showToast(`Saldoen kan ikke bli over ${response.maxSaldo} kr.`, "danger");
+      showToast(`Saldoen kan ikke bli over ${formatCurrency(response.maxSaldo)} kr.`, "danger");
       return;
     }
     if (response?.__typename === "FormErrors") {

@@ -103,7 +103,7 @@ const Log = () => {
                     ))}
                   </td>
                   <td className="number">
-                    {Number(order.orderSum)}
+                    {formatCurrency(Number(order.orderSum))}
                     <small className="phone-only">{paidWith(order)}</small>
                   </td>
                   <td className="phone-hidden">{paidWith(order)}</td>
@@ -144,7 +144,7 @@ const Log = () => {
                 <tr key={trans.id}>
                   <td>{formatTime(trans.created)}</td>
                   <td>{trans.user.displayName}</td>
-                  <td className="number">{Number(trans.amount)}</td>
+                  <td className="number">{formatCurrency(Number(trans.amount))}</td>
                 </tr>
               ))}
               {!transactions.length && (

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 
 import { GQLError } from "../../components/GQLError";
 import { SchemaUser as User, UserDetailDocument, SchemaUserProfile as UserProfile } from "../../types";
+import { formatSum } from "../../utils/currency";
 import { formatDate, formatMonth } from "../../utils/time";
 import { PurchasesOverTimeChart } from "../stats/PurchasesOverTimeChart";
 import { NoPurchases } from "../stats/StatsView";
@@ -44,13 +45,13 @@ const UserDetail = () => {
           <div>Statistikk</div>
           <ul>
             <li>
-              Saldo: <strong>{Number(profile.balance).toLocaleString("no")} kr</strong>
+              Saldo: <strong>{formatSum(Number(profile.balance))} kr</strong>
             </li>
             <li>
               Siste kjøp: <strong>{hasPurchases ? formatDate(profile.lastPurchaseDate) : "Aldri"}</strong>
             </li>
             <li>
-              Kjøp totalt: <strong>{Number(profile.orderSumTotal).toLocaleString("no")} kr</strong>
+              Kjøp totalt: <strong>{formatSum(Number(profile.orderSumTotal))} kr</strong>
             </li>
           </ul>
         </div>
@@ -75,7 +76,7 @@ const UserDetail = () => {
                   <tr key={topMonth.period}>
                     <th scope="row">{formatMonth(topMonth.period)}</th>
                     <td className="number">{topMonth.count}</td>
-                    <td className="number">{Number(topMonth.sum).toLocaleString("no")} kr</td>
+                    <td className="number">{formatSum(Number(topMonth.sum))} kr</td>
                   </tr>
                 ))}
               </tbody>

@@ -90,7 +90,7 @@ export const useDeposit = () => {
     }
     if (res.data?.createDeposit?.__typename === "AboveMaxSaldo") {
       showToast(
-        `${res.data.createDeposit.message}. Ny saldo ville vært ${res.data.createDeposit.above} mer enn maksimalt ${res.data.createDeposit.maxSaldo}.`,
+        `${res.data.createDeposit.message}. Ny saldo ville vært ${formatCurrency(res.data.createDeposit.above)} kr mer enn maksimalt ${formatCurrency(res.data.createDeposit.maxSaldo)} kr.`,
         "danger",
       );
     }
