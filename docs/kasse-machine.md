@@ -77,9 +77,9 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
 
 1. **Network access to BBS.** bbs.neuf.no lets in only certain addresses, or a login from its
    password file (`edb-infra/roles/bbs.md`). Biceps and triceps are let in by their
-   addresses on the wired workstation network (`158.36.186.0/25`). The till needs a fixed
-   address there and a line in edb-infra's `group_data/bbs.py`, or that login saved in the
-   browser.
+   addresses on the wired workstation network (`158.36.186.0/25`). The till is on the NAT
+   network (`10.10.0.0/16`), where it shares its outside address with everyone else, so it
+   can't be let in that way. It logs in by itself instead, see The site's login.
 
 2. **Copy anything worth keeping** from the disk; the installation erases it.
 
@@ -197,6 +197,21 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
 7. Reboot. Both windows should open on their screens, and a scan should reach the
    kasse. In BBS, check Skanneroppsett on the till once to see that the readers are
    found.
+
+## The site's login
+
+Chrome asks for nginx's login each time it starts, and the till has no keyboard to type it
+on. `bin/kasse` sends it when it's saved on the machine, as one line, `user:password`:
+
+```sh
+sudo install -m 640 -g kasse /dev/null /etc/bbs/login
+sudo nano /etc/bbs/login
+sudo reboot
+```
+
+Only root and `kasse` can read the file, but the login also shows in the list of running
+programs, so don't give others an account on the till. If Chrome asks anyway, the login in the
+file is wrong or has been changed.
 
 ## The barcode scanner
 
