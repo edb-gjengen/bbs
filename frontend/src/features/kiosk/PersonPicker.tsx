@@ -13,6 +13,7 @@ type PersonPickerProps = {
   showAll: boolean;
   onShowAll: (showAll: boolean) => void;
   onPick: (userId: string) => void;
+  onNew: () => void;
   onClose: () => void;
 };
 
@@ -20,7 +21,14 @@ const nameOf = (user: User) => `${user.firstName} ${user.lastName}`.trim();
 const letterOf = (user: User) => nameOf(user).charAt(0).toLocaleUpperCase("nb");
 
 /** For someone without their card: every person by name, narrowed by first letter (no keyboard needed). */
-export const PersonPicker = ({ users, showAll, onShowAll, onPick, onClose }: PersonPickerProps): React.JSX.Element => {
+export const PersonPicker = ({
+  users,
+  showAll,
+  onShowAll,
+  onPick,
+  onNew,
+  onClose,
+}: PersonPickerProps): React.JSX.Element => {
   const [letter, setLetter] = useState("");
   const letters = [...new Set(users.map(letterOf))].sort((a, b) => a.localeCompare(b, "nb"));
   const shown = letter ? users.filter((user) => letterOf(user) === letter) : users;
@@ -30,6 +38,9 @@ export const PersonPicker = ({ users, showAll, onShowAll, onPick, onClose }: Per
       <div className={styles.dialog}>
         <header className={styles.header}>
           <h2 id="person-picker-title">Velg person</h2>
+          <button type="button" className={clsx("primary", styles.new)} onClick={onNew}>
+            + Ny person
+          </button>
           <button type="button" onClick={() => onShowAll(!showAll)}>
             {showAll ? "Skjul inaktive" : "Vis alle"}
           </button>

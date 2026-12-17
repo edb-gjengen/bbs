@@ -8,7 +8,13 @@ import { useToast } from "../../hooks/useToast";
 import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import { CreateDepositDocument, CreateOrderDocument, KasseSettingsDocument, OrderLineInput } from "../../types";
+import {
+  CreateDepositDocument,
+  CreateOrderDocument,
+  KasseSettingsDocument,
+  OrderLineInput,
+  ViewerDocument,
+} from "../../types";
 import type { AllUsersQuery, PaymentMethod } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { addBong, addLine, priceOrder, removeBong, removeLine, toOre } from "../../utils/order";
@@ -63,6 +69,8 @@ export const useKasse = () => {
   /** Cash or Vipps being paid, waiting for the kasse to confirm it; with the cash handed over, if entered. */
   const [paying, setPaying] = useState<PaidOnTheSpot | null>(null);
   const [received, setReceived] = useState<number | null>(null);
+  /** NewPerson is open. */
+  const [addingPerson, setAddingPerson] = useState(false);
 
   // What is being paid was said out loud, so it isn't the time for new prices
   const pollInterval = paying ? 0 : REFRESH_MS;
@@ -78,6 +86,8 @@ export const useKasse = () => {
     refetch: refetchSettings,
   } = useQuery(KasseSettingsDocument, { pollInterval });
   const settings = newSettings ?? previousSettings;
+  const { data: viewerData } = useQuery(ViewerDocument);
+  const isStaff = !!viewerData?.viewer.isStaff;
   const orderRequestId = useRequestId();
   const depositRequestId = useRequestId();
   const [createOrder, { loading: buying }] = useMutation(CreateOrderDocument);
@@ -89,7 +99,7 @@ export const useKasse = () => {
   const upNext = useUpNext();
   const sending = buying || depositing;
   /** A dialog asks about this buyer and this amount, so neither may change under it. */
-  const asking = paying !== null || lacking !== null || confirmingDeposit;
+  const asking = paying !== null || lacking !== null || confirmingDeposit || addingPerson;
   // For a card lookup, which can take until after one of them has changed
   const now = useRef({ sending, asking });
   useEffect(() => {
@@ -337,6 +347,8 @@ export const useKasse = () => {
 
   /** A barcode adds a product (switching to the sale), a card picks the person. */
   useScan(async ({ code, role }) => {
+    // NewPerson takes it, as their card
+    if (addingPerson) return;
     if (asking && !sending) {
       showToast("Fullfør eller avbryt først, og skann igjen.", "danger");
       return;
@@ -379,8 +391,12 @@ export const useKasse = () => {
     tab,
     switchTab,
     users,
+    everyone: allUsers,
     showAllUsers,
     setShowAllUsers,
+    addingPerson,
+    setAddingPerson,
+    isStaff,
     products,
     showAllProducts,
     setShowAllProducts,

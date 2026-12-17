@@ -15,6 +15,9 @@ mutation CreateUser(
     lastName
     profile {
       id
+      balance
+      image
+      lastPurchaseDate
     }
   }
 }

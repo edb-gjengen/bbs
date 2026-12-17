@@ -57,8 +57,9 @@
   color: var(--text);
 }
 
-/* Centered at the top, clear of the kasse's buttons */
+/* Centered at the top, clear of the kasse's buttons and above its dialogs, which some messages are about */
 .toast.top {
+  z-index: 30;
   top: 0.75rem;
   right: auto;
   bottom: auto;

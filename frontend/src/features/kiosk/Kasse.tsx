@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Toast } from "../../components/Toast";
 import { formatCurrency } from "../../utils/currency";
 import styles from "./Kasse.module.css";
+import { NewPerson } from "./NewPerson";
 import { PersonPicker } from "./PersonPicker";
 import { ProductTile } from "./ProductTile";
 import { QUICK_AMOUNTS } from "./deposit";
@@ -440,7 +441,21 @@ const Kasse = (): React.JSX.Element => {
             kasse.chooseUser(userId);
             setPicking(false);
           }}
+          onNew={() => kasse.setAddingPerson(true)}
           onClose={() => setPicking(false)}
+        />
+      )}
+
+      {kasse.addingPerson && (
+        <NewPerson
+          people={kasse.everyone}
+          canAddCard={kasse.isStaff}
+          onDone={(user) => {
+            kasse.chooseUser(user.id);
+            kasse.setAddingPerson(false);
+            setPicking(false);
+          }}
+          onClose={() => kasse.setAddingPerson(false)}
         />
       )}
 
