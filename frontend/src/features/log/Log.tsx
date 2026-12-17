@@ -3,9 +3,11 @@ import { useUrlSearchParams } from "use-url-search-params";
 
 import { GQLError } from "../../components/GQLError";
 import { Pager } from "../../components/Pager";
-import { OrderListDocument, TransactionListDocument } from "../../types";
+import { OrderListDocument, PurchaseListDocument, TransactionListDocument } from "../../types";
 import type { OrderListQuery, PaymentMethod } from "../../types";
+import { formatCurrency } from "../../utils/currency";
 import { formatTime } from "../../utils/time";
+import { BoughtBy, BoughtWhen } from "../inventory/PurchaseCells";
 import styles from "./Log.module.css";
 
 const PAGE_SIZE = 10;
@@ -24,10 +26,12 @@ const Log = () => {
   const types = {
     orderOffset: Number,
     transactionOffset: Number,
+    purchaseOffset: Number,
   };
   const [params, setParams] = useUrlSearchParams({}, types);
   const orderOffset = Number(params.orderOffset) || 0;
   const transactionOffset = Number(params.transactionOffset) || 0;
+  const purchaseOffset = Number(params.purchaseOffset) || 0;
   const {
     data: newOrders,
     previousData: previousOrders,
@@ -44,21 +48,32 @@ const Log = () => {
   } = useQuery(TransactionListDocument, {
     variables: { limit: PAGE_SIZE, offset: transactionOffset },
   });
+  const {
+    data: newPurchases,
+    previousData: previousPurchases,
+    loading: purchasesLoading,
+    error: purchasesError,
+  } = useQuery(PurchaseListDocument, {
+    variables: { limit: PAGE_SIZE, offset: purchaseOffset },
+  });
   // The page before stays until the next one is here. Without it, the window would jump to the top.
   const ordersData = newOrders ?? previousOrders;
   const transactionsData = newTransactions ?? previousTransactions;
-  const error = ordersError || transactionsError;
+  const purchasesData = newPurchases ?? previousPurchases;
+  const error = ordersError || transactionsError || purchasesError;
 
   if (error) return <GQLError error={error} />;
-  if (!ordersData || !transactionsData) return <div>Laster …</div>;
+  if (!ordersData || !transactionsData || !purchasesData) return <div>Laster …</div>;
 
   const orders = ordersData.orderList;
   const transactions = transactionsData.transactionList;
+  const purchases = purchasesData.inventoryTransactionList;
 
   return (
     <div className={styles.log}>
       <div>
         <h2>Ordre</h2>
+        <p className={styles.about}>Det som er solgt i baren</p>
         <div className={styles.tableWrap} aria-busy={ordersLoading}>
           <table>
             <thead>
@@ -111,7 +126,8 @@ const Log = () => {
         />
       </div>
       <div>
-        <h2>Transaksjoner</h2>
+        <h2>Innskudd</h2>
+        <p className={styles.about}>Penger folk har satt inn på saldoen sin</p>
         <div className={styles.tableWrap} aria-busy={transactionsLoading}>
           <table>
             <thead>
@@ -119,7 +135,7 @@ const Log = () => {
                 <th scope="col">Når</th>
                 <th scope="col">Hvem</th>
                 <th scope="col" className="number">
-                  Innskudd
+                  Beløp
                 </th>
               </tr>
             </thead>
@@ -142,11 +158,62 @@ const Log = () => {
           </table>
         </div>
         <Pager
-          label="Bla i transaksjoner"
+          label="Bla i innskudd"
           offset={transactionOffset}
           total={transactionsData.transactionCount}
           pageSize={PAGE_SIZE}
           onOffset={(offset) => setParams({ transactionOffset: offset })}
+        />
+      </div>
+      <div className={styles.purchases}>
+        <h2>Varekjøp</h2>
+        <p className={styles.about}>Varer som er kjøpt inn til lageret</p>
+        <div className={styles.tableWrap} aria-busy={purchasesLoading}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Når</th>
+                <th scope="col">Hvem</th>
+                <th scope="col">Hva</th>
+                <th scope="col" className="number">
+                  Sum
+                </th>
+                <th scope="col" className="phone-hidden">
+                  Kommentar
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {purchases.map((purchase) => (
+                <tr key={purchase.id}>
+                  <td>
+                    <BoughtWhen purchase={purchase} />
+                  </td>
+                  <td>
+                    <BoughtBy purchase={purchase} />
+                  </td>
+                  <td>
+                    {purchase.amount}x {purchase.product.name}
+                    {purchase.comment && <small className="phone-only">{purchase.comment}</small>}
+                  </td>
+                  <td className="number">{formatCurrency(purchase.amount * Number(purchase.unitPrice))}</td>
+                  <td className="phone-hidden">{purchase.comment}</td>
+                </tr>
+              ))}
+              {!purchases.length && (
+                <tr>
+                  <td colSpan={5}>{purchaseOffset ? "Ingen flere varekjøp." : "Ingen varekjøp ennå."}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <Pager
+          label="Bla i varekjøp"
+          offset={purchaseOffset}
+          total={purchasesData.inventoryTransactionCount}
+          pageSize={PAGE_SIZE}
+          onOffset={(offset) => setParams({ purchaseOffset: offset })}
         />
       </div>
     </div>

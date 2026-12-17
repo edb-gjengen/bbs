@@ -1,0 +1,25 @@
+query purchaseList($limit: Int = 10, $offset: Int = 0) {
+  inventoryTransactionCount
+  inventoryTransactionList(ordering: [{ created: DESC }], pagination: { limit: $limit, offset: $offset }) {
+    id
+    created
+    boughtOn
+    amount
+    unitPrice
+    comment
+    product {
+      id
+      name
+    }
+    user {
+      id
+      firstName
+      lastName
+    }
+    boughtBy {
+      id
+      firstName
+      lastName
+    }
+  }
+}

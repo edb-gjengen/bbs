@@ -220,6 +220,7 @@ def _sell_and_stock(number):
 LIST_PAGES = [
     "inventory/inventoryPage",
     "log/orderList",
+    "log/purchaseList",
     "log/transactionList",
     "menu/menu",
     "register/allProducts",
