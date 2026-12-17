@@ -84,6 +84,18 @@ class ProductType(models.TextChoices):
     SNUS = "snus", "Snus"
 
 
+class MenuGroup(models.TextChoices):
+    """The headings on the menu, in the order they have there, when it's grouped."""
+
+    OL = "ol", "Beer"
+    CIDER = "cider", "Cider and alcopops"
+    VIN = "vin", "Wine"
+    SPRIT = "sprit", "Shots and spirits"
+    ALKOHOLFRITT = "alkoholfritt", "Alcohol-free"
+    SNACKS = "snacks", "Snacks"
+    SNUS = "snus", "Snus"
+
+
 def _unit_price_in_stock(in_stock: int, purchases) -> Decimal | int:
     """What a unit in stock cost, from the amount and unit price of each purchase, oldest first. Not accurate."""
     if in_stock <= 0 or not purchases:
@@ -124,6 +136,13 @@ class Product(models.Model):
         blank=True,
         verbose_name="type",
         help_text="Shown as an icon on the menu.",
+    )
+    menu_group = models.CharField(
+        max_length=16,
+        choices=MenuGroup.choices,
+        blank=True,
+        verbose_name="group on the menu",
+        help_text="Used when the menu is grouped, which is chosen in the settings.",
     )
     volume_liter = models.DecimalField(
         max_digits=MAX_DIGITS,
@@ -228,6 +247,32 @@ class BarSettings(models.Model):
         validators=[MinValueValidator(1)],
         verbose_name="voucher value (kr)",
         help_text="A voucher (bong) pays for one product, up to this much. A change applies to sales from now on.",
+    )
+    menu_title = models.BooleanField(
+        default=True,
+        verbose_name="show the title on the menu",
+        help_text="Without it, there is room for larger text.",
+    )
+    menu_flags = models.BooleanField(
+        default=True,
+        verbose_name="show flags on the menu",
+        help_text="Without them, the text is larger when the screen's width is what limits it.",
+    )
+    menu_icons = models.BooleanField(
+        default=True,
+        verbose_name="show icons on the menu",
+        help_text="Can, bottle, glass and so on. The same goes for these.",
+    )
+    menu_grouped = models.BooleanField(
+        default=False,
+        verbose_name="group the products on the menu",
+        help_text="Beer, cider and so on, with a heading for each. The group is chosen for each product; "
+        "those without one come last, under Annet.",
+    )
+    menu_price_dash = models.BooleanField(
+        default=False,
+        verbose_name="write ,- after prices on the menu",
+        help_text="Shows 50,- instead of 50. Prices with øre stay as they are: 24,95.",
     )
 
     class Meta:

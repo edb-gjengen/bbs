@@ -13,6 +13,14 @@
   background: radial-gradient(circle at 50% 120%, rgba(221, 81, 127, 0.35), transparent 60%), rgb(14, 4, 18);
   color: var(--text);
   cursor: none;
+  font-family:
+    IBM Plex Sans,
+    sans-serif;
+  /* So that the numbers line up */
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  /* Otherwise letters are rounded to whole pixels, and text gets wider than it was measured to be */
+  text-rendering: geometricprecision;
   inset: 0;
   text-shadow: none;
   user-select: none;
@@ -54,10 +62,10 @@
 .column th,
 .column td {
   overflow: hidden;
-  height: 1.6em;
+  height: var(--row-height);
   padding: 0;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -65,11 +73,22 @@
 .column th {
   background: none;
   color: var(--sun);
-  font-weight: normal;
+  font-weight: inherit;
 }
 
 .column tbody tr:nth-child(odd) {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.column tbody tr.group {
+  background: none;
+}
+
+.column .group th {
+  padding-left: 0.2em;
+  font-weight: bold;
+  text-align: left;
+  vertical-align: bottom;
 }
 
 .column .volume,
@@ -79,44 +98,43 @@
 }
 
 .volume {
-  width: 4.6em;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .alcohol {
-  width: 4.2em;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .column .price {
-  width: 4.1em;
   padding-right: 0.3em;
   font-weight: bold;
 }
 
-/* 3.5em beside the name, with the gaps */
 .product {
   display: flex;
   align-items: center;
+  padding-left: 0.2em;
+}
+
+.symbols {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-right: 0.4em;
 }
 
 .flag {
-  width: 1.5em;
-  flex: none;
-  margin-left: 0.2em;
+  width: 1.35em;
 }
 
 .icon {
   display: grid;
-  width: 1.3em;
-  font-size: 1.1em;
-  flex: none;
-  margin-right: 0.4em;
+  width: 1.15em;
   color: var(--sun);
   place-items: center;
 }
 
-/* One line, or two of the smallest size: 2 × 0.72 × 1.1 is just under a row. The margin keeps g and j whole */
+/* One line or two, see nameScale. The margin keeps g and j whole */
 .label {
   display: -webkit-box;
   overflow: clip;
@@ -126,6 +144,7 @@
   overflow-clip-margin: 0.2em;
   line-height: 1.1;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   white-space: normal;
 }
 

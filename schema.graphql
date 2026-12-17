@@ -178,6 +178,16 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](https:/
 """
 scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
 
+enum MenuGroup {
+  OL
+  CIDER
+  VIN
+  SPRIT
+  ALKOHOLFRITT
+  SNACKS
+  SNUS
+}
+
 type Mutation {
   createInventoryTransaction(data: InventoryTransactionInput!): CreateInventoryTransactionResponse!
 
@@ -303,6 +313,9 @@ type Product {
 
   """Can, bottle, shot and so on, if that has been set."""
   productType: ProductType
+
+  """Beer, cider and so on, if that has been set."""
+  menuGroup: MenuGroup
 }
 
 input ProductFilter {
@@ -319,6 +332,7 @@ input ProductInput {
   salePriceInt: Decimal!
   salePriceExt: Decimal!
   productType: ProductType = null
+  menuGroup: MenuGroup = null
   volumeLiter: Decimal = null
   alcoholPercent: Decimal = null
 
@@ -382,6 +396,25 @@ type Query {
   What one bong pays for: one product, up to this much. Set in the Django admin.
   """
   bongValue: Int!
+
+  """Whether the menu has its title above it. Set in the Django admin."""
+  menuTitle: Boolean!
+
+  """Whether the menu shows the country's flag. Set in the Django admin."""
+  menuFlags: Boolean!
+
+  """
+  Whether the menu shows what a product is served in. Set in the Django admin.
+  """
+  menuIcons: Boolean!
+
+  """
+  Whether the menu has a heading for each group of products. Set in the Django admin.
+  """
+  menuGrouped: Boolean!
+
+  """Whether the menu writes 50,- instead of 50. Set in the Django admin."""
+  menuPriceDash: Boolean!
 
   """Between two days, both included. Without them, for all time."""
   orderStats(start: Date = null, end: Date = null): OrderStats!

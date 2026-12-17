@@ -44,6 +44,7 @@ def test_create_product(create, media_root):
     result = create(
         name="  Nøgne Ø   IPA ",
         productType="FLASKE",
+        menuGroup="OL",
         volumeLiter="0.275",
         alcoholPercent="4.7",
         country="NO",
@@ -53,6 +54,7 @@ def test_create_product(create, media_root):
     assert result["__typename"] == "CreateProductSuccess"
     product = Product.objects.get()
     assert (product.name, product.barcode, product.product_type) == ("Nøgne Ø IPA", "70446100", "flaske")
+    assert product.menu_group == "ol"
     assert (str(product.sale_price_int), str(product.sale_price_ext)) == ("24.95", "40.00")
     assert (str(product.volume_liter), str(product.alcohol_percent), product.country.code) == ("0.275", "4.7", "NO")
     # Until there is some in stock

@@ -45,6 +45,25 @@ def test_admin_changes_the_bong_value(admin_client_logged_in, gql_client):
 
 
 @pytest.mark.django_db
+def test_admin_chooses_how_the_menu_writes_prices(admin_client_logged_in, gql_client):
+    assert gql_client.query("{ menuPriceDash }").data == {"menuPriceDash": False}
+    admin_client_logged_in.get(CHANGELIST)
+    admin_client_logged_in.post(CHANGE, {"bong_value": "50", "menu_price_dash": "on"})
+    assert gql_client.query("{ menuPriceDash }").data == {"menuPriceDash": True}
+
+
+@pytest.mark.django_db
+def test_admin_chooses_what_is_on_the_menu(admin_client_logged_in, gql_client):
+    query = "{ menuTitle menuFlags menuIcons menuGrouped }"
+    shown = {"menuTitle": True, "menuFlags": True, "menuIcons": True, "menuGrouped": False}
+    assert gql_client.query(query).data == shown
+    admin_client_logged_in.get(CHANGELIST)
+    # A box that isn't ticked isn't sent
+    admin_client_logged_in.post(CHANGE, {"bong_value": "50", "menu_grouped": "on"})
+    assert gql_client.query(query).data == {name: not value for name, value in shown.items()}
+
+
+@pytest.mark.django_db
 def test_admin_refuses_a_bong_worth_nothing(admin_client_logged_in):
     admin_client_logged_in.get(CHANGELIST)
     response = admin_client_logged_in.post(CHANGE, {"bong_value": "0"})

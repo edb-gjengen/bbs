@@ -9,7 +9,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from bbs.models import InventoryTransaction, Order, OrderLine, Product, ProductType, Transaction, UserProfile
+from bbs.models import InventoryTransaction, MenuGroup, Order, OrderLine, Product, ProductType, Transaction, UserProfile
 
 ALL_USERS = "query { allUsers { id firstName lastName } }"
 USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName } }"
@@ -121,6 +121,15 @@ def test_every_product_type_is_in_the_api(product, gql_client):
         result = gql_client.query("{ allProducts { productType } }")
         assert not result.errors
         assert result.data["allProducts"] == [{"productType": product_type.name}]
+
+
+def test_every_menu_group_is_in_the_api(product, gql_client):
+    assert gql_client.query("{ allProducts { menuGroup } }").data["allProducts"] == [{"menuGroup": None}]
+    for group in MenuGroup:
+        product.menu_group = group
+        product.save()
+        result = gql_client.query("{ allProducts { menuGroup } }")
+        assert result.data["allProducts"] == [{"menuGroup": group.name}]
 
 
 STATS_BETWEEN = """

@@ -42,6 +42,26 @@ class ShopQueries:
     def bong_value(self) -> int:
         return models.BarSettings.current().bong_value
 
+    @strawberry.field(description="Whether the menu has its title above it. Set in the Django admin.")
+    def menu_title(self) -> bool:
+        return models.BarSettings.current().menu_title
+
+    @strawberry.field(description="Whether the menu shows the country's flag. Set in the Django admin.")
+    def menu_flags(self) -> bool:
+        return models.BarSettings.current().menu_flags
+
+    @strawberry.field(description="Whether the menu shows what a product is served in. Set in the Django admin.")
+    def menu_icons(self) -> bool:
+        return models.BarSettings.current().menu_icons
+
+    @strawberry.field(description="Whether the menu has a heading for each group of products. Set in the Django admin.")
+    def menu_grouped(self) -> bool:
+        return models.BarSettings.current().menu_grouped
+
+    @strawberry.field(description="Whether the menu writes 50,- instead of 50. Set in the Django admin.")
+    def menu_price_dash(self) -> bool:
+        return models.BarSettings.current().menu_price_dash
+
     @strawberry.field(description="Between two days, both included. Without them, for all time.")
     def order_stats(self, start: date | None = None, end: date | None = None) -> OrderStats:
         periods = models.Order.objects.count_by_period(start, end)

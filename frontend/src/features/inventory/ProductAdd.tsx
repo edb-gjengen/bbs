@@ -10,9 +10,10 @@ import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CreateProductDocument, NewProductPageDocument } from "../../types";
-import type { ProductType } from "../../types";
+import type { MenuGroup, ProductType } from "../../types";
 import { decimalForApi } from "../../utils/decimal";
 import { shrinkImage } from "../../utils/shrinkImage";
+import { MENU_GROUP_NAMES } from "../menu/menuGroups";
 import { PRODUCT_TYPE_NAMES } from "../menu/productTypes";
 import styles from "./ProductAdd.module.css";
 
@@ -21,6 +22,7 @@ const EMPTY = {
   salePriceInt: "",
   salePriceExt: "",
   productType: "",
+  menuGroup: "",
   volumeLiter: "",
   alcoholPercent: "",
   country: "",
@@ -105,6 +107,7 @@ const ProductAdd = (): React.JSX.Element => {
             salePriceInt: decimalForApi(product.salePriceInt),
             salePriceExt: decimalForApi(product.salePriceExt),
             productType: (product.productType || null) as ProductType | null,
+            menuGroup: (product.menuGroup || null) as MenuGroup | null,
             volumeLiter: product.volumeLiter.trim() ? decimalForApi(product.volumeLiter, 3) : null,
             alcoholPercent: product.alcoholPercent.trim() ? decimalForApi(product.alcoholPercent, 1) : null,
             country: product.country,
@@ -185,6 +188,17 @@ const ProductAdd = (): React.JSX.Element => {
             <option value="">Ikke valgt</option>
             {Object.entries(PRODUCT_TYPE_NAMES).map(([type, name]) => (
               <option key={type} value={type}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Gruppe på menyen (valgfritt)
+          <select {...input("menuGroup")}>
+            <option value="">Ikke valgt</option>
+            {Object.entries(MENU_GROUP_NAMES).map(([group, name]) => (
+              <option key={group} value={group}>
                 {name}
               </option>
             ))}

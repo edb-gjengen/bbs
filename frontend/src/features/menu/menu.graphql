@@ -1,8 +1,14 @@
 query menu {
+  menuTitle
+  menuFlags
+  menuIcons
+  menuGrouped
+  menuPriceDash
   allProducts(filters: { active: true }) {
     id
     name
     productType
+    menuGroup
     volumeLiter
     alcoholPercent
     salePriceExt

@@ -38,35 +38,35 @@ DEMO_USERS = (
 )
 
 # What the bar had for sale in December 2026, from its old menu's spreadsheet
-# name, product_type, country, volume_liter, alcohol_percent, sale_price_ext
+# name, product_type, menu_group, country, volume_liter, alcohol_percent, sale_price_ext
 DEMO_PRODUCTS = (
-    ("Bacardi Breezer (assortert)", "flaske", "GB", "0.275", "4", "50"),
-    ("Coca-Cola", "boks", "US", "0.33", "0", "25"),
-    ("Frydenlund Juicy IPA", "boks", "NO", "0.5", "4.6", "50"),
-    ("Grevens Cider (assortert)", "boks", "NO", "0.5", "4.5", "50"),
-    ("Grevens Hard Seltzer (assortert)", "boks", "NO", "0.5", "4.7", "50"),
-    ("Guinness", "boks", "IE", "0.44", "4.2", "75"),
-    ("Hansa Mango IPA", "boks", "NO", "0.5", "4.7", "50"),
-    ("Hansa Pilsner", "boks", "NO", "0.5", "4.7", "50"),
-    ("Jinro Soju", "flaske", "KR", "0.36", "13", "150"),
-    ("Kronenbourg 1664 Blanc", "boks", "FR", "0.5", "4.7", "50"),
-    ("Mack Isbjørn Lite", "boks", "NO", "0.5", "4.5", "50"),
-    ("Munkholm", "boks", "NO", "0.33", "0", "0"),
-    ("Nordlands pils", "boks", "NO", "0.5", "4.5", "50"),
-    ("Norrlands Guld", "boks", "SE", "0.5", "4.7", "50"),
-    ("Norrlands Guld Lite", "boks", "SE", "0.5", "4.7", "50"),
-    ("Red Bull", "boks", "AT", "0.25", "0", "25"),
-    ("Ringnes Pilsner", "boks", "NO", "0.5", "4.6", "50"),
-    ("SHOT (over 25%)", "shot", "", "0.04", "40", "50"),
-    ("SHOT (under 25%)", "shot", "", "0.04", "20", "25"),
-    ("Somersby Cider (assortert)", "boks", "DK", "0.5", "4.5", "50"),
-    ("Urge", "boks", "US", "0.25", "0", "25"),
-    ("Hartwall Original Long Drink Grapefruit", "boks", "FI", "0.33", "5.5", "50"),
-    ("Brooklyn Special Effects Hoppy Lager", "flaske", "US", "0.33", "0", "25"),
-    ("Bavaria Premium (glutenfri)", "boks", "NL", "0.5", "5", "50"),
-    ("Tuborg Grøn / Rød / Classic", "flaske", "DK", "0.33", "4.6", "50"),
-    ("Luremus Cock-Tails Limoncello", "boks", "NO", "0.33", "4.7", "50"),
-    ("3x små Tuborg", "boks", "NO", "0.99", "4.7", "100"),
+    ("Bacardi Breezer (assortert)", "flaske", "cider", "GB", "0.275", "4", "50"),
+    ("Coca-Cola", "boks", "alkoholfritt", "US", "0.33", "0", "25"),
+    ("Frydenlund Juicy IPA", "boks", "ol", "NO", "0.5", "4.6", "50"),
+    ("Grevens Cider (assortert)", "boks", "cider", "NO", "0.5", "4.5", "50"),
+    ("Grevens Hard Seltzer (assortert)", "boks", "cider", "NO", "0.5", "4.7", "50"),
+    ("Guinness", "boks", "ol", "IE", "0.44", "4.2", "75"),
+    ("Hansa Mango IPA", "boks", "ol", "NO", "0.5", "4.7", "50"),
+    ("Hansa Pilsner", "boks", "ol", "NO", "0.5", "4.7", "50"),
+    ("Jinro Soju", "flaske", "sprit", "KR", "0.36", "13", "150"),
+    ("Kronenbourg 1664 Blanc", "boks", "ol", "FR", "0.5", "4.7", "50"),
+    ("Mack Isbjørn Lite", "boks", "ol", "NO", "0.5", "4.5", "50"),
+    ("Munkholm", "boks", "alkoholfritt", "NO", "0.33", "0", "0"),
+    ("Nordlands pils", "boks", "ol", "NO", "0.5", "4.5", "50"),
+    ("Norrlands Guld", "boks", "ol", "SE", "0.5", "4.7", "50"),
+    ("Norrlands Guld Lite", "boks", "ol", "SE", "0.5", "4.7", "50"),
+    ("Red Bull", "boks", "alkoholfritt", "AT", "0.25", "0", "25"),
+    ("Ringnes Pilsner", "boks", "ol", "NO", "0.5", "4.6", "50"),
+    ("SHOT (over 25%)", "shot", "sprit", "", "0.04", "40", "50"),
+    ("SHOT (under 25%)", "shot", "sprit", "", "0.04", "20", "25"),
+    ("Somersby Cider (assortert)", "boks", "cider", "DK", "0.5", "4.5", "50"),
+    ("Urge", "boks", "alkoholfritt", "US", "0.25", "0", "25"),
+    ("Hartwall Original Long Drink Grapefruit", "boks", "cider", "FI", "0.33", "5.5", "50"),
+    ("Brooklyn Special Effects Hoppy Lager", "flaske", "alkoholfritt", "US", "0.33", "0", "25"),
+    ("Bavaria Premium (glutenfri)", "boks", "ol", "NL", "0.5", "5", "50"),
+    ("Tuborg Grøn / Rød / Classic", "flaske", "ol", "DK", "0.33", "4.6", "50"),
+    ("Luremus Cock-Tails Limoncello", "boks", "cider", "NO", "0.33", "4.7", "50"),
+    ("3x små Tuborg", "boks", "ol", "NO", "0.99", "4.7", "100"),
 )
 # The spreadsheet has one price, the external one; people with a balance get 20 % off
 DEMO_INTERNAL_SHARE = Decimal("0.8")
@@ -229,12 +229,13 @@ class Command(BaseCommand):
     @staticmethod
     def seed_products(stock_user) -> dict[str, Product]:
         products = {}
-        for name, product_type, country, volume, alcohol, sale_price_ext in DEMO_PRODUCTS:
+        for name, product_type, menu_group, country, volume, alcohol, sale_price_ext in DEMO_PRODUCTS:
             sale_price_int = Decimal(sale_price_ext) * DEMO_INTERNAL_SHARE
             product, created = Product.objects.get_or_create(
                 name=name,
                 defaults={
                     "product_type": product_type,
+                    "menu_group": menu_group,
                     "country": country,
                     "volume_liter": Decimal(volume),
                     "alcohol_percent": Decimal(alcohol),

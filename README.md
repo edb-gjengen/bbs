@@ -111,7 +111,7 @@ When a product is chosen, the form shows what it cost last time, per unit and pe
 
 ## Menu screen
 
-`/menu` (Menyskjerm in the Admin menu) is a menu for people to look at, on a screen on the wall, in landscape or portrait. It lists the products that are for sale (active), cheapest first, with the country's flag, an icon for what it's served in, volume, alcohol and the external price. It picks the number of columns and the text size so that everything fits, since nobody can scroll it.
+`/menu` (Menyskjerm in the Admin menu) is a menu for people to look at, on a screen on the wall, in landscape or portrait. It lists the products that are for sale (active), cheapest first, with the country's flag, an icon for what it's served in, volume, alcohol and the external price. It picks the number of columns and the text size so that everything fits, since nobody can scroll it. Under Settings in the Django admin you can hide the title, the flags and the icons, which leaves room for larger text, write prices as 50,- instead of 50, and group the products under headings. Each product's **Group on the menu** is chosen when it's made or in the Django admin; those without one come last, under Annet.
 
 It needs no kasse, readers or login in BBS, so it can run on any computer that reaches the site. It looks for changes every minute: a product that sells out in the kasse disappears, and one that's restocked comes back. If the network goes down, the last menu stays up.
 

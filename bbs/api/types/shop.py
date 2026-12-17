@@ -37,6 +37,17 @@ class ProductType(Enum):
     SNUS = models.ProductType.SNUS.value
 
 
+@strawberry.enum
+class MenuGroup(Enum):
+    OL = models.MenuGroup.OL.value
+    CIDER = models.MenuGroup.CIDER.value
+    VIN = models.MenuGroup.VIN.value
+    SPRIT = models.MenuGroup.SPRIT.value
+    ALKOHOLFRITT = models.MenuGroup.ALKOHOLFRITT.value
+    SNACKS = models.MenuGroup.SNACKS.value
+    SNUS = models.MenuGroup.SNUS.value
+
+
 def _wholesale_unit_price(product: models.Product, info: Info) -> Decimal:
     return for_row(
         info,
@@ -98,6 +109,10 @@ class Product:
     @strawberry_django.field(only=["product_type"], description="Can, bottle, shot and so on, if that has been set.")
     def product_type(self, root: models.Product) -> ProductType | None:
         return ProductType(root.product_type) if root.product_type else None
+
+    @strawberry_django.field(only=["menu_group"], description="Beer, cider and so on, if that has been set.")
+    def menu_group(self, root: models.Product) -> MenuGroup | None:
+        return MenuGroup(root.menu_group) if root.menu_group else None
 
 
 @strawberry.enum(description="How an order was paid. Bonger can also pay part of an order of another kind.")

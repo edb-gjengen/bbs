@@ -15,7 +15,7 @@ from strawberry import Info
 from bbs import models
 from bbs.api.errors import FieldError, FormErrors
 from bbs.api.permissions import is_staff
-from bbs.api.types.shop import Product, ProductType
+from bbs.api.types.shop import MenuGroup, Product, ProductType
 
 MAX_PRICE = Decimal(10_000)
 MAX_VOLUME = Decimal(100)
@@ -33,6 +33,7 @@ class ProductInput:
     sale_price_int: Decimal
     sale_price_ext: Decimal
     product_type: ProductType | None = None
+    menu_group: MenuGroup | None = None
     volume_liter: Decimal | None = None
     alcohol_percent: Decimal | None = None
     country: str = strawberry.field(default="", description="ISO 3166-1 code, or empty if it isn't known.")
@@ -134,6 +135,7 @@ def create_product(info: Info, data: ProductInput) -> CreateProductResponse:
         sale_price_int=round(data.sale_price_int, models.PRICE_DECIMAL_PLACES),
         sale_price_ext=round(data.sale_price_ext, models.PRICE_DECIMAL_PLACES),
         product_type=data.product_type.value if data.product_type else "",
+        menu_group=data.menu_group.value if data.menu_group else "",
         volume_liter=data.volume_liter and round(data.volume_liter, models.VOLUME_DECIMAL_PLACES),
         alcohol_percent=data.alcohol_percent and round(data.alcohol_percent, models.ALCOHOL_DECIMAL_PLACES),
         country=data.country,

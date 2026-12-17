@@ -49,10 +49,19 @@ class KeepsSalesAdmin(admin.ModelAdmin):
 @admin.register(Product)
 class ProductAdmin(KeepsSalesAdmin):
     changed_by_sales = ("inventory_amount", "active")
-    list_display = ["name", "product_type", "volume_liter", "country", "active", "inventory_amount", "barcode"]
+    list_display = [
+        "name",
+        "product_type",
+        "menu_group",
+        "volume_liter",
+        "country",
+        "active",
+        "inventory_amount",
+        "barcode",
+    ]
     # Filled in for many products at a time, right in the list
-    list_editable = ["product_type", "volume_liter"]
-    list_filter = ["active", "product_type", "country"]
+    list_editable = ["product_type", "menu_group", "volume_liter"]
+    list_filter = ["active", "product_type", "menu_group", "country"]
     search_fields = ["name", "barcode"]
 
 
@@ -173,6 +182,11 @@ class PersonAdmin(UserAdmin):
 @admin.register(BarSettings)
 class BarSettingsAdmin(admin.ModelAdmin):
     """The one row of settings: the list goes straight to it, and it can't be added to or deleted."""
+
+    fieldsets = [
+        (None, {"fields": ["bong_value"]}),
+        ("Menu", {"fields": ["menu_title", "menu_flags", "menu_icons", "menu_grouped", "menu_price_dash"]}),
+    ]
 
     def has_add_permission(self, request):  # noqa: ARG002
         return False
