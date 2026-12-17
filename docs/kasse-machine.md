@@ -1,7 +1,7 @@
 # Setting up the kasse machine
 
-The plan for the operating system on the till (a Posiflex with a 1024×768 touchscreen and
-an 800×400 customer display), written in December 2026 before it was installed. The
+The plan for the operating system on the till (a Posiflex HS-3500 with a 1024×768
+touchscreen and an 800×480 customer display), written in December 2026 before it was installed. The
 configuration below is a starting point that hasn't been tried on the machine yet, so
 check it there and fix this page when something turns out differently.
 
@@ -12,7 +12,7 @@ it needs is on this page.
 
 | Part | Choice |
 |---|---|
-| OS | Ubuntu 26.04 LTS, minimal server install (no desktop) |
+| OS | Ubuntu 26.04 LTS Server (no desktop) |
 | Desktop | sway |
 | Browser | Google Chrome, from Google's own package repository |
 | Login | greetd, auto-login to a local `kasse` user without admin rights |
@@ -22,7 +22,7 @@ it needs is on this page.
 ### Why
 
 - **Ubuntu**: the same as the rest of neuf's machines, so more people know their way
-  around it, and the DisplayLink driver (see "Check first") supports it.
+  around it, and it already runs on this one.
 - **Google Chrome, not Chromium**: on Ubuntu, Chromium is only a snap, and snap's
   sandbox blocks the serial and USB access the scanner and card reader need. Chrome's own
   package has no such problem, and the scripts know it: `bin/setup-readers` installs
@@ -36,32 +36,74 @@ it needs is on this page.
 - **Local user, no network logins**: a till must keep working when the network, LDAP or
   the file server is down, so nothing at login depends on them.
 
-## Check first
+## The machine
 
-- **How the customer display is connected.** Many POS customer displays are USB displays
-  with a DisplayLink chip. Those need DisplayLink's own driver (from
-  synaptics.com/products/displaylink-graphics), which supports Ubuntu. `lsusb | grep 17e9`
-  shows whether it is one (17e9 is DisplayLink's USB vendor ID). An HDMI or VGA screen
-  needs nothing extra.
-- **Network access to BBS.** The site on amiga lets in only certain addresses, or a login
-  from its password file (`edb-infra/roles/bbs.md`). The till has to be on an allowed
-  network, or have that login saved in the browser.
-- **The Posiflex model** (on the label): processor, memory, its built-in serial ports and
-  how its customer display connects.
+Read from the machine on 2026-12-17, when it ran Ubuntu Desktop 22.04.5. (It was sold with
+Windows 10 IoT Enterprise 2015, which is no longer on it.)
+
+| Part | What it is |
+|---|---|
+| Model | Posiflex HS-3500 series; by its screen an HS-3510W or HS-3512W |
+| Processor | Intel Celeron J1900 (Bay Trail), four cores |
+| Memory | 4 GB (one DDR3L SO-DIMM, 8 GB at most) |
+| Disk | 64 GB SSD, starts by UEFI |
+| Kasse screen | 1024×768, `eDP-1` |
+| Touch | eGalaxTouch, USB `0eef:c000`, ordinary USB touch |
+| Customer display | 800×480, DisplayLink LM6207, USB `17e9:0486`, `VGA-1` |
+| Barcode scanner | Opticon, USB `065a:a001`, works as a keyboard |
+| Card reader | wCopy Smart Reader, USB `0416:b030` |
+| Magnetic stripe reader | Posiflex, USB `0d3a:0500` (BBS doesn't use it) |
+| Receipt printer | Posiflex HS35, USB `0d3a:0377`, `/dev/ttyACM0` (BBS doesn't use it) |
+| Network | Realtek gigabit; no WiFi found |
+
+What that means here:
+
+- **The customer display works with sway from Ubuntu 26.04** (tested on the machine on
+  2026-12-17, with 26.04's sway 1.11 in a container on 22.04's kernel: both screens came on
+  at their right sizes). It's an older kind of DisplayLink that the kernel's own `udl` driver
+  runs, so it needs nothing from DisplayLink. Don't use an older Ubuntu: a USB display has
+  no graphics processor, and the sway versions before 1.11 have no way around that.
+- **The customer display page fits.** It was designed for 800×400, but follows the window's
+  size, and looks right at 800×480.
+- **The readers are supported**: the scanner as "USB-tastatur", the card reader as "wCopy
+  NFC-leser", and `setup-readers` knows both.
+- **If it freezes at random**: this processor generation was known for that on older Linux
+  kernels. Try the kernel option `intel_idle.max_cstate=1`.
+
+More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
+[HS3510 spec sheet](https://www.scansource.com/~/media/pos-and-barcode-us/brands/posiflex/training/pdf2/Posiflex-HS3510-Specsheet-EN).
+
+## Before installing
+
+1. **Network access to BBS.** bbs.neuf.no lets in only certain addresses, or a login from its
+   password file (`edb-infra/roles/bbs.md`). Biceps and triceps are let in by their
+   addresses on the wired workstation network (`158.36.186.0/25`). The till needs a fixed
+   address there and a line in edb-infra's `group_data/bbs.py`, or that login saved in the
+   browser.
+
+2. **Copy anything worth keeping** from the disk; the installation erases it.
 
 ## Setup
 
-1. Install Ubuntu 26.04 LTS Server and choose the minimal installation. Set up an admin
-   account for maintenance, separate from the `kasse` user.
+1. Install Ubuntu 26.04 LTS Server. In the installer:
+   - "Ubuntu Server", not "minimized", which leaves out everyday tools such as editors
+   - no third-party drivers: the kernel has what this machine needs
+   - the whole disk, without LVM and without encryption (which asks for a password at
+     every start)
+   - an admin account for maintenance, not called `kasse`; that user comes in step 3
+   - OpenSSH server, and none of the snaps
 
 2. Install the desktop pieces, and Chrome from Google's .deb, which also adds Google's
    repository so Chrome gets updates:
 
    ```sh
-   sudo apt install sway greetd fonts-noto-core fonts-noto-color-emoji git
+   sudo apt install sway swaybg greetd fonts-noto-core fonts-noto-color-emoji git
    wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
    sudo apt install ./google-chrome-stable_current_amd64.deb
    ```
+
+   Check that the customer display's driver is there with `modinfo udl`. If it isn't
+   found, `sudo apt install linux-modules-extra-$(uname -r)` may add it.
 
 3. Create the user and get the scripts. Only `bin/kasse` and `bin/setup-readers` are
    used, from a checkout the `kasse` user can't change:
@@ -92,24 +134,30 @@ it needs is on this page.
 
    Then `sudo systemctl enable greetd`.
 
-5. Configure sway, in `/home/kasse/.config/sway/config`. Find the screen names with
-   `swaymsg -t get_outputs` and the touchscreen with `swaymsg -t get_inputs`, and put
-   them in place of `HDMI-A-1` and `DVI-I-1`:
+5. Configure sway, in `/home/kasse/.config/sway/config`. The screen names are
+   the ones sway gave in the test; if a screen stays black, check them with
+   `swaymsg -t get_outputs`:
 
    ```
-   set $kasse HDMI-A-1
-   set $display DVI-I-1
+   set $kasse eDP-1
+   set $display VGA-1
 
    output $kasse resolution 1024x768 position 0 0
-   output $display resolution 800x400 position 1024 0
+   output $display resolution 800x480 position 1024 0
    output * bg #000000 solid_color
 
    # Touch only on the kasse screen; without this it is spread across both
    input type:touch map_to_output $kasse
 
-   # Each window fullscreen on its own screen, by the page titles
-   for_window [title="^BBS kasse"] move container to output $kasse, focus, fullscreen enable
-   for_window [title="^BBS kundeskjerm"] move container to output $display, fullscreen enable
+   # Each window fullscreen on its own screen, by the address it was opened with
+   workspace kasse output $kasse
+   workspace kunde output $display
+   assign [app_id="__pos-"] workspace kasse
+   assign [app_id="__customer-display-"] workspace kunde
+   for_window [app_id="__pos-"] fullscreen enable
+   for_window [app_id="__customer-display-"] fullscreen enable, focus output $kasse
+   # The scanner types like a keyboard, so the kasse must keep the focus
+   focus_on_window_activation none
 
    default_border none
    seat * hide_cursor 1000
@@ -135,6 +183,19 @@ it needs is on this page.
 7. Reboot. Both windows should open on their screens, and a scan should reach the
    kasse. In BBS, check Skanneroppsett on the till once to see that the readers are
    found.
+
+## On-screen keyboard
+
+The till shouldn't need one from the system. Selling and deposits are all buttons, and "Ny
+person" has its own keyboard. What's left is logging in as staff (to register cards, for
+example), and the login ends when the browser closes, so also at a restart. A USB keyboard
+covers that and maintenance; one is connected already.
+
+Ubuntu Server can run one: `wvkbd` and `squeekboard` are in 26.04's repositories and work
+with sway. But both draw below fullscreen windows, so as configured above they would be
+hidden behind the kasse. Using one means leaving out `fullscreen enable` and `--fullscreen`
+(with no borders, a window alone on its screen fills it anyway), and finding a way to open
+the keyboard by touch.
 
 ## Afterwards
 
