@@ -177,7 +177,7 @@ class UserProfileForm(forms.ModelForm):
 
     class Meta:
         model = UserProfile
-        fields = ["user", "balance", "image"]
+        fields = ["user", "balance", "vipps_recipient", "image"]
 
     def clean(self):
         cleaned_data = super().clean()

@@ -192,6 +192,21 @@ def test_saving_a_profile_keeps_what_was_spent_meanwhile(admin_client, user):
     assert balance(user) == Decimal("50.5")
 
 
+def test_vipps_recipients_are_ticked_on_the_profile(admin_client, user):
+    url = f"/admin/bbs/userprofile/{user.profile.pk}/change/"
+    form = open_form(admin_client, url)
+    form.pop("vipps_recipient", None)
+
+    def is_recipient():
+        return UserProfile.objects.get(user=user).vipps_recipient
+
+    assert admin_client.post(url, {**form, "vipps_recipient": "on"}).status_code == 302
+    assert (is_recipient(), balance(user)) == (True, 10)
+    # A box that isn't ticked is left out of what the browser sends
+    assert admin_client.post(url, form).status_code == 302
+    assert is_recipient() is False
+
+
 def test_the_buyer_is_the_one_registering_unless_chosen(admin_client, user, product):
     data = {"user": user.pk, "product": product.pk, "amount": 6, "unit_price": "20", "pack_size": 6}
     data |= {"bought_by": "", "bought_on": "2026-01-31"}
