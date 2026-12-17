@@ -73,6 +73,12 @@ type DeleteCardSuccess {
   id: ID!
 }
 
+"""How a deposit was paid."""
+enum DepositMethod {
+  KONTANT
+  VIPPS
+}
+
 interface Error {
   message: String!
   error: Boolean!
@@ -113,6 +119,11 @@ type InventoryReport {
 
   """Paid by Vipps in the period."""
   vippsSales: Decimal!
+
+  """
+  What came in by Vipps in the period, orders and deposits, by whose Vipps it went to.
+  """
+  vippsByRecipient: [VippsRecipientTotal!]!
 
   """Bonger taken in the period."""
   bonger: Int!
@@ -203,8 +214,8 @@ type Mutation {
   Create a product. It isn't for sale until there is some in stock, which an inventory transaction sees to.
   """
   createProduct(data: ProductInput!): CreateProductResponse!
-  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null): CreateOrderResponse!
-  createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
+  createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null, vippsRecipientId: ID = null): CreateOrderResponse!
+  createDeposit(userId: ID!, amount: Int!, requestId: UUID = null, paymentMethod: DepositMethod = null, vippsRecipientId: ID = null): CreateDepositResponse!
 
   """
   Create a person, with their card if card_uid is given. They can do without an email. Nobody else may have the same name. When the card can't be registered, the person isn't created either.
@@ -231,6 +242,9 @@ type Order {
   created: DateTime!
   orderlines: [OrderLine!]!
   isExternal: Boolean!
+
+  """Whose Vipps the money went to, when it was paid by Vipps."""
+  vippsRecipient: User
   paymentMethod: PaymentMethod!
 }
 
@@ -392,13 +406,20 @@ type Query {
   """Every country a product can come from, by name."""
   countries: [Country!]!
 
-  """The highest balance a deposit may bring someone to."""
+  """
+  The highest balance a deposit may bring someone to. Set in the Django admin.
+  """
   saldoMax: Int!
 
   """
   What one bong pays for: one product, up to this much. Set in the Django admin.
   """
   bongValue: Int!
+
+  """
+  The least that can be paid by Vipps, in kroner. Set in the Django admin.
+  """
+  vippsMinimum: Int!
 
   """Whether the menu has its title above it. Set in the Django admin."""
   menuTitle: Boolean!
@@ -430,6 +451,11 @@ type Query {
   """The person a scanned card belongs to, or null for an unknown card."""
   userByCard(uid: String!): User
 
+  """
+  Those offered in the kasse as someone a Vipps payment or deposit can go to.
+  """
+  vippsRecipients: [User!]!
+
   """Every registered card."""
   allCards: [Card!]!
 }
@@ -458,6 +484,12 @@ type Transaction {
   user: User!
   amount: Decimal!
   created: DateTime!
+
+  """Whose Vipps the money went to, when it was paid by Vipps."""
+  vippsRecipient: User
+
+  """Null for deposits from before this was recorded."""
+  paymentMethod: DepositMethod
 }
 
 input TransactionOrdering @oneOf {
@@ -488,6 +520,9 @@ type UserProfile {
   id: ID!
   balance: Decimal!
   image: String!
+
+  """Offered in the kasse as someone a Vipps payment or deposit can go to."""
+  vippsRecipient: Boolean!
   lastPurchaseDate: DateTime!
 
   """
@@ -496,4 +531,15 @@ type UserProfile {
   orderSumTotal(start: Date = null, end: Date = null): Decimal!
   topMonths: [TopMonth!]!
   productOrderStats: [ProductOrderStat!]!
+}
+
+"""What came in by Vipps to one person's Vipps in a period."""
+type VippsRecipientTotal {
+  name: String!
+
+  """Paid for orders by Vipps."""
+  orders: Decimal!
+
+  """Deposits paid by Vipps."""
+  deposits: Decimal!
 }

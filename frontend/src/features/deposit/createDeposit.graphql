@@ -1,5 +1,17 @@
-mutation CreateDeposit($userId: ID!, $amount: Int!, $requestId: UUID) {
-  createDeposit(userId: $userId, amount: $amount, requestId: $requestId) {
+mutation CreateDeposit(
+  $userId: ID!
+  $amount: Int!
+  $requestId: UUID
+  $paymentMethod: DepositMethod
+  $vippsRecipientId: ID
+) {
+  createDeposit(
+    userId: $userId
+    amount: $amount
+    requestId: $requestId
+    paymentMethod: $paymentMethod
+    vippsRecipientId: $vippsRecipientId
+  ) {
     ... on CreateDepositSuccess {
       transaction {
         id

@@ -15,11 +15,30 @@ from bbs.api.types.inventory import (
     InventoryTransactionOrdering,
     Transaction,
     TransactionOrdering,
+    VippsRecipientTotal,
 )
 
 
 def _total(queryset, field: str) -> Decimal:
     return queryset.aggregate(total=Sum(field))["total"] or Decimal(0)
+
+
+def _vipps_by_recipient(orders, deposits) -> list[VippsRecipientTotal]:
+    """Vipps payments and deposits, by whose Vipps they went to, in name order."""
+    totals: dict[int, dict] = {}
+    for rows, kind, field in ((orders, "orders", "order_sum"), (deposits, "deposits", "amount")):
+        by_recipient = (
+            rows.filter(vipps_recipient__isnull=False)
+            .values("vipps_recipient_id", "vipps_recipient__first_name", "vipps_recipient__last_name")
+            .annotate(total=Sum(field))
+        )
+        for row in by_recipient:
+            name = f"{row['vipps_recipient__first_name']} {row['vipps_recipient__last_name']}".strip()
+            entry = totals.setdefault(
+                row["vipps_recipient_id"], {"name": name, "orders": Decimal(0), "deposits": Decimal(0)}
+            )
+            entry[kind] = row["total"]
+    return [VippsRecipientTotal(**entry) for entry in sorted(totals.values(), key=lambda entry: entry["name"])]
 
 
 @strawberry.type
@@ -97,7 +116,8 @@ class InventoryQueries:
         inventory_purchases = sum((product["purchase_value"] for product in product_data), Decimal(0))
         product_sales = sum((product["sales_value"] for product in product_data), Decimal(0))
 
-        deposits = _total(models.Transaction.objects.filter(created__range=(start_time, end_time)), "amount")
+        deposits_in_period = models.Transaction.objects.filter(created__range=(start_time, end_time))
+        deposits = _total(deposits_in_period, "amount")
         orders = models.Order.objects.filter(created__range=(start_time, end_time))
         by_method = dict(orders.values_list("payment_method").annotate(total=Sum("order_sum")))
         # Only purchases paid from the balance change what people have on it
@@ -117,6 +137,7 @@ class InventoryQueries:
             balance_purchases=by_method.get(models.PaymentMethod.SALDO) or Decimal(0),
             cash_sales=by_method.get(models.PaymentMethod.KONTANT) or Decimal(0),
             vipps_sales=by_method.get(models.PaymentMethod.VIPPS) or Decimal(0),
+            vipps_by_recipient=_vipps_by_recipient(orders, deposits_in_period),
             bonger=models.OrderLine.objects.filter(order__in=orders).aggregate(total=Sum("bonger"))["total"] or 0,
             bong_sum=_total(orders, "bong_sum"),
             balance_at_start=balance_at(created__lt=start_time),

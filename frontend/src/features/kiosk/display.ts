@@ -35,9 +35,20 @@ export type DisplayState =
       bongSum: number;
       toPay: number;
     }
-  /** Waiting for cash or Vipps; `received` is the cash handed over, once the kasse has entered it. */
-  | { kind: "pay"; buyer: DisplayBuyer | null; method: "KONTANT" | "VIPPS"; amount: number; received: number | null }
-  | { kind: "deposit"; buyer: DisplayBuyer | null; amount: number }
+  /**
+   * Waiting for cash or Vipps; `received` is the cash handed over, once the kasse has entered it, and `vippsTo` whose
+   * Vipps to pay, once the kasse has chosen it.
+   */
+  | {
+      kind: "pay";
+      buyer: DisplayBuyer | null;
+      method: "KONTANT" | "VIPPS";
+      amount: number;
+      received: number | null;
+      vippsTo?: string | null;
+    }
+  /** `vippsTo` is whose Vipps to pay the deposit to, once the kasse has chosen Vipps and the person. */
+  | { kind: "deposit"; buyer: DisplayBuyer | null; amount: number; vippsTo?: string | null }
   /** After a purchase; the buyer's balance is the new one. `change` is cash to give back. */
   | { kind: "sold"; buyer: DisplayBuyer | null; total: number; paidWith: PaidWith; change: number | null }
   /** After a deposit; the buyer's balance is the new one. */

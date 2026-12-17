@@ -107,7 +107,8 @@ class OrderLineInline(admin.TabularInline):
 class OrderAdmin(UndoOnDeleteAdmin):
     """Orders are made in the app. A wrong one is deleted here and made again, so balances and stock stay right."""
 
-    list_display = ["__str__", "payment_method", "created"]
+    list_display = ["__str__", "payment_method", "vipps_recipient", "created"]
+    list_filter = ["payment_method", "vipps_recipient"]
     inlines = [OrderLineInline]
 
     def has_add_permission(self, request):  # noqa: ARG002
@@ -124,10 +125,15 @@ class TransactionAdmin(UndoOnDeleteAdmin):
     def has_change_permission(self, request, obj=None):  # noqa: ARG002
         return False
 
+    list_display = ["__str__", "payment_method", "vipps_recipient", "created"]
+    list_filter = ["payment_method", "vipps_recipient"]
+
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "user":
             # Only they have a balance
             kwargs["queryset"] = get_user_model().objects.filter(profile__isnull=False)
+        elif db_field.name == "vipps_recipient":
+            kwargs["queryset"] = get_user_model().objects.filter(profile__vipps_recipient=True)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def save_model(self, request, obj, form, change):
@@ -185,6 +191,8 @@ class UserProfileForm(forms.ModelForm):
 class UserProfileAdmin(KeepsSalesAdmin):
     form = UserProfileForm
     changed_by_sales = ("balance",)
+    list_display = ["__str__", "balance", "vipps_recipient"]
+    list_filter = ["vipps_recipient"]
 
 
 admin.site.unregister(get_user_model())
@@ -218,7 +226,7 @@ class BarSettingsAdmin(admin.ModelAdmin):
     """The one row of settings: the list goes straight to it, and it can't be added to or deleted."""
 
     fieldsets = [
-        (None, {"fields": ["bong_value"]}),
+        (None, {"fields": ["bong_value", "saldo_max", "vipps_minimum"]}),
         ("Menu", {"fields": ["menu_title", "menu_flags", "menu_icons", "menu_grouped", "menu_price_dash"]}),
     ]
 

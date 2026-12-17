@@ -176,6 +176,48 @@ const InventoryReport = () => {
               </table>
             </div>
           </section>
+          {report.vippsByRecipient.length > 0 && (
+            <section className={styles.report}>
+              <h3>Vipps per mottaker</h3>
+              <div className={styles.tableWrap}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Mottaker</th>
+                      <th scope="col" className="number">
+                        Salg
+                      </th>
+                      <th scope="col" className="number">
+                        Innskudd
+                      </th>
+                      <th scope="col" className="number">
+                        Sum
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.vippsByRecipient.map(({ name, orders, deposits }) => (
+                      <tr key={name}>
+                        <th scope="row">{name}</th>
+                        <td className="number">
+                          {formatCurrency(Number(orders))}
+                          <Kr />
+                        </td>
+                        <td className="number">
+                          {formatCurrency(Number(deposits))}
+                          <Kr />
+                        </td>
+                        <td className="number">
+                          {formatCurrency(Number(orders) + Number(deposits))}
+                          <Kr />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           <section className={styles.report}>
             <h3>Innskudd og kjøp</h3>
             <div className={styles.tableWrap}>

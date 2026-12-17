@@ -3,7 +3,6 @@ from typing import Annotated, Union
 from uuid import UUID
 
 import strawberry
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from strawberry import ID
@@ -11,7 +10,7 @@ from strawberry import ID
 from bbs import models
 from bbs.api.errors import Error, FieldError, FormErrors
 from bbs.api.types.inventory import Transaction
-from bbs.api.types.shop import Order, PaymentMethod
+from bbs.api.types.shop import DepositMethod, Order, PaymentMethod
 
 UserModel = get_user_model()
 
@@ -121,6 +120,22 @@ def _payment_method(requested: PaymentMethod | None, user, to_pay: Decimal, bong
     return method
 
 
+def _check_vipps_minimum(amount: Decimal, field: str):
+    minimum = models.BarSettings.current().vipps_minimum
+    if amount < minimum:
+        raise _Refused(field, f"Vipps må være minst {minimum} kr. Betal kontant i stedet.")
+
+
+def _vipps_recipient(recipient_id: ID | None):
+    """The person whose Vipps got the money: one of those set up to take Vipps in the kasse."""
+    if not recipient_id:
+        raise _Refused("vipps_recipient_id", "Velg hvem som fikk pengene på Vipps.")
+    try:
+        return UserModel.objects.get(pk=recipient_id, profile__vipps_recipient=True)
+    except UserModel.DoesNotExist, ValueError:
+        raise _Refused("vipps_recipient_id", "Den personen tar ikke imot Vipps i kassa.") from None
+
+
 def _is_same_order(
     order: models.Order,
     customer_id: ID,
@@ -149,11 +164,13 @@ def create_order(  # noqa: PLR0913, PLR0917
     payment_method: PaymentMethod | None = None,
     request_id: UUID | None = None,
     expected_sum: Decimal | None = None,
+    vipps_recipient_id: ID | None = None,
 ) -> CreateOrderResponse:
     """
     Sells the order lines, at external prices for Ekstern. A person pays from their balance by default, and
     Ekstern in cash; both can pay in cash or by Vipps instead. Bonger pay for single units, each up to the
-    bong value, and the rest is paid by the payment method.
+    bong value, and the rest is paid by the payment method. Vipps needs the person whose Vipps got the money, and
+    at least the Vipps minimum.
 
     With a request ID, the same order can safely be sent again when no answer came: it is only registered once.
 
@@ -173,6 +190,10 @@ def create_order(  # noqa: PLR0913, PLR0917
         to_pay = total - bong_sum
         _check_expected(expected_sum, to_pay)
         method = _payment_method(payment_method, user, to_pay, bong_sum)
+        vipps_recipient = None
+        if method == models.PaymentMethod.VIPPS:
+            _check_vipps_minimum(to_pay, "payment_method")
+            vipps_recipient = _vipps_recipient(vipps_recipient_id)
     except _Refused as refused:
         return refused.errors
 
@@ -185,7 +206,12 @@ def create_order(  # noqa: PLR0913, PLR0917
     for line in lines:
         line.product.adjust_inventory(-line.amount)
     order = models.Order.objects.create(
-        customer=user, order_sum=to_pay, payment_method=method, bong_sum=bong_sum, request_id=request_id
+        customer=user,
+        order_sum=to_pay,
+        payment_method=method,
+        bong_sum=bong_sum,
+        vipps_recipient=vipps_recipient,
+        request_id=request_id,
     )
     for line in lines:
         line.order = order
@@ -217,8 +243,20 @@ CreateDepositResponse = Annotated[
 
 @strawberry.mutation
 @transaction.atomic
-def create_deposit(user_id: ID, amount: int, request_id: UUID | None = None) -> CreateDepositResponse:
-    """With a request ID, the same deposit can safely be sent again when no answer came: it is only registered once."""
+def create_deposit(  # noqa: PLR0911  # one for each way it can be refused
+    user_id: ID,
+    amount: int,
+    request_id: UUID | None = None,
+    payment_method: DepositMethod | None = None,
+    vipps_recipient_id: ID | None = None,
+) -> CreateDepositResponse:
+    """
+    Puts money on someone's balance, paid in cash or by Vipps. Vipps needs the person whose Vipps got the money,
+    and at least the Vipps minimum.
+    Without a payment method, how it was paid isn't recorded.
+
+    With a request ID, the same deposit can safely be sent again when no answer came: it is only registered once.
+    """
     if request_id and (earlier := models.Transaction.objects.filter(request_id=request_id).first()):
         if str(earlier.user_id) == user_id and earlier.amount == amount:
             return CreateDepositSuccess(transaction=earlier)
@@ -239,15 +277,29 @@ def create_deposit(user_id: ID, amount: int, request_id: UUID | None = None) -> 
             message=message,
             fields=[FieldError(field="amount", message=message)],
         )
+    vipps_recipient = None
+    if payment_method == DepositMethod.VIPPS:
+        try:
+            _check_vipps_minimum(Decimal(amount), "amount")
+            vipps_recipient = _vipps_recipient(vipps_recipient_id)
+        except _Refused as refused:
+            return refused.errors
     # 1337 is special <3
-    if amount + user.profile.balance > settings.BBS_SALDO_MAX and amount + user.profile.balance != 1337:  # noqa: PLR2004
+    saldo_max = models.BarSettings.current().saldo_max
+    if amount + user.profile.balance > saldo_max and amount + user.profile.balance != 1337:  # noqa: PLR2004
         return AboveMaxSaldo(
             message="Du prøver å sette inn for mye penger",
-            max_saldo=settings.BBS_SALDO_MAX,
-            above=float(amount + user.profile.balance - settings.BBS_SALDO_MAX),
+            max_saldo=saldo_max,
+            above=float(amount + user.profile.balance - saldo_max),
         )
 
-    trans = models.Transaction.objects.create(user=user, amount=amount, request_id=request_id)
+    trans = models.Transaction.objects.create(
+        user=user,
+        amount=amount,
+        payment_method=payment_method.value if payment_method else "",
+        vipps_recipient=vipps_recipient,
+        request_id=request_id,
+    )
     profile = trans.user.profile
     profile.balance += trans.amount
     profile.save()

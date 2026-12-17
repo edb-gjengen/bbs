@@ -1,4 +1,4 @@
-import { useMutation } from "@apollo/client/react";
+import { useMutation, useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
 import { ALREADY_REGISTERED_MS } from "../../contexts/ToastContext";
@@ -7,7 +7,8 @@ import { useRequestId } from "../../hooks/useRequestId";
 import { useToast } from "../../hooks/useToast";
 import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
-import { CreateDepositDocument } from "../../types";
+import { CreateDepositDocument, VippsRecipientsDocument } from "../../types";
+import type { DepositMethod } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { parseDecimal } from "../../utils/decimal";
 import { useCardLookup } from "../cards/useCardLookup";
@@ -27,6 +28,9 @@ export const useDeposit = () => {
   const [selectedUser, setSelectedUser] = useState("");
   const [amount, setAmount] = useState("");
   const amountProblem = problemWith(amount);
+  /** How it was paid, and whose Vipps got it: chosen for every deposit, never remembered. */
+  const [method, setMethod] = useState<DepositMethod | null>(null);
+  const [vippsTo, setVippsTo] = useState("");
   const [userQuery, setUserQuery] = useState("");
   const upNext = useUpNext();
   // For a card lookup, which can take until after it has changed
@@ -43,6 +47,11 @@ export const useDeposit = () => {
   );
   const selectedUserDetails = users.find((user) => user.id === selectedUser);
   const { showToast } = useToast();
+  const { data: vippsData } = useQuery(VippsRecipientsDocument);
+  const vippsRecipients = vippsData?.vippsRecipients ?? [];
+  // Until the server says otherwise; it matches the backend's default
+  const vippsMinimum = vippsData?.vippsMinimum ?? 200;
+  const vippsTooLittle = () => showToast(`Vipps må være minst ${vippsMinimum} kr. Betal kontant i stedet.`, "danger");
   const requestId = useRequestId();
   const lookupCard = useCardLookup();
 
@@ -73,9 +82,27 @@ export const useDeposit = () => {
       showToast(amountProblem, "danger");
       return;
     }
+    if (!method) {
+      showToast("Velg om det ble betalt kontant eller med Vipps.", "danger");
+      return;
+    }
+    if (method === "VIPPS" && (parseDecimal(amount) || 0) < vippsMinimum) {
+      vippsTooLittle();
+      return;
+    }
+    if (method === "VIPPS" && !vippsRecipients.some((person) => person.id === vippsTo)) {
+      showToast("Velg hvem som fikk pengene på Vipps.", "danger");
+      return;
+    }
     // The server answers when nothing is filled in
     const amountInt = parseDecimal(amount) || 0;
-    const variables = { userId: selectedUser, amount: amountInt, requestId: requestId.current() };
+    const variables = {
+      userId: selectedUser,
+      amount: amountInt,
+      requestId: requestId.current(),
+      paymentMethod: method,
+      vippsRecipientId: method === "VIPPS" ? vippsTo : null,
+    };
     let res;
     try {
       res = await createDeposit({ variables });
@@ -114,6 +141,8 @@ export const useDeposit = () => {
   const reset = (nextUser = "") => {
     setSelectedUser(nextUser);
     setAmount("");
+    setMethod(null);
+    setVippsTo("");
     setUserQuery("");
     requestId.renew();
   };
@@ -125,6 +154,18 @@ export const useDeposit = () => {
     amount,
     setAmount,
     amountProblem,
+    method,
+    chooseMethod: (next: DepositMethod) => {
+      if (next === "VIPPS" && amount.trim() && (parseDecimal(amount) || 0) < vippsMinimum) {
+        vippsTooLittle();
+        return;
+      }
+      setMethod(next);
+      if (next === "KONTANT") setVippsTo("");
+    },
+    vippsTo,
+    setVippsTo,
+    vippsRecipients,
     userQuery,
     setUserQuery,
     filteredUsers,

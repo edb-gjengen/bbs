@@ -268,6 +268,16 @@ class BarSettings(models.Model):
         verbose_name="voucher value (kr)",
         help_text="A voucher (bong) pays for one product, up to this much. A change applies to sales from now on.",
     )
+    saldo_max = models.PositiveIntegerField(
+        default=5000,
+        verbose_name="maximum balance (kr)",
+        help_text="A deposit that would take someone's balance above this is refused.",
+    )
+    vipps_minimum = models.PositiveIntegerField(
+        default=200,
+        verbose_name="Vipps minimum (kr)",
+        help_text="The least that can be paid by Vipps, for a purchase or a deposit. Less is paid in cash.",
+    )
     menu_title = models.BooleanField(
         default=True,
         verbose_name="show the title on the menu",
@@ -322,6 +332,25 @@ class PaymentMethod(models.TextChoices):
     BONG = "bong", "Voucher"
 
 
+class DepositMethod(models.TextChoices):
+    """How a deposit was paid."""
+
+    KONTANT = "kontant", "Cash"
+    VIPPS = "vipps", "Vipps"
+
+
+def _vipps_recipient_field(related_name: str):
+    return models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name=related_name,
+        verbose_name="Vipps recipient",
+        help_text="Whose Vipps the money went to, when it was paid by Vipps.",
+    )
+
+
 class Order(models.Model):
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -345,6 +374,7 @@ class Order(models.Model):
         default=0,
         verbose_name="covered by vouchers (kr)",
     )
+    vipps_recipient = _vipps_recipient_field("vipps_orders")
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -433,6 +463,14 @@ class Transaction(models.Model):
     amount = models.DecimalField(
         max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, verbose_name="amount (kr)"
     )
+    payment_method = models.CharField(
+        max_length=16,
+        choices=DepositMethod,
+        blank=True,
+        verbose_name="paid with",
+        help_text="Empty for deposits from before this was recorded.",
+    )
+    vipps_recipient = _vipps_recipient_field("vipps_deposits")
     # Chosen by whoever sends the request, so that a second try isn't registered twice
     request_id = models.UUIDField(null=True, unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -521,6 +559,10 @@ class UserProfile(models.Model):
         max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, default=0, verbose_name="balance (kr)"
     )
     image = models.URLField(blank=True, verbose_name="picture (link)")
+    vipps_recipient = models.BooleanField(
+        default=False,
+        help_text="Offered in the kasse as someone a Vipps payment or deposit can go to.",
+    )
 
     objects = UserProfileQuerySet.as_manager()
 

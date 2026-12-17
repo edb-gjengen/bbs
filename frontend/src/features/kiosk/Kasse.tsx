@@ -43,15 +43,18 @@ type PayButtonProps = {
   disabled?: boolean;
   /** The main buttons at the bottom of the receipt, rather than a row of choices. */
   big?: boolean;
+  /** As a choice between the two: whether this one is chosen. */
+  pressed?: boolean;
 };
 
 /** Cash in green with a coin, Vipps in its orange with its logo: unlike any other button in the kasse. */
-const PayButton = ({ method, onClick, disabled, big }: PayButtonProps) => (
+const PayButton = ({ method, onClick, disabled, big, pressed }: PayButtonProps) => (
   <button
     type="button"
     className={clsx(styles.pay, method === "KONTANT" ? styles.cash : styles.vipps, big && styles.payBig)}
     onClick={onClick}
     disabled={disabled}
+    aria-pressed={pressed}
   >
     {method === "KONTANT" ? (
       <span className={styles.payIcon} aria-hidden="true">
@@ -63,6 +66,37 @@ const PayButton = ({ method, onClick, disabled, big }: PayButtonProps) => (
     <span>{method === "KONTANT" ? "Kontant" : "Vipps"}</span>
   </button>
 );
+
+type VippsToProps = {
+  recipients: { id: string; firstName: string; lastName: string }[];
+  chosen: string;
+  onChoose: (id: string) => void;
+};
+
+/** Whose Vipps got the money: one tap, from those set up in the Django admin. Nothing is chosen to begin with. */
+const VippsTo = ({ recipients, chosen, onChoose }: VippsToProps) =>
+  recipients.length ? (
+    <>
+      <p className={styles.muted}>Hvem fikk pengene på Vipps?</p>
+      <div className={styles.cashOptions}>
+        {recipients.map((person) => (
+          <button
+            type="button"
+            key={person.id}
+            className={clsx({ [styles.activeTab]: chosen === person.id })}
+            aria-pressed={chosen === person.id}
+            onClick={() => onChoose(person.id)}
+          >
+            {fullName(person)}
+          </button>
+        ))}
+      </div>
+    </>
+  ) : (
+    <p className={styles.warning}>
+      Ingen er satt opp til å ta imot Vipps. Kryss av for «Vipps recipient» på personen i Django-admin.
+    </p>
+  );
 
 const Kasse = (): React.JSX.Element => {
   const kasse = useKasse();
@@ -393,10 +427,13 @@ const Kasse = (): React.JSX.Element => {
                 )}
               </>
             ) : (
-              <p>
-                Be kunden betale <strong>{kr(kasse.toPay)}</strong> med Vipps. Trykk Mottatt når du har sett at
-                betalingen har kommet.
-              </p>
+              <>
+                <p>
+                  Be kunden betale <strong>{kr(kasse.toPay)}</strong> med Vipps. Trykk Mottatt når du har sett at
+                  betalingen har kommet.
+                </p>
+                <VippsTo recipients={kasse.vippsRecipients} chosen={kasse.vippsTo} onChoose={kasse.setVippsTo} />
+              </>
             )}
             <div className={styles.actions}>
               <button type="button" onClick={kasse.cancelPayment}>
@@ -406,7 +443,7 @@ const Kasse = (): React.JSX.Element => {
                 type="button"
                 className={clsx("primary", styles.big)}
                 onClick={kasse.confirmPayment}
-                disabled={kasse.buying}
+                disabled={kasse.buying || (kasse.paying === "VIPPS" && !kasse.vippsTo)}
               >
                 Mottatt
               </button>
@@ -422,12 +459,30 @@ const Kasse = (): React.JSX.Element => {
             <p>
               På <strong>{fullName(buyer)}</strong>. Saldoen blir {kr(kasse.balance + kasse.depositAmount)}.
             </p>
-            <p className={styles.muted}>Sjekk at beløpet er betalt.</p>
+            <p className={styles.muted}>Hvordan ble det betalt? Sjekk at beløpet er betalt.</p>
+            <div className={styles.depositMethods}>
+              {(["KONTANT", "VIPPS"] as const).map((method) => (
+                <PayButton
+                  key={method}
+                  method={method}
+                  pressed={kasse.depositMethod === method}
+                  onClick={() => kasse.chooseDepositMethod(method)}
+                />
+              ))}
+            </div>
+            {kasse.depositMethod === "VIPPS" && (
+              <VippsTo recipients={kasse.vippsRecipients} chosen={kasse.vippsTo} onChoose={kasse.setVippsTo} />
+            )}
             <div className={styles.actions}>
               <button type="button" onClick={kasse.cancelDeposit}>
                 Avbryt
               </button>
-              <button type="button" className={clsx("primary", styles.big)} onClick={kasse.deposit}>
+              <button
+                type="button"
+                className={clsx("primary", styles.big)}
+                onClick={kasse.deposit}
+                disabled={!kasse.depositMethod || (kasse.depositMethod === "VIPPS" && !kasse.vippsTo)}
+              >
                 Bekreft
               </button>
             </div>

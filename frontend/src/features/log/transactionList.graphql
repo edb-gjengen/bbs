@@ -4,6 +4,11 @@ query transactionList($limit: Int = 10, $offset: Int = 0) {
     id
     created
     amount
+    paymentMethod
+    vippsRecipient {
+      id
+      displayName
+    }
     user {
       id
       displayName

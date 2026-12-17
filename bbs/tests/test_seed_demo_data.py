@@ -201,3 +201,14 @@ def test_seed_demo_data_has_what_is_on_the_bars_menu():
     assert (soju.product_type, soju.country.code, soju.active) == ("flaske", "KR", True)
     for product in Product.objects.all():
         product.full_clean()
+
+
+@pytest.mark.django_db
+def test_demo_vipps_goes_to_someone_who_takes_vipps():
+    call_command("seed_demo_data", size="small", seed=1)
+    recipients = set(UserProfile.objects.filter(vipps_recipient=True).values_list("user__username", flat=True))
+    assert recipients == {"demo-ada", "demo-kari"}
+    vipps = Order.objects.filter(payment_method="vipps")
+    assert vipps.exists()
+    assert not vipps.filter(vipps_recipient__isnull=True).exists()
+    assert not Order.objects.exclude(payment_method="vipps").filter(vipps_recipient__isnull=False).exists()

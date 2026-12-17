@@ -123,6 +123,12 @@ class PaymentMethod(Enum):
     BONG = models.PaymentMethod.BONG.value
 
 
+@strawberry.enum(description="How a deposit was paid.")
+class DepositMethod(Enum):
+    KONTANT = models.DepositMethod.KONTANT.value
+    VIPPS = models.DepositMethod.VIPPS.value
+
+
 @strawberry_django.order_type(models.Order)
 class OrderOrdering:
     created: auto
@@ -137,6 +143,9 @@ class Order:
     created: auto
     orderlines: list["OrderLine"]
     is_external: bool = strawberry_django.field(only=["customer"])
+    vipps_recipient: Annotated["User", strawberry.lazy(".users")] | None = strawberry_django.field(
+        description="Whose Vipps the money went to, when it was paid by Vipps."
+    )
 
     @strawberry_django.field(only=["payment_method"])
     def payment_method(self, root: models.Order) -> PaymentMethod:

@@ -9,7 +9,17 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from bbs.models import InventoryTransaction, MenuGroup, Order, OrderLine, Product, ProductType, Transaction, UserProfile
+from bbs.models import (
+    BarSettings,
+    InventoryTransaction,
+    MenuGroup,
+    Order,
+    OrderLine,
+    Product,
+    ProductType,
+    Transaction,
+    UserProfile,
+)
 
 ALL_USERS = "query { allUsers { id firstName lastName } }"
 USER = "query User($userId: ID!) { user(userId: $userId) { id firstName lastName } }"
@@ -76,8 +86,9 @@ def test_user_profile(user, gql_client):
     assert res.data["user"]["profile"]["balance"] is not None
 
 
-def test_saldo_max(gql_client, settings):
-    settings.BBS_SALDO_MAX = 750
+def test_saldo_max(gql_client, db):  # noqa: ARG001
+    assert gql_client.query("query { saldoMax }").data["saldoMax"] == 5000
+    BarSettings.objects.create(saldo_max=750)
     res = gql_client.query("query { saldoMax }")
     assert not res.errors
     assert res.data["saldoMax"] == 750

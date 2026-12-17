@@ -24,6 +24,9 @@ class UserProfile:
     id: auto
     balance: auto
     image: auto
+    vipps_recipient: auto = strawberry_django.field(
+        description="Offered in the kasse as someone a Vipps payment or deposit can go to."
+    )
     last_purchase_date: datetime = strawberry_django.field(
         only=["user_id"], annotate={"last_order_created": Max("user__orders__created")}
     )

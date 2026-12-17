@@ -2,7 +2,6 @@ from datetime import date
 
 import strawberry
 import strawberry_django
-from django.conf import settings
 from django_countries import countries
 from django_countries.fields import Country as DjangoCountry
 
@@ -34,13 +33,17 @@ class ShopQueries:
     def countries(self) -> list[Country]:
         return [country_of(DjangoCountry(code)) for code, _ in countries]
 
-    @strawberry.field(description="The highest balance a deposit may bring someone to.")
+    @strawberry.field(description="The highest balance a deposit may bring someone to. Set in the Django admin.")
     def saldo_max(self) -> int:
-        return settings.BBS_SALDO_MAX
+        return models.BarSettings.current().saldo_max
 
     @strawberry.field(description="What one bong pays for: one product, up to this much. Set in the Django admin.")
     def bong_value(self) -> int:
         return models.BarSettings.current().bong_value
+
+    @strawberry.field(description="The least that can be paid by Vipps, in kroner. Set in the Django admin.")
+    def vipps_minimum(self) -> int:
+        return models.BarSettings.current().vipps_minimum
 
     @strawberry.field(description="Whether the menu has its title above it. Set in the Django admin.")
     def menu_title(self) -> bool:

@@ -9,7 +9,7 @@ import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CreateDepositDocument, CreateOrderDocument, KasseSettingsDocument, OrderLineInput } from "../../types";
-import type { AllUsersQuery, PaymentMethod } from "../../types";
+import type { AllUsersQuery, DepositMethod, PaymentMethod } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { addBong, addLine, beyondStock, priceOrder, removeBong, removeLine, toOre } from "../../utils/order";
 import { activeUserFilter, isOldTimer } from "../../utils/users";
@@ -27,9 +27,10 @@ const SOLD_WITH: Record<PaymentMethod, string> = {
   VIPPS: ", betalt med Vipps",
   BONG: ", betalt med bong",
 };
-// Until the server says otherwise; matches the backend's default
-const FALLBACK_SALDO_MAX = 1000;
+// Until the server says otherwise; they match the backend's defaults
+const FALLBACK_SALDO_MAX = 5000;
 const FALLBACK_BONG_VALUE = 50;
+const FALLBACK_VIPPS_MINIMUM = 200;
 /** How often the kasse, which stays open all evening, looks for new prices, people and settings. */
 const REFRESH_MS = 60_000;
 
@@ -63,6 +64,10 @@ export const useKasse = () => {
   /** Cash or Vipps being paid, waiting for the kasse to confirm it; with the cash handed over, if entered. */
   const [paying, setPaying] = useState<PaidOnTheSpot | null>(null);
   const [received, setReceived] = useState<number | null>(null);
+  /** Whose Vipps got the money: chosen anew for every Vipps payment and deposit, never remembered. */
+  const [vippsTo, setVippsTo] = useState("");
+  /** How the deposit being confirmed was paid; chosen in the confirmation. */
+  const [depositMethod, setDepositMethod] = useState<DepositMethod | null>(null);
   /** NewPerson is open. */
   const [addingPerson, setAddingPerson] = useState(false);
 
@@ -87,6 +92,12 @@ export const useKasse = () => {
 
   const saldoMax = settings?.saldoMax ?? FALLBACK_SALDO_MAX;
   const bongValue = settings?.bongValue ?? FALLBACK_BONG_VALUE;
+  const vippsMinimum = settings?.vippsMinimum ?? FALLBACK_VIPPS_MINIMUM;
+  const vippsTooLittle = () => showToast(`Vipps må være minst ${vippsMinimum} kr. Betal kontant i stedet.`, "danger");
+  /** Set up in the Django admin. */
+  const vippsRecipients = settings?.vippsRecipients ?? [];
+  const vippsRecipient = vippsRecipients.find((person) => person.id === vippsTo);
+  const vippsToName = vippsRecipient ? fullName(vippsRecipient) : null;
 
   const upNext = useUpNext();
   const sending = buying || depositing;
@@ -120,9 +131,19 @@ export const useKasse = () => {
 
   const liveDisplay = (): DisplayState => {
     if (tab === "deposit") {
-      return buyer ? { kind: "deposit", buyer: displayBuyer(buyer)!, amount: depositAmount } : IDLE;
+      if (!buyer) return IDLE;
+      const byVipps = confirmingDeposit && depositMethod === "VIPPS";
+      return {
+        kind: "deposit",
+        buyer: displayBuyer(buyer)!,
+        amount: depositAmount,
+        vippsTo: byVipps ? vippsToName : null,
+      };
     }
-    if (paying) return { kind: "pay", buyer: displayBuyer(buyer), method: paying, amount: toPay, received };
+    if (paying) {
+      const to = paying === "VIPPS" ? vippsToName : null;
+      return { kind: "pay", buyer: displayBuyer(buyer), method: paying, amount: toPay, received, vippsTo: to };
+    }
     if (!selectedUser && order.length === 0) return IDLE;
     return {
       kind: "sale",
@@ -190,8 +211,13 @@ export const useKasse = () => {
   const checkout = (method: PaymentMethod) => {
     if (orderRequestId.justRenewed() || !readyToSell()) return;
     setLacking(null);
+    if (method === "VIPPS" && toPay > 0 && toPay < vippsMinimum) {
+      vippsTooLittle();
+      return;
+    }
     if ((method === "KONTANT" || method === "VIPPS") && toPay > 0) {
       setReceived(null);
+      setVippsTo("");
       setPaying(method);
       return;
     }
@@ -201,9 +227,14 @@ export const useKasse = () => {
   const cancelPayment = () => {
     setPaying(null);
     setReceived(null);
+    setVippsTo("");
   };
 
   const confirmPayment = () => {
+    if (paying === "VIPPS" && !vippsRecipient) {
+      showToast("Velg hvem som fikk pengene på Vipps.", "danger");
+      return;
+    }
     if (paying) void sell(paying);
   };
 
@@ -219,6 +250,7 @@ export const useKasse = () => {
           paymentMethod: method,
           requestId: orderRequestId.current(),
           expectedSum: toPay.toFixed(2),
+          vippsRecipientId: method === "VIPPS" ? vippsTo : null,
         },
       });
       response = result.data?.createOrder;
@@ -258,7 +290,8 @@ export const useKasse = () => {
         change,
       });
       const who = isExternal ? "Ekstern" : buyer ? fullName(buyer) : "kunden";
-      showToast(`Solgt til ${who}${SOLD_WITH[paymentMethod]}.`);
+      const to = paymentMethod === "VIPPS" && vippsToName ? ` til ${vippsToName}` : "";
+      showToast(`Solgt til ${who}${SOLD_WITH[paymentMethod]}${to}.`);
       cancelPayment();
       startNextSale();
     }
@@ -288,16 +321,44 @@ export const useKasse = () => {
       );
       return;
     }
+    setDepositMethod(null);
+    setVippsTo("");
     setConfirmingDeposit(true);
   };
 
-  const deposit = async () => {
+  const cancelDeposit = () => {
     setConfirmingDeposit(false);
+    setDepositMethod(null);
+    setVippsTo("");
+  };
+
+  const deposit = async () => {
+    if (!depositMethod) {
+      showToast("Velg om det ble betalt kontant eller med Vipps.", "danger");
+      return;
+    }
+    if (depositMethod === "VIPPS" && depositAmount < vippsMinimum) {
+      vippsTooLittle();
+      return;
+    }
+    if (depositMethod === "VIPPS" && !vippsRecipient) {
+      showToast("Velg hvem som fikk pengene på Vipps.", "danger");
+      return;
+    }
+    const recipient = depositMethod === "VIPPS" ? vippsTo : null;
+    const paidTo = depositMethod === "VIPPS" && vippsToName ? `, med Vipps til ${vippsToName}` : ", kontant";
+    cancelDeposit();
     if (!buyer) return;
     let response;
     try {
       const result = await createDeposit({
-        variables: { userId: buyer.id, amount: depositAmount, requestId: depositRequestId.current() },
+        variables: {
+          userId: buyer.id,
+          amount: depositAmount,
+          requestId: depositRequestId.current(),
+          paymentMethod: depositMethod,
+          vippsRecipientId: recipient,
+        },
       });
       response = result.data?.createDeposit;
     } catch (error) {
@@ -327,11 +388,11 @@ export const useKasse = () => {
       setAmount("");
       depositRequestId.renew();
       if (returnToSale) {
-        showToast(`Satt inn ${depositAmount} kr. Trykk Kjøp for å fullføre.`);
+        showToast(`Satt inn ${depositAmount} kr${paidTo}. Trykk Kjøp for å fullføre.`);
         setTab("sale");
         setReturnToSale(false);
       } else {
-        showToast(`Satt inn ${depositAmount} kr for ${fullName(buyer)}.`);
+        showToast(`Satt inn ${depositAmount} kr for ${fullName(buyer)}${paidTo}.`);
         setSelectedUser(next.userId ?? "");
       }
     }
@@ -430,7 +491,20 @@ export const useKasse = () => {
     returnToSale,
     requestDeposit,
     confirmingDeposit,
-    cancelDeposit: () => setConfirmingDeposit(false),
+    cancelDeposit,
+    depositMethod,
+    /** Vipps below the minimum is refused here, with the reason, before the server would. */
+    chooseDepositMethod: (method: DepositMethod) => {
+      if (method === "VIPPS" && depositAmount < vippsMinimum) {
+        vippsTooLittle();
+        return;
+      }
+      setDepositMethod(method);
+      if (method === "KONTANT") setVippsTo("");
+    },
+    vippsRecipients,
+    vippsTo,
+    setVippsTo,
     deposit,
     depositing,
   };

@@ -25,6 +25,8 @@ from bbs.models import (
 )
 
 # Some users go by first name only, which the frontend handles differently.
+# Offered in the kasse as someone a Vipps payment or deposit can go to
+DEMO_VIPPS_RECIPIENTS = ("demo-ada", "demo-kari")
 DEMO_USERS = (
     ("demo-ada", "Ada", "Nord", "ada@example.test", Decimal("300.0")),
     ("demo-bjørn", "Bjørn", "Berg", "bjorn@example.test", Decimal("250.0")),
@@ -222,7 +224,10 @@ class Command(BaseCommand):
                 username=username,
                 defaults={"first_name": first_name, "last_name": last_name, "email": email},
             )
-            UserProfile.objects.get_or_create(user=user, defaults={"image": avatar_url(email)})
+            UserProfile.objects.get_or_create(
+                user=user,
+                defaults={"image": avatar_url(email), "vipps_recipient": username in DEMO_VIPPS_RECIPIENTS},
+            )
             users.append((user, deposit_amount))
         return users
 
@@ -435,6 +440,8 @@ class RandomData:
 
     def create_orders(self, users: list, products: list, n_orders: int) -> dict:
         spent = {user.pk: Decimal(0) for user in users}
+        # Vipps payments go to someone set up to take them, if anyone is
+        vipps_to = get_user_model().objects.filter(profile__vipps_recipient=True).order_by("pk").first()
         for i in range(n_orders):
             customer = None if self.rng.random() < EXTERNAL_ORDER_PROB else self.rng.choice(users)
             # Mostly a single product, occasionally two or three
@@ -451,7 +458,12 @@ class RandomData:
             # Ekstern's method doesn't draw from rng, so --seed gives the same people and products as before
             ekstern_method = PaymentMethod.VIPPS if i % 3 == 0 else PaymentMethod.KONTANT
             method = PaymentMethod.SALDO if customer else ekstern_method
-            order = Order.objects.create(customer=customer, order_sum=order_sum, payment_method=method)
+            order = Order.objects.create(
+                customer=customer,
+                order_sum=order_sum,
+                payment_method=method,
+                vipps_recipient=vipps_to if method == PaymentMethod.VIPPS else None,
+            )
             for line in lines:
                 line.order = order
             OrderLine.objects.bulk_create(lines)

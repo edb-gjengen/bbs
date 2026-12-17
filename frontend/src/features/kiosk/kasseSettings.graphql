@@ -1,4 +1,10 @@
 query kasseSettings {
   saldoMax
   bongValue
+  vippsMinimum
+  vippsRecipients {
+    id
+    firstName
+    lastName
+  }
 }

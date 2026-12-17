@@ -25,6 +25,10 @@ class UsersQueries:
         card = models.Card.objects.select_related("user").filter(uid=uid, user__profile__isnull=False).first()
         return card.user if card else None
 
+    @strawberry.field(description="Those offered in the kasse as someone a Vipps payment or deposit can go to.")
+    def vipps_recipients(self) -> list[User]:
+        return DjangoUser.objects.filter(profile__vipps_recipient=True).order_by("first_name", "last_name")
+
     @strawberry.field(description="Every registered card.")
     def all_cards(self) -> list[Card]:
         return models.Card.objects.select_related("user")

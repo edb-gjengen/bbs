@@ -351,6 +351,23 @@
   color: #fff;
 }
 
+/* As a choice between the two, the one not chosen fades */
+.kasse .pay[aria-pressed="false"] {
+  opacity: 0.45;
+}
+
+.depositMethods {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 1rem;
+}
+
+.depositMethods button {
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+
 .kasse .cash {
   background: linear-gradient(rgb(46, 184, 108) 30%, rgb(24, 122, 70) 100%);
   box-shadow: 0 0 10px rgba(46, 184, 108, 0.6);

@@ -16,6 +16,11 @@ const Deposit = (): React.JSX.Element => {
     amount,
     setAmount,
     amountProblem,
+    method,
+    chooseMethod,
+    vippsTo,
+    setVippsTo,
+    vippsRecipients,
     userQuery,
     setUserQuery,
     filteredUsers,
@@ -88,8 +93,49 @@ const Deposit = (): React.JSX.Element => {
             </button>
           ))}
         </div>
+        <p className={styles.amountLabel}>Betalt med</p>
+        <div className={styles.quickAmounts}>
+          {(
+            [
+              ["KONTANT", "Kontant"],
+              ["VIPPS", "Vipps"],
+            ] as const
+          ).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={method === value} onClick={() => chooseMethod(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {method === "VIPPS" && (
+          <>
+            <p className={styles.amountLabel}>Hvem fikk pengene på Vipps?</p>
+            {vippsRecipients.length ? (
+              <div className={styles.quickAmounts}>
+                {vippsRecipients.map((person) => (
+                  <button
+                    key={person.id}
+                    type="button"
+                    aria-pressed={vippsTo === person.id}
+                    onClick={() => setVippsTo(person.id)}
+                  >
+                    {person.firstName} {person.lastName}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className={styles.problem}>
+                Ingen er satt opp til å ta imot Vipps. Kryss av for «Vipps recipient» på personen i Django-admin.
+              </p>
+            )}
+          </>
+        )}
         <div className={styles.checkout}>
-          <button type="button" onClick={onSubmit} className="primary" disabled={depositing}>
+          <button
+            type="button"
+            onClick={onSubmit}
+            className="primary"
+            disabled={depositing || !method || (method === "VIPPS" && !vippsTo)}
+          >
             Sett inn
           </button>
           <button type="button" onClick={reset}>

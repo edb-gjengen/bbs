@@ -4,7 +4,7 @@ import { useUrlSearchParams } from "use-url-search-params";
 import { GQLError } from "../../components/GQLError";
 import { Pager } from "../../components/Pager";
 import { OrderListDocument, PurchaseListDocument, TransactionListDocument } from "../../types";
-import type { OrderListQuery, PaymentMethod } from "../../types";
+import type { OrderListQuery, PaymentMethod, TransactionListQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { formatTime } from "../../utils/time";
 import { BoughtBy, BoughtWhen } from "../inventory/PurchaseCells";
@@ -19,8 +19,17 @@ const PAID_WITH: Record<PaymentMethod, string> = {
   BONG: "Bong",
 };
 
-const paidWith = ({ paymentMethod, bongSum }: OrderListQuery["orderList"][number]) =>
-  PAID_WITH[paymentMethod] + (paymentMethod !== "BONG" && Number(bongSum) > 0 ? " og bong" : "");
+const vippsTo = (recipient: { displayName: string } | null | undefined) =>
+  recipient ? ` til ${recipient.displayName}` : "";
+
+const paidWith = ({ paymentMethod, bongSum, vippsRecipient }: OrderListQuery["orderList"][number]) =>
+  PAID_WITH[paymentMethod] +
+  (paymentMethod === "VIPPS" ? vippsTo(vippsRecipient) : "") +
+  (paymentMethod !== "BONG" && Number(bongSum) > 0 ? " og bong" : "");
+
+/** How a deposit was paid; nothing for those from before that was recorded. */
+const depositPaidWith = ({ paymentMethod, vippsRecipient }: TransactionListQuery["transactionList"][number]) =>
+  paymentMethod === "VIPPS" ? `Vipps${vippsTo(vippsRecipient)}` : paymentMethod === "KONTANT" ? "Kontant" : "";
 
 const Log = () => {
   const types = {
@@ -134,6 +143,7 @@ const Log = () => {
               <tr>
                 <th scope="col">Når</th>
                 <th scope="col">Hvem</th>
+                <th scope="col">Betalt med</th>
                 <th scope="col" className="number">
                   Beløp
                 </th>
@@ -144,12 +154,13 @@ const Log = () => {
                 <tr key={trans.id}>
                   <td>{formatTime(trans.created)}</td>
                   <td>{trans.user.displayName}</td>
+                  <td>{depositPaidWith(trans)}</td>
                   <td className="number">{formatCurrency(Number(trans.amount))}</td>
                 </tr>
               ))}
               {!transactions.length && (
                 <tr>
-                  <td colSpan={3}>{transactionOffset ? "Ingen flere innskudd." : "Ingen innskudd ennå."}</td>
+                  <td colSpan={4}>{transactionOffset ? "Ingen flere innskudd." : "Ingen innskudd ennå."}</td>
                 </tr>
               )}
             </tbody>

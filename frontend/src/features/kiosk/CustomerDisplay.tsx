@@ -82,12 +82,17 @@ const Content = ({ state }: { state: DisplayState }) => {
     }
 
     case "pay": {
-      const { method, amount, received } = state;
+      const { method, amount, received, vippsTo } = state;
       const change = received !== null ? received - amount : null;
       return (
         <div className={styles.message}>
           <p>{method === "VIPPS" ? "Betal med Vipps" : "Å betale"}</p>
           <p className={styles.big}>{kr(amount)}</p>
+          {method === "VIPPS" && vippsTo && (
+            <p>
+              til <strong>{vippsTo}</strong>
+            </p>
+          )}
           {received !== null && change !== null && change >= 0 && (
             <p>
               Mottatt {kr(received)} · <strong>Tilbake {kr(change)}</strong>
@@ -98,11 +103,16 @@ const Content = ({ state }: { state: DisplayState }) => {
     }
 
     case "deposit": {
-      const { buyer, amount } = state;
+      const { buyer, amount, vippsTo } = state;
       return (
         <div className={styles.message}>
           <p>Innskudd til {buyer?.fullName}</p>
           <p className={styles.big}>{kr(amount)}</p>
+          {vippsTo && (
+            <p>
+              Vipps til <strong>{vippsTo}</strong>
+            </p>
+          )}
           {buyer?.balance != null && <p className={styles.muted}>Saldo blir {kr(buyer.balance + amount)}</p>}
         </div>
       );

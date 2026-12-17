@@ -5,6 +5,7 @@ mutation CreateOrder(
   $paymentMethod: PaymentMethod
   $requestId: UUID
   $expectedSum: Decimal
+  $vippsRecipientId: ID
 ) {
   createOrder(
     customerId: $customerId
@@ -13,6 +14,7 @@ mutation CreateOrder(
     paymentMethod: $paymentMethod
     requestId: $requestId
     expectedSum: $expectedSum
+    vippsRecipientId: $vippsRecipientId
   ) {
     ... on CreateOrderSuccess {
       order {

@@ -405,9 +405,15 @@ def test_create_deposit_invalid_amount(user, gql_client):
 
 
 def test_create_deposit_above_max_saldo(user, gql_client):
-    res = gql_client.query(CREATE_DEPOSIT, {"userId": str(user.id), "amount": 1000})
+    # The balance is 10, and the maximum 5000 until it is changed in the Django admin
+    up_to_the_max = gql_client.query(CREATE_DEPOSIT, {"userId": str(user.id), "amount": 4990}).data["createDeposit"]
+    assert up_to_the_max["transaction"]["amount"] == "4990"
+    Transaction.objects.all().delete()
+    user.profile.balance = 10
+    user.profile.save()
+    res = gql_client.query(CREATE_DEPOSIT, {"userId": str(user.id), "amount": 5000})
     assert not res.errors
-    assert res.data["createDeposit"]["maxSaldo"] is not None
+    assert res.data["createDeposit"]["maxSaldo"] == 5000
     assert res.data["createDeposit"]["above"] == 10
     assert Transaction.objects.count() == 0
 
@@ -436,24 +442,30 @@ def test_create_user_with_an_email_in_use(user, gql_client):
 
 
 PAY = """
-mutation Pay($customerId: ID!, $isExternal: Boolean!, $orderLines: [OrderLineInput!]!, $method: PaymentMethod) {
-  createOrder(customerId: $customerId, isExternal: $isExternal, orderLines: $orderLines, paymentMethod: $method) {
+mutation Pay(
+  $customerId: ID!, $isExternal: Boolean!, $orderLines: [OrderLineInput!]!, $method: PaymentMethod, $recipient: ID
+) {
+  createOrder(
+    customerId: $customerId, isExternal: $isExternal, orderLines: $orderLines, paymentMethod: $method,
+    vippsRecipientId: $recipient
+  ) {
     ... on CreateOrderSuccess {
       order { orderSum bongSum paymentMethod orderlines { amount bonger unitPrice } }
     }
     ... on InsufficientFunds { amountLacking }
-    ... on FormErrors { message }
+    ... on FormErrors { message fields { field } }
   }
 }
 """
 
 
-def pay(gql_client, customer, lines, method=None):
+def pay(gql_client, customer, lines, method=None, recipient=None):
     variables = {
         "customerId": str(customer.id) if customer else "external",
         "isExternal": customer is None,
         "orderLines": lines,
         "method": method,
+        "recipient": str(recipient.id) if recipient else None,
     }
     res = gql_client.query(PAY, variables)
     assert not res.errors
@@ -481,13 +493,25 @@ def test_ekstern_pays_cash_by_default(product, gql_client):
     }
 
 
-def test_ekstern_can_pay_by_vipps_but_not_from_a_balance(product, gql_client):
-    assert pay(gql_client, None, [{"productId": product.id, "amount": 1}], "VIPPS")["order"]["paymentMethod"] == "VIPPS"
+@pytest.fixture
+def vipps_to(db):  # noqa: ARG001
+    """Someone set up in the admin to take Vipps in the kasse."""
+    person = get_user_model().objects.create_user(username="vera", first_name="Vera", last_name="Vipps")
+    UserProfile.objects.create(user=person, vipps_recipient=True)
+    # So that a beer can be paid by Vipps here; the minimum has tests of its own
+    BarSettings.objects.update_or_create(pk=1, defaults={"vipps_minimum": 0})
+    return person
+
+
+def test_ekstern_can_pay_by_vipps_but_not_from_a_balance(product, gql_client, vipps_to):
+    order = pay(gql_client, None, [{"productId": product.id, "amount": 1}], "VIPPS", vipps_to)["order"]
+    assert order["paymentMethod"] == "VIPPS"
+    assert Order.objects.get().vipps_recipient == vipps_to
     assert "saldo" in pay(gql_client, None, [{"productId": product.id, "amount": 1}], "SALDO")["message"]
 
 
-def test_a_person_paying_by_vipps_keeps_their_balance(user, product, gql_client):
-    result = pay(gql_client, user, [{"productId": product.id, "amount": 1}], "VIPPS")
+def test_a_person_paying_by_vipps_keeps_their_balance(user, product, gql_client, vipps_to):
+    result = pay(gql_client, user, [{"productId": product.id, "amount": 1}], "VIPPS", vipps_to)
     assert result["order"]["paymentMethod"] == "VIPPS"
     assert result["order"]["orderSum"] == 30  # still the internal price
     user.profile.refresh_from_db()
@@ -496,7 +520,7 @@ def test_a_person_paying_by_vipps_keeps_their_balance(user, product, gql_client)
 
 
 def test_bonger_alone_pay_for_cheap_products(product, gql_client):
-    BarSettings.objects.create(bong_value=50)
+    BarSettings.objects.update_or_create(pk=1, defaults={"bong_value": 50})
     result = pay(gql_client, None, [{"productId": product.id, "amount": 2, "bonger": 2}], "KONTANT")
     assert result["order"]["paymentMethod"] == "BONG"
     assert result["order"]["orderSum"] == 0
@@ -504,7 +528,7 @@ def test_bonger_alone_pay_for_cheap_products(product, gql_client):
 
 
 def test_a_bong_pays_up_to_its_value(user, gql_client):
-    BarSettings.objects.create(bong_value=50)
+    BarSettings.objects.update_or_create(pk=1, defaults={"bong_value": 50})
     pricey = Product.objects.create(name="Julebrygg", sale_price_int=60, sale_price_ext=70)
     result = pay(gql_client, user, [{"productId": pricey.id, "amount": 2, "bonger": 1}])
     # 2 x 60, less one bong of 50, from a balance of 10: 60 lacking
@@ -532,18 +556,18 @@ def test_bonger_are_checked(product, gql_client):
 
 
 def test_bong_value_setting(gql_client, db):  # noqa: ARG001
-    BarSettings.objects.create(bong_value=60)
+    BarSettings.objects.update_or_create(pk=1, defaults={"bong_value": 60})
     assert gql_client.query("{ bongValue }").data == {"bongValue": 60}
 
 
-def test_inventory_report_splits_payments(user, product, gql_client):
-    BarSettings.objects.create(bong_value=50)
+def test_inventory_report_splits_payments(user, product, gql_client, vipps_to):
+    BarSettings.objects.update_or_create(pk=1, defaults={"bong_value": 50})
     Transaction.objects.create(user=user, amount=100)
     user.profile.balance = 100
     user.profile.save()
     pay(gql_client, user, [{"productId": product.id, "amount": 1}])  # 30 from the balance
     pay(gql_client, None, [{"productId": product.id, "amount": 1}])  # 35 in cash
-    pay(gql_client, None, [{"productId": product.id, "amount": 2, "bonger": 1}], "VIPPS")  # 35 by Vipps, one bong
+    pay(gql_client, None, [{"productId": product.id, "amount": 2, "bonger": 1}], "VIPPS", vipps_to)  # 35, one bong
     start_time = timezone.make_naive(timezone.now() - timezone.timedelta(days=1))
     end_time = timezone.make_naive(timezone.now() + timezone.timedelta(days=1))
 
@@ -1009,3 +1033,136 @@ def test_a_login_without_a_profile_does_not_take_a_name(db, gql_client):  # noqa
 
 def test_similar_names_are_allowed(user, gql_client):  # noqa: ARG001
     assert not create_person(gql_client, "Test", "User B").errors
+
+
+@pytest.fixture
+def no_vipps_minimum(db):  # noqa: ARG001
+    BarSettings.objects.update_or_create(pk=1, defaults={"vipps_minimum": 0})
+
+
+@pytest.mark.usefixtures("no_vipps_minimum")
+@pytest.mark.parametrize("recipient", [None, "nobody", "not-a-recipient"])
+def test_vipps_needs_someone_who_takes_vipps(user, product, gql_client, recipient):
+    if recipient == "not-a-recipient":
+        recipient = user  # has a balance, but isn't set up to take Vipps
+    elif recipient == "nobody":
+        recipient = type("Nobody", (), {"id": 999999})()
+    result = pay(gql_client, None, [{"productId": product.id, "amount": 1}], "VIPPS", recipient)
+    assert result["fields"] == [{"field": "vipps_recipient_id"}]
+    product.refresh_from_db()
+    assert (product.inventory_amount, Order.objects.count()) == (0, 0)
+
+
+def test_only_vipps_keeps_the_recipient(product, gql_client, vipps_to):
+    assert (
+        pay(gql_client, None, [{"productId": product.id, "amount": 1}], "KONTANT", vipps_to)["order"]["paymentMethod"]
+        == "KONTANT"
+    )
+    assert Order.objects.get().vipps_recipient is None
+
+
+DEPOSIT_PAID = """
+mutation Deposit($userId: ID!, $amount: Int!, $method: DepositMethod, $recipient: ID) {
+  createDeposit(userId: $userId, amount: $amount, paymentMethod: $method, vippsRecipientId: $recipient) {
+    ... on CreateDepositSuccess { transaction { amount paymentMethod vippsRecipient { id } } }
+    ... on FormErrors { message fields { field } }
+  }
+}
+"""
+
+
+def deposit(gql_client, user, method=None, recipient=None):
+    variables = {"userId": str(user.id), "amount": 50, "method": method, "recipient": recipient and str(recipient.id)}
+    return gql_client.query(DEPOSIT_PAID, variables).data["createDeposit"]
+
+
+def test_a_deposit_by_vipps_names_whose_vipps_got_it(user, gql_client, vipps_to):
+    paid = deposit(gql_client, user, "VIPPS", vipps_to)["transaction"]
+    assert (paid["paymentMethod"], paid["vippsRecipient"]) == ("VIPPS", {"id": str(vipps_to.id)})
+    user.profile.refresh_from_db()
+    assert user.profile.balance == 60
+
+
+@pytest.mark.usefixtures("no_vipps_minimum")
+def test_a_deposit_by_vipps_without_a_recipient_is_refused(user, gql_client):
+    assert deposit(gql_client, user, "VIPPS")["fields"] == [{"field": "vipps_recipient_id"}]
+    user.profile.refresh_from_db()
+    assert (user.profile.balance, Transaction.objects.count()) == (10, 0)
+
+
+def test_deposits_in_cash_or_from_before_have_no_recipient(user, gql_client, vipps_to):
+    cash = deposit(gql_client, user, "KONTANT", vipps_to)["transaction"]
+    assert (cash["paymentMethod"], cash["vippsRecipient"]) == ("KONTANT", None)
+    unknown = deposit(gql_client, user)["transaction"]
+    assert unknown["paymentMethod"] is None
+    assert list(Transaction.objects.values_list("payment_method", flat=True)) == ["kontant", ""]
+
+
+def test_vipps_recipients_are_those_set_up_for_it(user, gql_client, vipps_to):  # noqa: ARG001
+    result = gql_client.query("{ vippsRecipients { id firstName } }").data["vippsRecipients"]
+    assert result == [{"id": str(vipps_to.id), "firstName": "Vera"}]
+
+
+def test_the_report_adds_up_vipps_by_recipient(user, product, gql_client, vipps_to):
+    other = get_user_model().objects.create_user(username="ali", first_name="Ali", last_name="Berg")
+    UserProfile.objects.create(user=other, vipps_recipient=True)
+    pay(gql_client, None, [{"productId": product.id, "amount": 1}], "VIPPS", vipps_to)  # 35
+    pay(gql_client, None, [{"productId": product.id, "amount": 2}], "VIPPS", other)  # 70
+    deposit(gql_client, user, "VIPPS", vipps_to)  # 50
+    deposit(gql_client, user, "KONTANT")
+    start = (timezone.now() - timedelta(days=1)).isoformat()
+    end = (timezone.now() + timedelta(days=1)).isoformat()
+    report = gql_client.query(
+        "query($s: DateTime!, $e: DateTime!) { inventoryReport(startTime: $s, endTime: $e) "
+        "{ vippsByRecipient { name orders deposits } } }",
+        {"s": start, "e": end},
+    ).data["inventoryReport"]
+    assert as_numbers(report["vippsByRecipient"]) == [
+        {"name": "Ali Berg", "orders": 70, "deposits": 0},
+        {"name": "Vera Vipps", "orders": 35, "deposits": 50},
+    ]
+
+
+@pytest.fixture
+def vipps_minimum(vipps_to):  # noqa: ARG001
+    BarSettings.objects.filter(pk=1).update(vipps_minimum=200)
+    return 200
+
+
+def test_vipps_payments_below_the_minimum_are_refused(product, gql_client, vipps_to, vipps_minimum):  # noqa: ARG001
+    five = pay(gql_client, None, [{"productId": product.id, "amount": 5}], "VIPPS", vipps_to)  # 175
+    assert five["message"] == "Vipps må være minst 200 kr. Betal kontant i stedet."
+    assert not Order.objects.exists()
+    six = pay(gql_client, None, [{"productId": product.id, "amount": 6}], "VIPPS", vipps_to)  # 210
+    assert six["order"]["paymentMethod"] == "VIPPS"
+
+
+def test_the_minimum_is_for_what_is_left_after_bonger(product, gql_client, vipps_to, vipps_minimum):  # noqa: ARG001
+    BarSettings.objects.filter(pk=1).update(bong_value=50)
+    # 7 x 35 = 245, less a bong of 35: 210 by Vipps
+    lines = [{"productId": product.id, "amount": 7, "bonger": 1}]
+    assert pay(gql_client, None, lines, "VIPPS", vipps_to)["order"]["orderSum"] == 210
+    # 6 x 35 = 210, less a bong of 35: 175, too little
+    lines = [{"productId": product.id, "amount": 6, "bonger": 1}]
+    assert "minst 200 kr" in pay(gql_client, None, lines, "VIPPS", vipps_to)["message"]
+
+
+def test_the_minimum_is_only_for_vipps(product, gql_client, vipps_minimum):  # noqa: ARG001
+    assert (
+        pay(gql_client, None, [{"productId": product.id, "amount": 1}], "KONTANT")["order"]["paymentMethod"]
+        == "KONTANT"
+    )
+
+
+def test_vipps_deposits_below_the_minimum_are_refused(user, gql_client, vipps_to, vipps_minimum):  # noqa: ARG001
+    refused = gql_client.query(
+        DEPOSIT_PAID, {"userId": str(user.id), "amount": 150, "method": "VIPPS", "recipient": str(vipps_to.id)}
+    ).data["createDeposit"]
+    assert refused["fields"] == [{"field": "amount"}]
+    assert not Transaction.objects.exists()
+    paid = gql_client.query(
+        DEPOSIT_PAID, {"userId": str(user.id), "amount": 200, "method": "VIPPS", "recipient": str(vipps_to.id)}
+    ).data["createDeposit"]
+    assert paid["transaction"]["paymentMethod"] == "VIPPS"
+    # Cash has no minimum
+    assert deposit(gql_client, user, "KONTANT")["transaction"]["paymentMethod"] == "KONTANT"

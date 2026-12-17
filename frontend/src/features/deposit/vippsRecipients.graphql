@@ -1,0 +1,8 @@
+query vippsRecipients {
+  vippsMinimum
+  vippsRecipients {
+    id
+    firstName
+    lastName
+  }
+}
