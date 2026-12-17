@@ -17,7 +17,7 @@ import {
 } from "../../types";
 import type { AllUsersQuery, PaymentMethod } from "../../types";
 import { formatCurrency } from "../../utils/currency";
-import { addBong, addLine, priceOrder, removeBong, removeLine, toOre } from "../../utils/order";
+import { addBong, addLine, beyondStock, priceOrder, removeBong, removeLine, toOre } from "../../utils/order";
 import { activeUserFilter, isOldTimer } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit";
@@ -413,6 +413,7 @@ export const useKasse = () => {
     toPay,
     bongValue,
     shortBy,
+    short: beyondStock(allProducts, order),
     addProduct,
     removeProduct,
     addBong: addBongTo,

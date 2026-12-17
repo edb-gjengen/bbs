@@ -11,6 +11,22 @@
     border 0.1s ease-out;
 }
 
+.notForSale {
+  background: rgb(48, 38, 54);
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+}
+
+.text small {
+  color: var(--sun-end);
+  font-size: 0.8rem;
+  text-shadow: none;
+}
+
 .product:hover,
 .active.product {
   background-color: var(--background);

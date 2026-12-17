@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { hue, initials, personInitials } from "../../utils/initials.ts";
-import { addBong, addLine, bongCover, orderTotal, priceOrder, removeBong, removeLine } from "../../utils/order.ts";
+import {
+  addBong,
+  addLine,
+  beyondStock,
+  bongCover,
+  orderTotal,
+  priceOrder,
+  removeBong,
+  removeLine,
+} from "../../utils/order.ts";
 import { appendDigit, depositAllowed, depositRoom, suggestedTopUp } from "./deposit.ts";
 import { IDLE, MIN_THANKS_MS, START, THANKS_MS, nextShown, thanksEnd } from "./display.ts";
 import type { DisplayBuyer, DisplayState } from "./display.ts";
@@ -199,5 +208,30 @@ describe("prices with øre", () => {
     assert.equal(orderTotal(products, order, false), 75.15);
     const { lines, total, bongSum, toPay } = priceOrder(products, order, false, 50);
     assert.deepEqual([...lines.map((line) => line.sum), total, bongSum, toPay], [74.85, 0.3, 75.15, 24.95, 50.2]);
+  });
+});
+
+describe("what there isn't enough of in stock", () => {
+  const products = [
+    { id: "1", name: "Pils", inventoryAmount: 2 },
+    { id: "2", name: "Cola", inventoryAmount: 0 },
+    { id: "3", name: "IPA", inventoryAmount: -4 },
+  ];
+
+  it("is what the order has more of", () => {
+    assert.deepEqual(beyondStock(products, [{ productId: "1", amount: 2 }]), []);
+    assert.deepEqual(
+      beyondStock(products, [
+        { productId: "1", amount: 3 },
+        { productId: "2", amount: 1 },
+        { productId: "3", amount: 1 },
+        { productId: "gone", amount: 1 },
+      ]),
+      [
+        { name: "Pils", left: 2 },
+        { name: "Cola", left: 0 },
+        { name: "IPA", left: 0 },
+      ],
+    );
   });
 });

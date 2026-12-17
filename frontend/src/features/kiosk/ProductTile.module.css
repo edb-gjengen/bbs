@@ -17,6 +17,20 @@
   box-shadow: 0 0 11px rgba(221, 81, 127, 0.6);
 }
 
+/* Not the text, which has to be readable */
+.notForSale .photo {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.notForSale {
+  background: rgb(38, 28, 44);
+}
+
+.inactive {
+  color: var(--sun-end);
+}
+
 /* A photo, or the product's initials on a colour of its own */
 .photo {
   display: grid;
@@ -44,6 +58,11 @@
 }
 
 .price {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+  white-space: nowrap;
   padding: 0.1rem 0.5rem 0.45rem;
   color: rgba(255, 255, 255, 0.75);
   font-size: 0.85rem;

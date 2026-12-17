@@ -16,6 +16,19 @@ export const orderTotal = (products: PricedProduct[], order: OrderLineInput[], i
     }, 0),
   );
 
+/** What the order has more of than there is registered in stock, with how many are left. */
+export const beyondStock = (
+  products: { id: string; name: string; inventoryAmount: number }[],
+  order: OrderLineInput[],
+): { name: string; left: number }[] =>
+  order.flatMap(({ productId, amount }) => {
+    const product = products.find((product) => product.id === productId);
+    // Below zero when more has been sold than was registered
+    return product && amount > product.inventoryAmount
+      ? [{ name: product.name, left: Math.max(0, product.inventoryAmount) }]
+      : [];
+  });
+
 /** The order with one more of the product. */
 export const addLine = (order: OrderLineInput[], productId: string): OrderLineInput[] =>
   order.some((line) => line.productId === productId)

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import React from "react";
 
 import { SearchField } from "../../components/SearchField";
+import { StockWarning } from "../../components/StockWarning";
 import { AllProductsQuery, OrderLineInput } from "../../types";
 import { PeopleList } from "../users/PeopleList";
 import { UserCard } from "../users/UserCard";
@@ -33,6 +34,7 @@ const Register = (): React.JSX.Element => {
     addToOrder,
     order,
     total,
+    short,
     onSubmit,
     buying,
     reset,
@@ -109,15 +111,18 @@ const Register = (): React.JSX.Element => {
         </button>
       </section>
       <section className={styles.checkout}>
-        <span className={styles.total}>
-          Totalt: <span>{total}</span>
-        </span>
-        <button type="button" onClick={onSubmit} className={`primary ${styles.buy}`} disabled={buying}>
-          Kjøp
-        </button>{" "}
-        <button type="button" onClick={reset}>
-          Start på nytt
-        </button>
+        <StockWarning short={short} />
+        <div className={styles.checkoutRow}>
+          <span className={styles.total}>
+            Totalt: <span>{total}</span>
+          </span>
+          <button type="button" onClick={onSubmit} className={`primary ${styles.buy}`} disabled={buying}>
+            Kjøp
+          </button>{" "}
+          <button type="button" onClick={reset}>
+            Start på nytt
+          </button>
+        </div>
       </section>
     </div>
   );

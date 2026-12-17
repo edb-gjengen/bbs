@@ -2,6 +2,7 @@ import clsx from "clsx";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { StockWarning } from "../../components/StockWarning";
 import { Toast } from "../../components/Toast";
 import { formatCurrency } from "../../utils/currency";
 import styles from "./Kasse.module.css";
@@ -116,6 +117,7 @@ const Kasse = (): React.JSX.Element => {
             name={product.name}
             imageUrl={product.imageUrl}
             country={product.country}
+            active={product.active}
             price={kr(Number(isExternal ? product.salePriceExt : product.salePriceInt))}
             count={kasse.order.find((line) => line.productId === product.id)?.amount ?? 0}
             onTap={() => kasse.addProduct(product.id)}
@@ -185,6 +187,7 @@ const Kasse = (): React.JSX.Element => {
           <span>−{kr(kasse.bongSum)}</span>
         </div>
       )}
+      <StockWarning short={kasse.short} />
       <div className={styles.totalRow}>
         <span>{kasse.bongSum > 0 ? "Å betale" : "Totalt"}</span>
         <span className={styles.total}>{kr(kasse.toPay)}</span>

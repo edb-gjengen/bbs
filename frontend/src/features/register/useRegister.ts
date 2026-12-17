@@ -10,7 +10,7 @@ import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CreateOrderDocument, OrderLineInput } from "../../types";
 import { formatCurrency } from "../../utils/currency";
-import { addLine, orderTotal } from "../../utils/order";
+import { addLine, beyondStock, orderTotal } from "../../utils/order";
 import { matchesSearch } from "../../utils/search";
 import { activeUserFilter } from "../../utils/users";
 import { useCardLookup } from "../cards/useCardLookup";
@@ -209,6 +209,7 @@ export const useRegister = () => {
     addToOrder,
     order,
     total,
+    short: beyondStock(allProducts, order),
     onSubmit,
     buying,
     reset: () => {

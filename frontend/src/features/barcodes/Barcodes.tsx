@@ -191,7 +191,10 @@ const Barcodes = (): React.JSX.Element => {
             <tbody>
               {sorted(products).map((product) => (
                 <tr key={product.id} className={clsx({ [styles.inactive]: !product.active })}>
-                  <td>{product.name}</td>
+                  <td>
+                    {product.name}
+                    {!product.active && <small>Inaktiv</small>}
+                  </td>
                   <td>{product.barcode ? <code>{product.barcode}</code> : <span className={styles.muted}>–</span>}</td>
                   <td>
                     {product.barcode && (
