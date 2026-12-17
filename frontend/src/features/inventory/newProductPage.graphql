@@ -1,0 +1,20 @@
+query newProductPage {
+  viewer {
+    isAuthenticated
+    isStaff
+    username
+  }
+  allProducts {
+    id
+    name
+    barcode
+    country {
+      code
+    }
+  }
+  countries {
+    code
+    name
+    flag
+  }
+}

@@ -1,16 +1,7 @@
 import React from "react";
 
 import type { ProductType } from "../../types";
-
-const NAMES: Record<ProductType, string> = {
-  BOKS: "Boks",
-  FLASKE: "Flaske",
-  GLASS: "Glass",
-  VINGLASS: "Vinglass",
-  SHOT: "Shot",
-  SNACKS: "Snacks",
-  SNUS: "Snus",
-};
+import { PRODUCT_TYPE_NAMES } from "./productTypes";
 
 const SHAPES: Record<ProductType, React.JSX.Element> = {
   BOKS: (
@@ -71,7 +62,7 @@ export const ProductTypeIcon = ({ type }: { type: ProductType }): React.JSX.Elem
     strokeLinejoin="round"
     strokeLinecap="round"
     role="img"
-    aria-label={NAMES[type]}
+    aria-label={PRODUCT_TYPE_NAMES[type]}
   >
     {SHAPES[type]}
   </svg>

@@ -22,6 +22,10 @@ class Country:
     flag: str = strawberry.field(description="The flag as an emoji.")
 
 
+def country_of(country) -> Country:
+    return Country(code=country.code, name=str(country.name), flag=country.unicode_flag)
+
+
 @strawberry.enum(description="What a product is served in or, for what isn't a drink, what it is.")
 class ProductType(Enum):
     BOKS = models.ProductType.BOKS.value
@@ -89,7 +93,7 @@ class Product:
     def country(self, root: models.Product) -> Country | None:
         if not root.country:
             return None
-        return Country(code=root.country.code, name=str(root.country.name), flag=root.country.unicode_flag)
+        return country_of(root.country)
 
     @strawberry_django.field(only=["product_type"], description="Can, bottle, shot and so on, if that has been set.")
     def product_type(self, root: models.Product) -> ProductType | None:

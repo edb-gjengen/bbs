@@ -1,0 +1,13 @@
+mutation createProduct($data: ProductInput!) {
+  createProduct(data: $data) {
+    ... on CreateProductSuccess {
+      product {
+        id
+        name
+      }
+    }
+    ... on FormErrors {
+      message
+    }
+  }
+}

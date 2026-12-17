@@ -52,6 +52,12 @@ type CreateOrderSuccess {
   order: Order!
 }
 
+union CreateProductResponse = CreateProductSuccess | FormErrors
+
+type CreateProductSuccess {
+  product: Product!
+}
+
 """Date (isoformat)"""
 scalar Date
 
@@ -179,6 +185,11 @@ type Mutation {
   Give a product a barcode, or remove it with an empty barcode. Staff only.
   """
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
+
+  """
+  Create a product. Staff only. It isn't for sale until there is some in stock, which an inventory transaction sees to.
+  """
+  createProduct(data: ProductInput!): CreateProductResponse!
   createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
 
@@ -303,6 +314,22 @@ input ProductFilter {
   DISTINCT: Boolean
 }
 
+input ProductInput {
+  name: String!
+  salePriceInt: Decimal!
+  salePriceExt: Decimal!
+  productType: ProductType = null
+  volumeLiter: Decimal = null
+  alcoholPercent: Decimal = null
+
+  """ISO 3166-1 code, or empty if it isn't known."""
+  country: String! = ""
+  barcode: String! = ""
+
+  """A JPEG, PNG or WebP file, in base64."""
+  image: String! = ""
+}
+
 type ProductOrderStat {
   productName: String!
   data: [Point!]!
@@ -344,6 +371,9 @@ type Query {
 
   """How many there are in all, to count the pages of `orderList` with."""
   orderCount: Int!
+
+  """Every country a product can come from, by name."""
+  countries: [Country!]!
 
   """The highest balance a deposit may bring someone to."""
   saldoMax: Int!

@@ -17,6 +17,7 @@ const UserCreate = React.lazy(() => loadPage(() => import("./features/auth/UserC
 const Deposit = React.lazy(() => loadPage(() => import("./features/deposit/Deposit")));
 const Inventory = React.lazy(() => loadPage(() => import("./features/inventory/Inventory")));
 const InventoryAdd = React.lazy(() => loadPage(() => import("./features/inventory/InventoryAdd")));
+const ProductAdd = React.lazy(() => loadPage(() => import("./features/inventory/ProductAdd")));
 const InventoryReport = React.lazy(() => loadPage(() => import("./features/inventory/InventoryReport")));
 const Log = React.lazy(() => loadPage(() => import("./features/log/Log")));
 const Register = React.lazy(() => loadPage(() => import("./features/register/Register")));
@@ -51,6 +52,7 @@ export const Routes = (): React.JSX.Element => (
             <Route path="/deposit" element={<Deposit />} />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/inventory/add" element={<InventoryAdd />} />
+            <Route path="/inventory/new" element={<ProductAdd />} />
             <Route path="/report" element={<InventoryReport />} />
             <Route path="/log" element={<Log />} />
             <Route path="/stats" element={<Stats />} />

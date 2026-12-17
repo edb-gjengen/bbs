@@ -56,7 +56,8 @@ mise run test
 
 BBS works with a barcode reader and an NFC/RFID card reader, and fully without them. In the register, a scanned barcode adds the product to the order and a scanned card selects the person buying. "Ekstern" and clicking a name still work as before. On the deposit page a card selects the person.
 
-- **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one in the admin with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
+- **New products** are made on the **Ny vare** page (`/inventory/new`, from Varebeholdning), which needs a login with staff status. They go on sale once some are registered as bought. Everything about them can be changed in the Django admin.
+- **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
 - **Cards** are linked to people on the **Kort** page (`/cards`), which needs a login with staff status. Scan the card, pick the person, save. A new person can get their card right away, in the form for creating them. A person can have several cards. Cards can also be managed in the Django admin.
 - **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, in the Admin menu). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.
 
@@ -116,7 +117,7 @@ It needs no kasse, readers or login in BBS, so it can run on any computer that r
 
 To show it without anything around it: `google-chrome-stable --kiosk https://bbs.neuf.no/meny`, or open the page and click it for fullscreen. Turn off sleep and screen blanking on that computer. On Linux the flags need a colour emoji font (`fonts-noto-color-emoji`); on Windows, Chrome shows the country codes instead.
 
-The icon comes from the product's **Type** (Can, Bottle, Glass, Wine glass, Shot, Snacks or Snus) in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
+The icon comes from the product's **Type** (Can, Bottle, Glass, Wine glass, Shot, Snacks or Snus), chosen when it's made or in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
 
 ## Deployment
 

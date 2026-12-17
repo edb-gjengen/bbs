@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import clsx from "clsx";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { GQLError } from "../../components/GQLError";
@@ -14,7 +14,6 @@ import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { BarcodesPageDocument, SetProductBarcodeDocument } from "../../types";
 import type { BarcodesPageQuery } from "../../types";
-import { djangoUrl } from "../../utils/api";
 import styles from "./Barcodes.module.css";
 
 const sortColumns: SortColumns<BarcodesPageQuery["allProducts"][number]> = {
@@ -26,17 +25,10 @@ const Barcodes = (): React.JSX.Element => {
   const { sort, sorted } = useSort(sortColumns);
   const { showToast } = useToast();
   const { config: scannerConfig } = useScanner();
-  const { data, loading, error, refetch } = useQuery(BarcodesPageDocument);
+  const { data, loading, error } = useQuery(BarcodesPageDocument);
   const [setProductBarcode, { loading: saving }] = useMutation(SetProductBarcodeDocument);
   const [barcode, setBarcode] = useState("");
   const [productId, setProductId] = useState("");
-
-  // New products are made in the admin, in another tab; show them when coming back
-  useEffect(() => {
-    const onFocus = () => void refetch();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [refetch]);
 
   useScan(({ code, role }) => {
     if (role === "nfc") {
@@ -141,14 +133,9 @@ const Barcodes = (): React.JSX.Element => {
             ) : code ? (
               <>
                 <span className={form.notice}>Ingen vare har denne strekkoden ennå.</span>
-                <a
-                  className={styles.buttonLink}
-                  href={djangoUrl(`/admin/bbs/product/add/?barcode=${encodeURIComponent(code)}`)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <Link className={styles.buttonLink} to={`/inventory/new?barcode=${encodeURIComponent(code)}`}>
                   Opprett ny vare med strekkoden
-                </a>
+                </Link>
               </>
             ) : readerOff ? (
               "Strekkodeleseren er slått av i skanneroppsettet."

@@ -3,9 +3,12 @@ from datetime import date
 import strawberry
 import strawberry_django
 from django.conf import settings
+from django_countries import countries
+from django_countries.fields import Country as DjangoCountry
 
 from bbs import models
 from bbs.api.types.shop import (
+    Country,
     Order,
     OrderOrdering,
     OrderStats,
@@ -13,6 +16,7 @@ from bbs.api.types.shop import (
     Point,
     Product,
     ProductOrderStat,
+    country_of,
 )
 
 
@@ -25,6 +29,10 @@ class ShopQueries:
     @strawberry.field(description="How many there are in all, to count the pages of `orderList` with.")
     def order_count(self) -> int:
         return models.Order.objects.count()
+
+    @strawberry.field(description="Every country a product can come from, by name.")
+    def countries(self) -> list[Country]:
+        return [country_of(DjangoCountry(code)) for code, _ in countries]
 
     @strawberry.field(description="The highest balance a deposit may bring someone to.")
     def saldo_max(self) -> int:

@@ -4,6 +4,7 @@ from strawberry.extensions import MaxAliasesLimiter, MaxTokensLimiter, QueryDept
 from strawberry_django.optimizer import DjangoOptimizerExtension
 
 from bbs.api.mutations.inventory import InventoryMutations
+from bbs.api.mutations.products import ProductsMutations
 from bbs.api.mutations.shop import ShopMutations
 from bbs.api.mutations.users import UsersMutations
 from bbs.api.queries.inventory import InventoryQueries
@@ -17,7 +18,7 @@ class Query(InventoryQueries, ShopQueries, UsersQueries):
 
 
 @strawberry.type
-class Mutation(InventoryMutations, ShopMutations, UsersMutations):
+class Mutation(InventoryMutations, ProductsMutations, ShopMutations, UsersMutations):
     pass
 
 

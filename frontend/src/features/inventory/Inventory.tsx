@@ -73,6 +73,9 @@ const Inventory = () => {
           <Link className="btn-primary" to="/inventory/add">
             Registrer varetransaksjon
           </Link>
+          <Link className="btn-primary" to="/inventory/new">
+            + Ny vare
+          </Link>
           <Link className="tap-target" to="/report">
             Åpne rapport
           </Link>

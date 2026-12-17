@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import clsx from "clsx";
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { GQLError } from "../../components/GQLError";
 import { LogoutButton } from "../../components/LogoutButton";
@@ -53,7 +53,9 @@ const InventoryAdd = () => {
   const { data: viewerData } = useQuery(ViewerDocument);
   const viewer = viewerData?.viewer;
   const [createInventoryTransaction, { loading: saving }] = useMutation(CreateInventoryTransactionDocument);
-  const [productId, setProductId] = useState("");
+  const [params] = useSearchParams();
+  /** Chosen already when coming from a product that was just created. */
+  const [productId, setProductId] = useState(params.get("product") ?? "");
   const [amount, setAmount] = useState("");
   const [packPrice, setPackPrice] = useState("");
   /** Null until it's chosen: then it's the size of the last purchase's packs. */
@@ -150,6 +152,11 @@ const InventoryAdd = () => {
             ))}
           </select>
         </label>
+        {!productId && (
+          <p>
+            Finnes ikke varen ennå? <Link to="/inventory/new">Opprett den</Link>.
+          </p>
+        )}
         {last && <LastPrice last={last} packSize={Number(packSize)} />}
         {productId && !last && !lastLoading && <p className={styles.lastPrice}>Ingen tidligere pris på denne varen.</p>}
         <div className={styles.field}>
