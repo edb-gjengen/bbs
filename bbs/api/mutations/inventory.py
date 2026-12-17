@@ -6,11 +6,10 @@ import strawberry
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
-from strawberry import ID, Info
+from strawberry import ID
 
 from bbs import models
 from bbs.api.errors import FieldError, FormErrors
-from bbs.api.permissions import is_staff
 from bbs.api.types.inventory import InventoryTransaction
 from bbs.api.types.shop import Product
 
@@ -27,8 +26,11 @@ class InventoryTransactionInput:
     unit_price: Decimal
     comment: str = ""
     pack_size: int = strawberry.field(default=1, description="How many units came in each pack, 1 if bought singly.")
+    registered_by_id: ID = strawberry.field(
+        description="The person registering it. The app has no login, so they choose themselves."
+    )
     bought_by_id: ID | None = strawberry.field(
-        default=None, description="The person who bought it, by default the one who is logged in."
+        default=None, description="The person who bought it, by default the one registering it."
     )
     bought_on: date | None = strawberry.field(default=None, description="The day it was bought, by default today.")
 
@@ -65,14 +67,8 @@ def _number_error(data: InventoryTransactionInput) -> FormErrors | None:
 @strawberry.mutation
 @transaction.atomic
 def create_inventory_transaction(
-    info: Info,
     data: InventoryTransactionInput,
 ) -> CreateInventoryTransactionResponse:
-    user = info.context.request.user
-    if not user.is_authenticated:
-        message = "Logg inn for å registrere varetransaksjoner."
-        return FormErrors(message=message, fields=[FieldError(field="user", message=message)])
-
     try:
         product = models.Product.objects.get(pk=data.product_id)
     except models.Product.DoesNotExist, ValueError:
@@ -82,10 +78,17 @@ def create_inventory_transaction(
     if error := _number_error(data):
         return error
 
-    bought_by = user
+    people = get_user_model().objects.filter(profile__isnull=False)
+    try:
+        registered_by = people.get(pk=data.registered_by_id)
+    except get_user_model().DoesNotExist, ValueError:
+        message = "Velg hvem du er."
+        return FormErrors(message=message, fields=[FieldError(field="registered_by_id", message=message)])
+
+    bought_by = registered_by
     if data.bought_by_id is not None:
         try:
-            bought_by = get_user_model().objects.get(pk=data.bought_by_id, profile__isnull=False)
+            bought_by = people.get(pk=data.bought_by_id)
         except get_user_model().DoesNotExist, ValueError:
             message = "Velg hvem som kjøpte varene."
             return FormErrors(message=message, fields=[FieldError(field="bought_by_id", message=message)])
@@ -97,7 +100,7 @@ def create_inventory_transaction(
 
     product.adjust_inventory(data.amount)
     inventory_transaction = models.InventoryTransaction.objects.create(
-        user=user,
+        user=registered_by,
         bought_by=bought_by,
         bought_on=data.bought_on or today,
         product=product,
@@ -122,19 +125,15 @@ SetProductBarcodeResponse = Annotated[
 ]
 
 
-@strawberry.mutation(description="Give a product a barcode, or remove it with an empty barcode. Staff only.")
+@strawberry.mutation(description="Give a product a barcode, or remove it with an empty barcode.")
 @transaction.atomic
 def set_product_barcode(
-    info: Info,
     product_id: ID,
     barcode: str,
     replace: bool = False,  # noqa: FBT001
 ) -> SetProductBarcodeResponse:
     def error(field: str, message: str) -> FormErrors:
         return FormErrors(message=message, fields=[FieldError(field=field, message=message)])
-
-    if not is_staff(info):
-        return error("user", "Logg inn som administrator for å endre strekkoder.")
 
     try:
         product = models.Product.objects.select_for_update().get(pk=product_id)

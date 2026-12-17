@@ -52,13 +52,21 @@ Orders, deposits and inventory transactions are corrected in the Django admin, w
 mise run test
 ```
 
+## Logins
+
+BBS has no login of its own: nginx in front of it decides who gets in (the bar's machines by address, anyone else with its basic auth). So everything in the app, cards, barcodes, new products and registering purchases included, works for whoever reaches it. Only the Django admin has a login, with Django users (`createsuperuser`). The one page open to everyone is [Sjekk saldo](#sjekk-saldo-public).
+
+## Names
+
+Nobody can be added with the same name as someone who is already there, in any of the places people are added, since the lists show people by name alone. The Django admin refuses it too, when renaming someone or giving someone a balance. Upper and lower case and extra spaces don't count, so "kari  NORDMANN" is the same as "Kari Nordmann". Add something that tells them apart, like a middle name or an initial. The server refuses it (`NAME_TAKEN`), and the forms say so as the name is typed. Logins for the Django admin without a balance don't count.
+
 ## Barcode and card readers
 
 BBS works with a barcode reader and an NFC/RFID card reader, and fully without them. In the register, a scanned barcode adds the product to the order and a scanned card selects the person buying. "Ekstern" and clicking a name still work as before. On the deposit page a card selects the person.
 
-- **New products** are made on the **Ny vare** page (`/inventory/new`, from Varebeholdning), which needs a login with staff status. They go on sale once some are registered as bought. Everything about them can be changed in the Django admin.
-- **Products** get their barcode on the **Strekkoder** page (`/barcodes`), which needs a login with staff status. Scan the product, then link it to a product or create a new one with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
-- **Cards** are linked to people on the **Kort** page (`/cards`), which needs a login with staff status. Scan the card, pick the person, save. A new person can get their card right away, in the form for creating them. A person can have several cards. Cards can also be managed in the Django admin.
+- **New products** are made on the **Ny vare** page (`/inventory/new`, from Varebeholdning). They go on sale once some are registered as bought. Everything about them can be changed in the Django admin.
+- **Products** get their barcode on the **Strekkoder** page (`/barcodes`). Scan the product, then link it to a product or create a new one with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
+- **Cards** are linked to people on the **Kort** page (`/cards`). Scan the card, pick the person, save. A new person can get their card right away, in the form for creating them. A person can have several cards. Cards can also be managed in the Django admin.
 - **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, in the Admin menu). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.
 
 Each reader uses one of these drivers (`frontend/src/scanner/drivers/`):
@@ -89,7 +97,7 @@ To support a new kind of reader, add a driver implementing `Driver` in `frontend
 
 `/pos` is a full-screen till for a touchscreen (designed for 1024×768), with a customer display at `/customer-display` (designed for 800×400) on a second monitor. Both are in the Admin menu as Kassemodus.
 
-- **Salg**: scan the customer's card, or tap Ekstern, or "Velg person" for someone without their card (a list narrowed by first letter, no keyboard needed). "Ny person" in that list adds someone by name alone, with an on-screen keyboard; with staff logged in, a card scanned there becomes theirs. Their email, which their picture comes from, can be added later in the Django admin. Then scan or tap products, shown with their photo, or their initials on a colour of their own if they have none (photos are uploaded in the Django admin). The receipt on the right has − and + per line. It warns when there is more in the order than in stock, as does Kjøp drikke, but sells it all the same. If the buyer's balance is too low, Kjøp offers "Sett inn penger", which switches to Innskudd with that person and a round amount, and comes back to the same order afterwards.
+- **Salg**: scan the customer's card, or tap Ekstern, or "Velg person" for someone without their card (a list narrowed by first letter, no keyboard needed). "Ny person" in that list adds someone by name alone, with an on-screen keyboard; a card scanned there becomes theirs. Nobody can be added with a name someone already has (see Names below). Their email, which their picture comes from, can be added later in the Django admin. Then scan or tap products, shown with their photo, or their initials on a colour of their own if they have none (photos are uploaded in the Django admin). The receipt on the right has − and + per line. It warns when there is more in the order than in stock, as does Kjøp drikke, but sells it all the same. If the buyer's balance is too low, Kjøp offers "Sett inn penger", which switches to Innskudd with that person and a round amount, and comes back to the same order afterwards.
 - **Paying**: a person pays from their balance with Kjøp, or on the spot in cash or by Vipps; Ekstern pays in cash or by Vipps, at external prices. For cash, tap what the customer handed over to see the change. Vipps is confirmed by hand: tap Mottatt once the payment has come. The low-balance prompt offers cash and Vipps too. The Vipps button shows Vipps's logo once the official file is put in `frontend/src/assets/payment/` (see the README there); none is included.
 - **Bonger**: "Bong" on a receipt line pays for one of its units with a bong, up to the bong's value (50 kr to begin with; change it in the Django admin under Settings, where a bong is called a voucher, and an open kasse picks it up within a minute); the rest is paid as usual, and no change is given. Bonger aren't tracked, only counted.
 - **Innskudd**: scan a card or use "Velg person", then tap an amount (50, 100, 200, 500) or type it on the number pad. Every deposit needs a confirmation, and the customer display shows the amount as it's entered, so the customer can check it. Amounts that would take the balance over the maximum (`BBS_SALDO_MAX`) are refused.
@@ -105,7 +113,7 @@ If the connection drops right after a purchase or deposit has been registered, t
 
 ## Registering purchases
 
-**Registrer varetransaksjon** (on the Varebeholdning page) takes prices the way the receipt has them. For beer bought in six-packs, choose 6-pk, then enter the number of packs and the price of one pack; BBS works out the number of units and the price of each, and shows the total to compare with the receipt. Any other pack size can be typed, and Enkeltvis is for single units. You have to be logged in, but anyone can be chosen as the one who bought the goods (**Kjøpt av**), and the date can be set back when the receipt is from another day. Both who registered it and when are kept too.
+**Registrer varetransaksjon** (on the Varebeholdning page) takes prices the way the receipt has them. For beer bought in six-packs, choose 6-pk, then enter the number of packs and the price of one pack; BBS works out the number of units and the price of each, and shows the total to compare with the receipt. Any other pack size can be typed, and Enkeltvis is for single units. Since the app has no login, whoever registers it chooses themselves (**Registrert av**), which is required. **Kjøpt av** is the same person unless someone else is chosen, and the date can be set back when the receipt is from another day. Who registered it and when are kept.
 
 When a product is chosen, the form shows what it cost last time, per unit and per pack, and starts with the same pack size. It says how much the new price differs, and warns when it's more than 25 % off, which usually means a pack's price was entered as a unit's. The warning doesn't stop you from registering it.
 
@@ -118,6 +126,32 @@ It needs no kasse, readers or login in BBS, so it can run on any computer that r
 To show it without anything around it: `google-chrome-stable --kiosk https://bbs.neuf.no/menu`, or open the page and click it for fullscreen. Turn off sleep and screen blanking on that computer. On Linux the flags need a colour emoji font (`fonts-noto-color-emoji`); on Windows, Chrome shows the country codes instead.
 
 The icon comes from the product's **Type** (Can, Bottle, Glass, Wine glass, Shot, Snacks or Snus), chosen when it's made or in the Django admin. Type and volume can be filled in for many products at a time, right in the product list. Products without them show on the menu too, just without the icon or the volume.
+
+## Sjekk saldo (public)
+
+`/saldo` lets anyone look up their balance by name, without a login, also from outside the bar. It's a plain page rendered by Django (`bbs/views/balance.py`, `bbs/templates/bbs/saldo.html`), with no JavaScript, no files of its own and no GraphQL, so that it is the one path nginx needs to let through.
+
+- It lists nobody until a name is searched for.
+- The search needs at least 3 characters. Every word must be part of the first or last name, so "ada love" finds Ada Lovelace.
+- More than 10 matches shows none, and asks for more of the name, so nobody can list everyone with short searches.
+- Only people with a balance are shown (not admin logins), and not those who are inactive. It shows the name and the balance, nothing else.
+
+Everything else stays behind nginx's addresses and login. To open this page, the tenant's vhost in [edb-infra](https://git.neuf.no/edb/edb-infra) needs a location of its own for the exact path, through `extra` in `proxy_vhost` (`lib/nginx.py`), set from the tenant in `group_data/bbs.py`. Use the tenant's `http_port`:
+
+```nginx
+location = /saldo {
+    auth_basic off;
+    allow all;
+    proxy_pass http://127.0.0.1:PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+}
+```
+
+The search form always goes to `/saldo` exactly; `/saldo/` works too, but stays behind the login.
 
 ## Deployment
 

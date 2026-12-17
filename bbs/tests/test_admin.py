@@ -1,7 +1,9 @@
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth import get_user_model
 
+from bbs.admin import PersonChangeForm, UserProfileForm
 from bbs.models import InventoryTransaction, Order, OrderLine, Product, Transaction, UserProfile
 
 
@@ -258,3 +260,35 @@ def test_someone_who_gets_an_email_gets_a_picture(admin_client, django_user_mode
     admin_client.post(f"/admin/auth/user/{person.pk}/change/", form | {"email": "other@example.test"})
     profile.refresh_from_db()
     assert profile.image == "https://example.test/kari.jpg"
+
+
+def person_form(person, first_name, last_name):
+    data = {
+        "username": person.username,
+        "first_name": first_name,
+        "last_name": last_name,
+        "date_joined": "2026-01-01 00:00",
+    }
+    return PersonChangeForm(instance=person, data=data)
+
+
+def test_a_person_cannot_be_renamed_to_someone_elses_name(user):
+    other = get_user_model().objects.create_user(username="other", first_name="Kari", last_name="Nordmann")
+    UserProfile.objects.create(user=other)
+    form = person_form(other, "test", " USER ")
+    assert not form.is_valid()
+    assert "already has this name" in str(form.errors["last_name"])
+    # Their own name is theirs to keep
+    assert person_form(user, "Test", "User").is_valid(), person_form(user, "Test", "User").errors
+
+
+def test_an_admin_login_can_have_any_name(user):  # noqa: ARG001
+    login = get_user_model().objects.create_user(username="boss")
+    assert person_form(login, "Test", "User").is_valid()
+
+
+def test_nobody_gets_a_balance_with_a_name_that_is_taken(user):  # noqa: ARG001
+    twin = get_user_model().objects.create_user(username="twin", first_name="Test", last_name="User")
+    form = UserProfileForm(data={"user": twin.pk, "balance": "0"})
+    assert not form.is_valid()
+    assert "already has this name" in str(form.errors["user"])

@@ -4,6 +4,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import UserChangeForm
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -17,7 +18,10 @@ from bbs.models import (
     Product,
     Transaction,
     UserProfile,
+    namesake,
 )
+
+NAME_TAKEN = "Someone with a balance already has this name. Add something that tells them apart, like a middle name or an initial."
 
 
 class KeepsSalesAdmin(admin.ModelAdmin):
@@ -162,16 +166,46 @@ class InventoryTransactionAdmin(UndoOnDeleteAdmin):
             obj.product.adjust_inventory(obj.amount)
 
 
+class UserProfileForm(forms.ModelForm):
+    """Giving someone a balance puts them in the lists, so their name must not be taken."""
+
+    class Meta:
+        model = UserProfile
+        fields = ["user", "balance", "image"]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        user = cleaned_data.get("user")
+        if user and namesake(user.first_name, user.last_name, exclude_pk=user.pk):
+            self.add_error("user", NAME_TAKEN)
+        return cleaned_data
+
+
 @admin.register(UserProfile)
 class UserProfileAdmin(KeepsSalesAdmin):
+    form = UserProfileForm
     changed_by_sales = ("balance",)
 
 
 admin.site.unregister(get_user_model())
 
 
+class PersonChangeForm(UserChangeForm):
+    """Nobody with a balance may have the same name as someone else who has one. Admin logins don't count."""
+
+    def clean(self):
+        cleaned_data = super().clean()
+        first_name, last_name = cleaned_data.get("first_name", ""), cleaned_data.get("last_name", "")
+        has_balance = UserProfile.objects.filter(user_id=self.instance.pk).exists()
+        if has_balance and namesake(first_name, last_name, exclude_pk=self.instance.pk):
+            self.add_error("last_name", NAME_TAKEN)
+        return cleaned_data
+
+
 @admin.register(get_user_model())
 class PersonAdmin(UserAdmin):
+    form = PersonChangeForm
+
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         # People can be created without an email, so this may be when there is one to find a picture by.

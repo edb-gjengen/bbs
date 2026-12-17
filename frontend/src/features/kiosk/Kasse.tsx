@@ -6,7 +6,7 @@ import { StockWarning } from "../../components/StockWarning";
 import { Toast } from "../../components/Toast";
 import { formatCurrency } from "../../utils/currency";
 import styles from "./Kasse.module.css";
-import { NewPerson } from "./NewPerson";
+import { NewPerson } from "./NewPersonDialog";
 import { PersonPicker } from "./PersonPicker";
 import { ProductTile } from "./ProductTile";
 import { QUICK_AMOUNTS } from "./deposit";
@@ -452,7 +452,6 @@ const Kasse = (): React.JSX.Element => {
       {kasse.addingPerson && (
         <NewPerson
           people={kasse.everyone}
-          canAddCard={kasse.isStaff}
           onDone={(user) => {
             kasse.chooseUser(user.id);
             kasse.setAddingPerson(false);

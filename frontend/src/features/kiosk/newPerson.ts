@@ -15,6 +15,18 @@ export const splitName = (name: string) => {
 
 type Person = { firstName: string; lastName: string };
 
+const nameKey = (firstName: string, lastName: string) =>
+  `${firstName} ${lastName}`.trim().replace(/\s+/g, " ").toLocaleLowerCase("nb");
+
+/**
+ * Someone who already has this name. Nobody may have the same name as someone else, so that the lists tell
+ * people apart; the server refuses it too.
+ */
+export const namesake = <P extends Person>(people: P[], firstName: string, lastName: string): P | undefined => {
+  const name = nameKey(firstName, lastName);
+  return name ? people.find((person) => nameKey(person.firstName, person.lastName) === name) : undefined;
+};
+
 /** Who may be the one being added, going by how their name starts: they would get a second balance. */
 export const alreadyHere = <P extends Person>(people: P[], name: string): P[] => {
   const typed = name.trim().replace(/\s+/g, " ").toLocaleLowerCase("nb");

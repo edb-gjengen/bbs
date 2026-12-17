@@ -11,15 +11,13 @@ import { formatCurrency } from "../../utils/currency";
 import { refusal } from "../auth/refusal";
 import kasseStyles from "./Kasse.module.css";
 import styles from "./NewPerson.module.css";
-import { KEYBOARD, alreadyHere, splitName, typeLetter } from "./newPerson";
+import { KEYBOARD, alreadyHere, namesake, splitName, typeLetter } from "./newPerson";
 import { balanceOf, fullName } from "./useKasse";
 
 type User = AllUsersQuery["allUsers"][number];
 
 type NewPersonProps = {
   people: User[];
-  /** Only staff may register cards. */
-  canAddCard: boolean;
   onDone: (user: User) => void;
   onClose: () => void;
 };
@@ -31,25 +29,25 @@ const MAX_FOUND = 3;
 const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 /** Adds someone who is at the bar now, by name alone. The rest can be filled in later, in the Django admin. */
-export const NewPerson = ({ people, canAddCard, onDone, onClose }: NewPersonProps): React.JSX.Element => {
+export const NewPerson = ({ people, onDone, onClose }: NewPersonProps): React.JSX.Element => {
   const [name, setName] = useState("");
   const [card, setCard] = useState("");
   const { showToast } = useToast();
   const [createUser, { loading: creating, client }] = useMutation(CreateUserDocument);
   const { firstName, lastName } = splitName(name);
   const found = alreadyHere(people, name).slice(0, MAX_FOUND);
+  const taken = namesake(people, firstName, lastName);
 
   useScan(({ code, role }) => {
     // A reader that works as a keyboard has typed the code into the field too
     setName((current) => (current.endsWith(code) ? current.slice(0, -code.length) : current));
     if (role === "barcode") showToast("Det var en strekkode. Hold et kort mot kortleseren.", "danger");
-    else if (!canAddCard) showToast("Logg inn som administrator for å registrere kort.", "danger");
     else setCard(normalizeScan(code));
   });
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!firstName || creating) return;
+    if (!firstName || taken || creating) return;
     let user;
     try {
       const { data } = await createUser({
@@ -92,7 +90,13 @@ export const NewPerson = ({ people, canAddCard, onDone, onClose }: NewPersonProp
           maxLength={100}
         />
         <div className={styles.found}>
-          {found.length > 0 && <span className={kasseStyles.muted}>Er det en av disse?</span>}
+          {taken ? (
+            <span className={kasseStyles.muted}>
+              Navnet er tatt. Er det denne, eller legg til noe som skiller dere?
+            </span>
+          ) : (
+            found.length > 0 && <span className={kasseStyles.muted}>Er det en av disse?</span>
+          )}
           {found.map((person) => (
             <button type="button" key={person.id} onClick={() => onDone(person)}>
               {fullName(person)} <small>{formatCurrency(balanceOf(person))} kr</small>
@@ -123,27 +127,29 @@ export const NewPerson = ({ people, canAddCard, onDone, onClose }: NewPersonProp
             Mellomrom
           </button>
         </div>
-        {canAddCard && (
-          <div className={styles.card} onMouseDown={keepFocus}>
-            {card ? (
-              <>
-                <span>
-                  Kort: <strong>{card}</strong>
-                </span>
-                <button type="button" onClick={() => setCard("")}>
-                  Fjern kortet
-                </button>
-              </>
-            ) : (
-              <span className={kasseStyles.muted}>Skann et kort for å koble det til personen (valgfritt).</span>
-            )}
-          </div>
-        )}
+        <div className={styles.card} onMouseDown={keepFocus}>
+          {card ? (
+            <>
+              <span>
+                Kort: <strong>{card}</strong>
+              </span>
+              <button type="button" onClick={() => setCard("")}>
+                Fjern kortet
+              </button>
+            </>
+          ) : (
+            <span className={kasseStyles.muted}>Skann et kort for å koble det til personen (valgfritt).</span>
+          )}
+        </div>
         <div className={kasseStyles.actions}>
           <button type="button" onClick={onClose}>
             Avbryt
           </button>
-          <button type="submit" className={clsx("primary", kasseStyles.big)} disabled={!firstName || creating}>
+          <button
+            type="submit"
+            className={clsx("primary", kasseStyles.big)}
+            disabled={!firstName || !!taken || creating}
+          >
             {creating ? "Legger til …" : "Legg til"}
           </button>
         </div>

@@ -1,13 +1,11 @@
 import pytest
 from django.contrib.auth.models import User as DjangoUser
 from django.core.exceptions import ValidationError
-from strawberry.django.test import GraphQLTestClient
 
 from bbs.models import Card, Product, UserProfile, normalize_scan
 
 USER_BY_CARD = "query UserByCard($uid: String!) { userByCard(uid: $uid) { id firstName } }"
 ALL_CARDS = "query { allCards { id uid label user { id } } }"
-VIEWER = "query { viewer { isAuthenticated isStaff username } }"
 REGISTER_CARD = """
 mutation RegisterCard($uid: String!, $userId: ID!, $label: String!) {
   registerCard(uid: $uid, userId: $userId, label: $label) {
@@ -24,22 +22,6 @@ mutation DeleteCard($cardId: ID!) {
   }
 }
 """
-
-
-@pytest.fixture
-def staff(db):  # noqa: ARG001
-    return DjangoUser.objects.create_user(username="admin", password="x", is_staff=True)
-
-
-@pytest.fixture
-def staff_client(client, staff):
-    client.force_login(staff)
-    return client
-
-
-@pytest.fixture
-def staff_gql(staff_client):
-    return GraphQLTestClient(staff_client)
 
 
 @pytest.mark.parametrize(
@@ -92,60 +74,40 @@ def test_user_by_card_unknown(user, gql_client, uid):
     assert res.data["userByCard"] is None
 
 
-def test_all_cards_hidden_from_anonymous(user, gql_client):
-    Card.objects.create(user=user, uid="04A23BC1")
-    res = gql_client.query(ALL_CARDS)
-    assert res.data["allCards"] == []
-
-
-def test_all_cards_for_staff(user, staff_gql):
+def test_all_cards_needs_no_login(user, gql_client):
     Card.objects.create(user=user, uid="04A23BC1", label="Studentkort")
-    res = staff_gql.query(ALL_CARDS)
+    res = gql_client.query(ALL_CARDS)
     assert res.data["allCards"] == [
         {"id": str(Card.objects.get().id), "uid": "04A23BC1", "label": "Studentkort", "user": {"id": str(user.id)}}
     ]
 
 
-def test_viewer_anonymous(db, gql_client):  # noqa: ARG001
-    assert gql_client.query(VIEWER).data["viewer"] == {"isAuthenticated": False, "isStaff": False, "username": ""}
+def test_viewer_is_gone(db, gql_client):  # noqa: ARG001
+    """The app has no login: nginx decides who reaches it."""
+    res = gql_client.query("query { viewer { username } }", assert_no_errors=False)
+    assert res.errors
 
 
-def test_viewer_staff(staff_gql):
-    assert staff_gql.query(VIEWER).data["viewer"] == {"isAuthenticated": True, "isStaff": True, "username": "admin"}
-
-
-def test_register_card_requires_staff(user, gql_client, client):
-    variables = {"uid": "04A23BC1", "userId": str(user.id), "label": ""}
-    res = gql_client.query(REGISTER_CARD, variables)
-    assert res.data["registerCard"]["fields"] == [{"field": "user"}]
-
-    not_staff = DjangoUser.objects.create_user(username="bartender", password="x")
-    client.force_login(not_staff)
-    res = gql_client.query(REGISTER_CARD, variables)
-    assert res.data["registerCard"]["fields"] == [{"field": "user"}]
-    assert not Card.objects.exists()
-
-
-def test_register_card(user, staff_gql):
-    res = staff_gql.query(REGISTER_CARD, {"uid": "04:a2:3b:c1", "userId": str(user.id), "label": " Studentkort "})
+def test_register_card(user, gql_client):
+    res = gql_client.query(REGISTER_CARD, {"uid": "04:a2:3b:c1", "userId": str(user.id), "label": " Studentkort "})
     card = res.data["registerCard"]["card"]
     assert card["uid"] == "04A23BC1"
     assert card["label"] == "Studentkort"
     assert card["user"]["id"] == str(user.id)
 
 
-def test_register_second_card_for_same_user(user, staff_gql):
+def test_register_second_card_for_same_user(user, gql_client):
     Card.objects.create(user=user, uid="AAAA")
-    res = staff_gql.query(REGISTER_CARD, {"uid": "BBBB", "userId": str(user.id), "label": ""})
+    res = gql_client.query(REGISTER_CARD, {"uid": "BBBB", "userId": str(user.id), "label": ""})
     assert "card" in res.data["registerCard"]
     assert user.cards.count() == 2
 
 
-def test_register_card_already_taken(user, staff_gql):
+def test_register_card_already_taken(user, gql_client):
     Card.objects.create(user=user, uid="04A23BC1")
     other = DjangoUser.objects.create_user(username="other")
     UserProfile.objects.create(user=other)
-    res = staff_gql.query(REGISTER_CARD, {"uid": "04a23bc1", "userId": str(other.id), "label": ""})
+    res = gql_client.query(REGISTER_CARD, {"uid": "04a23bc1", "userId": str(other.id), "label": ""})
     assert "Test User" in res.data["registerCard"]["message"]
     assert Card.objects.get().user == user
 
@@ -154,28 +116,21 @@ def test_register_card_already_taken(user, staff_gql):
     ("uid", "user_id", "field"),
     [("", None, "uid"), (" : ", None, "uid"), ("AAAA", "999", "user_id"), ("AAAA", "nope", "user_id")],
 )
-def test_register_card_invalid(user, staff_gql, uid, user_id, field):
-    res = staff_gql.query(REGISTER_CARD, {"uid": uid, "userId": user_id or str(user.id), "label": ""})
+def test_register_card_invalid(user, gql_client, uid, user_id, field):
+    res = gql_client.query(REGISTER_CARD, {"uid": uid, "userId": user_id or str(user.id), "label": ""})
     assert res.data["registerCard"]["fields"] == [{"field": field}]
 
 
-def test_delete_card(user, staff_gql):
+def test_delete_card(user, gql_client):
     card = Card.objects.create(user=user, uid="AAAA")
-    res = staff_gql.query(DELETE_CARD, {"cardId": str(card.id)})
+    res = gql_client.query(DELETE_CARD, {"cardId": str(card.id)})
     assert res.data["deleteCard"] == {"id": str(card.id)}
     assert not Card.objects.exists()
 
-    res = staff_gql.query(DELETE_CARD, {"cardId": str(card.id)})
-    assert res.data["deleteCard"]["message"] == "Fant ikke kortet."
-    res = staff_gql.query(DELETE_CARD, {"cardId": "nope"})
-    assert res.data["deleteCard"]["message"] == "Fant ikke kortet."
-
-
-def test_delete_card_requires_staff(user, gql_client):
-    card = Card.objects.create(user=user, uid="AAAA")
     res = gql_client.query(DELETE_CARD, {"cardId": str(card.id)})
-    assert "message" in res.data["deleteCard"]
-    assert Card.objects.exists()
+    assert res.data["deleteCard"]["message"] == "Fant ikke kortet."
+    res = gql_client.query(DELETE_CARD, {"cardId": "nope"})
+    assert res.data["deleteCard"]["message"] == "Fant ikke kortet."
 
 
 SET_BARCODE = """
@@ -193,41 +148,35 @@ def set_barcode(client, product_id, barcode, *, replace=False):
     return client.query(SET_BARCODE, variables).data["setProductBarcode"]
 
 
-def test_set_barcode_requires_staff(product, gql_client):
-    assert set_barcode(gql_client, product.id, "7037120018601")["fields"] == [{"field": "user"}]
-    product.refresh_from_db()
-    assert product.barcode == ""
-
-
-def test_set_barcode(product, staff_gql):
-    result = set_barcode(staff_gql, product.id, " 7037120018601\n")
+def test_set_barcode(product, gql_client):
+    result = set_barcode(gql_client, product.id, " 7037120018601\n")
     assert result == {"product": {"id": str(product.id), "barcode": "7037120018601"}, "previousProduct": None}
 
 
-def test_clear_barcode(product, staff_gql):
+def test_clear_barcode(product, gql_client):
     product.barcode = "7037120018601"
     product.save()
-    assert set_barcode(staff_gql, product.id, "")["product"]["barcode"] == ""
+    assert set_barcode(gql_client, product.id, "")["product"]["barcode"] == ""
 
 
-def test_set_barcode_taken(product, staff_gql):
+def test_set_barcode_taken(product, gql_client):
     other = Product.objects.create(name="isbjørn", sale_price_ext=1, sale_price_int=1, barcode="7037120018601")
-    result = set_barcode(staff_gql, product.id, "7037120018601")
+    result = set_barcode(gql_client, product.id, "7037120018601")
     assert result["message"] == "Strekkoden hører allerede til isbjørn."
     other.refresh_from_db()
     assert other.barcode == "7037120018601"
 
 
-def test_set_barcode_replace_moves_it(product, staff_gql):
+def test_set_barcode_replace_moves_it(product, gql_client):
     other = Product.objects.create(name="isbjørn", sale_price_ext=1, sale_price_int=1, barcode="7037120018601")
-    result = set_barcode(staff_gql, product.id, "7037120018601", replace=True)
+    result = set_barcode(gql_client, product.id, "7037120018601", replace=True)
     assert result["product"]["barcode"] == "7037120018601"
     assert result["previousProduct"] == {"id": str(other.id), "barcode": ""}
 
 
-def test_set_barcode_unknown_product(db, staff_gql):  # noqa: ARG001
-    assert set_barcode(staff_gql, "999", "1234")["fields"] == [{"field": "product_id"}]
-    assert set_barcode(staff_gql, "nope", "1234")["fields"] == [{"field": "product_id"}]
+def test_set_barcode_unknown_product(db, gql_client):  # noqa: ARG001
+    assert set_barcode(gql_client, "999", "1234")["fields"] == [{"field": "product_id"}]
+    assert set_barcode(gql_client, "nope", "1234")["fields"] == [{"field": "product_id"}]
 
 
 CREATE_WITH_CARD = """
@@ -242,8 +191,8 @@ def create_with_card(client, uid, label=""):
     return client.query(CREATE_WITH_CARD, {"input": person, "cardUid": uid, "cardLabel": label}, assert_no_errors=False)
 
 
-def test_create_user_with_card(staff_gql):
-    res = create_with_card(staff_gql, "04:a2:3b:c1", " Studentkort ")
+def test_create_user_with_card(db, gql_client):  # noqa: ARG001
+    res = create_with_card(gql_client, "04:a2:3b:c1", " Studentkort ")
     assert not res.errors
     card = Card.objects.get()
     assert card.uid == "04A23BC1"
@@ -257,14 +206,9 @@ def test_create_user_without_card_needs_no_login(db, gql_client):  # noqa: ARG00
     assert not Card.objects.exists()
 
 
-def test_create_user_with_card_requires_staff(db, gql_client):  # noqa: ARG001
-    assert create_with_card(gql_client, "04a23bc1").errors[0]["extensions"]["code"] == "STAFF_ONLY"
-    assert not DjangoUser.objects.exists()
-
-
-def test_create_user_with_a_taken_card_creates_nobody(user, staff_gql):
+def test_create_user_with_a_taken_card_creates_nobody(user, gql_client):
     Card.objects.create(uid="04A23BC1", user=user)
-    error = create_with_card(staff_gql, "04a23bc1").errors[0]
+    error = create_with_card(gql_client, "04a23bc1").errors[0]
     assert error["extensions"]["code"] == "CARD_TAKEN"
     assert "Test User" in error["message"]
     assert not DjangoUser.objects.filter(username="new@example.com").exists()

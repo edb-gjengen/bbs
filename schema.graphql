@@ -162,7 +162,12 @@ input InventoryTransactionInput {
   """How many units came in each pack, 1 if bought singly."""
   packSize: Int! = 1
 
-  """The person who bought it, by default the one who is logged in."""
+  """
+  The person registering it. The app has no login, so they choose themselves.
+  """
+  registeredById: ID!
+
+  """The person who bought it, by default the one registering it."""
   boughtById: ID = null
 
   """The day it was bought, by default today."""
@@ -191,27 +196,25 @@ enum MenuGroup {
 type Mutation {
   createInventoryTransaction(data: InventoryTransactionInput!): CreateInventoryTransactionResponse!
 
-  """
-  Give a product a barcode, or remove it with an empty barcode. Staff only.
-  """
+  """Give a product a barcode, or remove it with an empty barcode."""
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
 
   """
-  Create a product. Staff only. It isn't for sale until there is some in stock, which an inventory transaction sees to.
+  Create a product. It isn't for sale until there is some in stock, which an inventory transaction sees to.
   """
   createProduct(data: ProductInput!): CreateProductResponse!
   createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!, requestId: UUID = null): CreateDepositResponse!
 
   """
-  Create a person, with their card if card_uid is given. They can do without an email. Only staff may register cards. When the card can't be registered, the person isn't created either.
+  Create a person, with their card if card_uid is given. They can do without an email. Nobody else may have the same name. When the card can't be registered, the person isn't created either.
   """
   createUser(input: UserInput!, cardUid: String! = "", cardLabel: String! = ""): User!
 
-  """Connect a card to a person. Staff only."""
+  """Connect a card to a person."""
   registerCard(uid: String!, userId: ID!, label: String! = ""): RegisterCardResponse!
 
-  """Remove a card from its owner. Staff only."""
+  """Remove a card from its owner."""
   deleteCard(cardId: ID!): DeleteCardResponse!
 }
 
@@ -427,9 +430,8 @@ type Query {
   """The person a scanned card belongs to, or null for an unknown card."""
   userByCard(uid: String!): User
 
-  """Every registered card. Only staff may list them."""
+  """Every registered card."""
   allCards: [Card!]!
-  viewer: Viewer!
 }
 
 union RegisterCardResponse = RegisterCardSuccess | FormErrors
@@ -494,10 +496,4 @@ type UserProfile {
   orderSumTotal(start: Date = null, end: Date = null): Decimal!
   topMonths: [TopMonth!]!
   productOrderStats: [ProductOrderStat!]!
-}
-
-type Viewer {
-  isAuthenticated: Boolean!
-  isStaff: Boolean!
-  username: String!
 }

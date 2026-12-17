@@ -86,9 +86,7 @@ LOCAL_APPS = [
 ]
 INSTALLED_APPS += LOCAL_APPS
 
-LOGIN_REDIRECT_URL = "/"
-
-# Where Django's own routes (graphql, admin, accounts) are mounted. Production serves
+# Where Django's own routes (graphql, admin) are mounted. Production serves
 # them under api/ beside the frontend; in development Vite proxies them at the root.
 BBS_API_PREFIX = ""
 

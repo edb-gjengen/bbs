@@ -7,6 +7,7 @@ from itertools import groupby
 from operator import itemgetter
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models import Count, Sum
@@ -56,6 +57,25 @@ def _format_counts(per_user):
         if times_used[row["name"]] > 1:
             row["name"] = full_name
     return counts
+
+
+def _name_key(first_name: str, last_name: str) -> str:
+    """A name as it's compared with others: without extra spaces, and the same in upper and lower case."""
+    return " ".join(f"{first_name} {last_name}".split()).casefold()
+
+
+def namesake(first_name: str, last_name: str, exclude_pk: int | None = None):
+    """
+    The person with a balance who already has this name, if anyone does. Nobody may share one, since the lists show people by
+    name alone. Admin logins without a balance don't count.
+
+    Compared in Python, since SQLite only ignores the case of a to z, not æ, ø and å.
+    """
+    name = _name_key(first_name, last_name)
+    people = get_user_model().objects.filter(profile__isnull=False).exclude(pk=exclude_pk)
+    return next(
+        (person for person in people.iterator() if _name_key(person.first_name, person.last_name) == name), None
+    )
 
 
 _SCAN_SEPARATORS = re.compile(r"[\s:\-]")

@@ -27,9 +27,9 @@ def media_root(settings, tmp_path):
 
 
 @pytest.fixture
-def create(admin_client):
+def create(client, db):  # noqa: ARG001
     def _create(**fields):
-        return GraphQLTestClient(admin_client).query(CREATE, {"data": BASIC | fields}).data["createProduct"]
+        return GraphQLTestClient(client).query(CREATE, {"data": BASIC | fields}).data["createProduct"]
 
     return _create
 
@@ -102,13 +102,10 @@ def test_refused_products(create, product, fields, field):
     assert Product.objects.count() == 1
 
 
-def test_only_staff_create_products(client, user):
-    for log_in in (False, True):
-        if log_in:
-            client.force_login(user)
-        result = GraphQLTestClient(client).query(CREATE, {"data": BASIC}).data["createProduct"]
-        assert result["fields"] == [{"field": "user"}]
-    assert not Product.objects.exists()
+def test_products_are_created_without_a_login(client, db):  # noqa: ARG001
+    result = GraphQLTestClient(client).query(CREATE, {"data": BASIC}).data["createProduct"]
+    assert result["__typename"] == "CreateProductSuccess"
+    assert Product.objects.exists()
 
 
 def test_countries(client, db):  # noqa: ARG001

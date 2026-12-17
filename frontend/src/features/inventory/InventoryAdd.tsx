@@ -5,24 +5,15 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { DecimalInput } from "../../components/DecimalInput";
 import { GQLError } from "../../components/GQLError";
-import { LogoutButton } from "../../components/LogoutButton";
 import { useToast } from "../../hooks/useToast";
-import {
-  CreateInventoryTransactionDocument,
-  InventoryProductsDocument,
-  LastPurchaseDocument,
-  ViewerDocument,
-} from "../../types";
+import { CreateInventoryTransactionDocument, InventoryProductsDocument, LastPurchaseDocument } from "../../types";
 import type { LastPurchaseQuery } from "../../types";
-import { djangoUrl } from "../../utils/api";
 import { formatCurrency } from "../../utils/currency";
 import { formatDate } from "../../utils/time";
 import { isoDate } from "../stats/period";
 import { fullName } from "../users/directory";
 import styles from "./Inventory.module.css";
 import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
-
-const LOGIN_URL = djangoUrl("/accounts/login/?next=/inventory/add");
 
 const kr = (value: number) => `${formatCurrency(value)} kr`;
 
@@ -51,8 +42,6 @@ const InventoryAdd = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { data, loading, error } = useQuery(InventoryProductsDocument);
-  const { data: viewerData } = useQuery(ViewerDocument);
-  const viewer = viewerData?.viewer;
   const [createInventoryTransaction, { loading: saving }] = useMutation(CreateInventoryTransactionDocument);
   const [params] = useSearchParams();
   /** Chosen already when coming from a product that was just created. */
@@ -62,7 +51,9 @@ const InventoryAdd = () => {
   /** Null until it's chosen: then it's the size of the last purchase's packs. */
   const [chosenPackSize, setChosenPackSize] = useState<string | null>(null);
   const [comment, setComment] = useState("");
-  /** Empty for the one who is logged in. */
+  /** There is no login, so whoever registers it chooses themselves. */
+  const [registeredById, setRegisteredById] = useState("");
+  /** Empty for the one registering it. */
   const [boughtById, setBoughtById] = useState("");
   /** Null until it's chosen: then it's today, also if the page has been open since yesterday. */
   const [chosenDate, setChosenDate] = useState<string | null>(null);
@@ -110,6 +101,7 @@ const InventoryAdd = () => {
             unitPrice: unitPriceForApi(purchase.unitPrice),
             packSize: Number(packSize),
             comment,
+            registeredById,
             boughtById: boughtById || null,
             boughtOn: chosenDate,
           },
@@ -135,19 +127,6 @@ const InventoryAdd = () => {
   return (
     <div>
       <h2>Registrer varetransaksjon</h2>
-      {viewer?.isAuthenticated && (
-        <div className={styles.viewer}>
-          <span>
-            Du er logget inn som <strong>{viewer.username}</strong>.
-          </span>
-          <LogoutButton next="/inventory/add" />
-        </div>
-      )}
-      {viewer && !viewer.isAuthenticated && (
-        <p>
-          Du må være innlogget for å registrere varer. <a href={LOGIN_URL}>Logg inn</a>.
-        </p>
-      )}
       <form className={styles.form} onSubmit={onSubmit}>
         <label>
           Vare
@@ -228,9 +207,20 @@ const InventoryAdd = () => {
           </div>
         )}
         <label>
+          Registrert av
+          <select required value={registeredById} onChange={(event) => setRegisteredById(event.target.value)}>
+            <option value="">Velg deg selv</option>
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {fullName(person)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           Kjøpt av
           <select value={boughtById} onChange={(event) => setBoughtById(event.target.value)}>
-            <option value="">{viewer?.isAuthenticated ? `Meg (${viewer.username})` : "Den som er innlogget"}</option>
+            <option value="">Den som registrerer</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {fullName(person)}

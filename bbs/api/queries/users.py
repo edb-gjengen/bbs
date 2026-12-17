@@ -1,11 +1,10 @@
 import strawberry
 import strawberry_django
 from django.contrib.auth.models import User as DjangoUser
-from strawberry import ID, Info
+from strawberry import ID
 
 from bbs import models
-from bbs.api.permissions import is_staff
-from bbs.api.types.users import Card, User, Viewer
+from bbs.api.types.users import Card, User
 
 
 @strawberry.type
@@ -26,17 +25,6 @@ class UsersQueries:
         card = models.Card.objects.select_related("user").filter(uid=uid, user__profile__isnull=False).first()
         return card.user if card else None
 
-    @strawberry.field(description="Every registered card. Only staff may list them.")
-    def all_cards(self, info: Info) -> list[Card]:
-        if not is_staff(info):
-            return []
+    @strawberry.field(description="Every registered card.")
+    def all_cards(self) -> list[Card]:
         return models.Card.objects.select_related("user")
-
-    @strawberry.field
-    def viewer(self, info: Info) -> Viewer:
-        user = info.context.request.user
-        return Viewer(
-            is_authenticated=user.is_authenticated,
-            is_staff=is_staff(info),
-            username=user.get_username() if user.is_authenticated else "",
-        )

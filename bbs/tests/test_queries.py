@@ -281,12 +281,11 @@ def test_each_row_of_a_list_has_its_own_numbers(db, gql_client):  # noqa: ARG001
     assert {Decimal(each["never"]) for each in people.values()} == {0}
 
 
-def test_numbers_are_fetched_again_for_each_change(user, product, gql_client, client):
+def test_numbers_are_fetched_again_for_each_change(user, product, gql_client):
     """Two purchases in one request: the second answer must not repeat the first one's price."""
-    client.force_login(user)
-    buy = """createInventoryTransaction(data: {productId: %s, amount: 1, unitPrice: "%s"}) {
-        ... on CreateInventoryTransactionSuccess { inventoryTransaction { product { wholesaleUnitPrice } } }
-    }"""
+    buy = f"""createInventoryTransaction(data: {{productId: %s, registeredById: {user.pk}, amount: 1, unitPrice: "%s"}}) {{
+        ... on CreateInventoryTransactionSuccess {{ inventoryTransaction {{ product {{ wholesaleUnitPrice }} }} }}
+    }}"""
     Product.objects.filter(pk=product.pk).update(inventory_amount=0)
     data = gql_client.query(f"mutation {{ a: {buy % (product.pk, 7)} b: {buy % (product.pk, 9)} }}").data
     prices = [Decimal(data[each]["inventoryTransaction"]["product"]["wholesaleUnitPrice"]) for each in "ab"]

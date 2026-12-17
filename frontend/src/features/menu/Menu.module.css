@@ -1,4 +1,4 @@
-/* A menu on a wall screen, landscape or portrait. The list's font size is set in Menu.tsx so that everything
+/* A menu on a wall screen, landscape or portrait. The list's font size is set in MenuScreen.tsx so that everything
    fits; the em sizes here are the ones menu.ts counts with */
 :global(html):has(.menu) {
   overflow: hidden;

@@ -13,7 +13,6 @@ CSRF_TRUSTED_ORIGINS = [f"https://{host}" for host in ALLOWED_HOSTS if host]
 
 # Django's routes live under /api/, the frontend at the root
 BBS_API_PREFIX = "api/"
-LOGIN_URL = "django.contrib.auth.views.login"
 
 DATA_DIR = os.getenv("DATA_DIR", "/data")
 DATABASES = {

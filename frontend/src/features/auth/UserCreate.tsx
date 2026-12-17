@@ -1,17 +1,16 @@
-import { useMutation, useQuery } from "@apollo/client/react";
+import { useMutation } from "@apollo/client/react";
 import React, { useState } from "react";
 
+import { useAllUsers } from "../../hooks/useFresh";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import { CreateUserDocument, ViewerDocument } from "../../types";
-import { djangoUrl } from "../../utils/api";
+import { CreateUserDocument } from "../../types";
+import { namesake } from "../kiosk/newPerson";
 import styles from "./UserCreate.module.css";
 import { refusal } from "./refusal";
 
 const EMPTY = { firstName: "", lastName: "", email: "", cardUid: "", cardLabel: "" };
-
-const LOGIN_URL = djangoUrl(`/accounts/login/?next=${encodeURIComponent("/users/create")}`);
 
 const UserCreate = () => {
   const [person, setPerson] = useState(EMPTY);
@@ -23,14 +22,14 @@ const UserCreate = () => {
       cache.evict({ fieldName: "allUsers" });
     },
   });
-  const { data: viewerData } = useQuery(ViewerDocument);
-  const viewer = viewerData?.viewer;
   const { showToast } = useToast();
+  const { users } = useAllUsers();
+  const taken = namesake(users ?? [], person.firstName, person.lastName);
 
   useScan(({ code, role }) => {
     // If a field had focus, the reader typed the code into it too
     const untyped = (value: string) => (value.endsWith(code) ? value.slice(0, -code.length) : value);
-    const isCard = role !== "barcode" && !!viewer?.isStaff;
+    const isCard = role !== "barcode";
     setPerson((current) => ({
       firstName: untyped(current.firstName),
       lastName: untyped(current.lastName),
@@ -38,11 +37,7 @@ const UserCreate = () => {
       cardUid: isCard ? normalizeScan(code) : untyped(current.cardUid),
       cardLabel: untyped(current.cardLabel),
     }));
-    if (role === "barcode") {
-      showToast("Det var en strekkode. Hold et kort mot kortleseren.", "danger");
-    } else if (!isCard) {
-      showToast("Logg inn som administrator for å registrere kort.", "danger");
-    }
+    if (!isCard) showToast("Det var en strekkode. Hold et kort mot kortleseren.", "danger");
   });
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -55,6 +50,7 @@ const UserCreate = () => {
       setChecked(true);
       return;
     }
+    if (taken) return;
     try {
       await createUser({ variables: { firstName, lastName, email, cardUid, cardLabel: person.cardLabel } });
     } catch (error) {
@@ -88,39 +84,36 @@ const UserCreate = () => {
       <form onSubmit={onSubmit} className={styles.form}>
         {field("firstName", "Fornavn")}
         {field("lastName", "Etternavn")}
-        {field("email", "E-post (valgfritt)", "email")}
-        {viewer?.isStaff && (
-          <label>
-            Kort (valgfritt)
-            <input
-              name="cardUid"
-              value={person.cardUid}
-              onChange={({ target }) => setPerson((current) => ({ ...current, cardUid: target.value }))}
-              placeholder="Skann, eller skriv inn ID-en"
-              autoComplete="off"
-              maxLength={64}
-            />
-          </label>
-        )}
-        {viewer?.isStaff && (
-          <label>
-            Beskrivelse av kortet (valgfritt)
-            <input
-              name="cardLabel"
-              value={person.cardLabel}
-              onChange={({ target }) => setPerson((current) => ({ ...current, cardLabel: target.value }))}
-              placeholder={hasCard ? "F.eks. studentkort" : "Legg til et kort først"}
-              disabled={!hasCard}
-              maxLength={64}
-            />
-          </label>
-        )}
-        {viewer && !viewer.isStaff && (
-          <p>
-            <a href={LOGIN_URL}>Logg inn som administrator</a> for å legge til et kort med en gang.
+        {taken && (
+          <p role="alert">
+            Det finnes allerede en person som heter {taken.firstName} {taken.lastName}. Legg til noe som skiller dere,
+            som et mellomnavn eller en forbokstav.
           </p>
         )}
-        <input type="submit" value="Opprett" disabled={creating} className="btn-primary" />
+        {field("email", "E-post (valgfritt)", "email")}
+        <label>
+          Kort (valgfritt)
+          <input
+            name="cardUid"
+            value={person.cardUid}
+            onChange={({ target }) => setPerson((current) => ({ ...current, cardUid: target.value }))}
+            placeholder="Skann, eller skriv inn ID-en"
+            autoComplete="off"
+            maxLength={64}
+          />
+        </label>
+        <label>
+          Beskrivelse av kortet (valgfritt)
+          <input
+            name="cardLabel"
+            value={person.cardLabel}
+            onChange={({ target }) => setPerson((current) => ({ ...current, cardLabel: target.value }))}
+            placeholder={hasCard ? "F.eks. studentkort" : "Legg til et kort først"}
+            disabled={!hasCard}
+            maxLength={64}
+          />
+        </label>
+        <input type="submit" value="Opprett" disabled={creating || !!taken} className="btn-primary" />
       </form>
     </div>
   );

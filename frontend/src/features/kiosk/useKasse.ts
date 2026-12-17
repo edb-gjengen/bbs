@@ -8,13 +8,7 @@ import { useToast } from "../../hooks/useToast";
 import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
-import {
-  CreateDepositDocument,
-  CreateOrderDocument,
-  KasseSettingsDocument,
-  OrderLineInput,
-  ViewerDocument,
-} from "../../types";
+import { CreateDepositDocument, CreateOrderDocument, KasseSettingsDocument, OrderLineInput } from "../../types";
 import type { AllUsersQuery, PaymentMethod } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { addBong, addLine, beyondStock, priceOrder, removeBong, removeLine, toOre } from "../../utils/order";
@@ -86,8 +80,6 @@ export const useKasse = () => {
     refetch: refetchSettings,
   } = useQuery(KasseSettingsDocument, { pollInterval });
   const settings = newSettings ?? previousSettings;
-  const { data: viewerData } = useQuery(ViewerDocument);
-  const isStaff = !!viewerData?.viewer.isStaff;
   const orderRequestId = useRequestId();
   const depositRequestId = useRequestId();
   const [createOrder, { loading: buying }] = useMutation(CreateOrderDocument);
@@ -396,7 +388,6 @@ export const useKasse = () => {
     setShowAllUsers,
     addingPerson,
     setAddingPerson,
-    isStaff,
     products,
     showAllProducts,
     setShowAllProducts,

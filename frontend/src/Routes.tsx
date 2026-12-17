@@ -21,7 +21,7 @@ const ProductAdd = React.lazy(() => loadPage(() => import("./features/inventory/
 const InventoryReport = React.lazy(() => loadPage(() => import("./features/inventory/InventoryReport")));
 const Log = React.lazy(() => loadPage(() => import("./features/log/Log")));
 const Register = React.lazy(() => loadPage(() => import("./features/register/Register")));
-const Menu = React.lazy(() => loadPage(() => import("./features/menu/Menu")));
+const Menu = React.lazy(() => loadPage(() => import("./features/menu/MenuScreen")));
 const OrderStats = React.lazy(() => loadPage(() => import("./features/stats/OrderStats")));
 const ProductStats = React.lazy(() => loadPage(() => import("./features/stats/ProductStats")));
 const Stats = React.lazy(() => loadPage(() => import("./features/stats/Stats")));

@@ -83,10 +83,3 @@ class Card:
     label: auto
     created: auto
     user: User
-
-
-@strawberry.type
-class Viewer:
-    is_authenticated: bool
-    is_staff: bool
-    username: str

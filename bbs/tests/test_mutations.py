@@ -113,7 +113,7 @@ def test_create_order(product, gql_client):
     assert o.orderlines.first().product.id == product.id
 
 
-def test_create_inventory_transaction_requires_login(product, gql_client):
+def test_create_inventory_transaction_needs_the_one_registering(product, gql_client):
     result = gql_client.query(
         """
         mutation CreateInventoryTransaction($data: InventoryTransactionInput!) {
@@ -123,18 +123,16 @@ def test_create_inventory_transaction_requires_login(product, gql_client):
         }
         """,
         variables={"data": {"productId": str(product.id), "amount": 5, "unitPrice": "12.5"}},
+        assert_no_errors=False,
     )
 
-    assert not result.errors
-    assert result.data["createInventoryTransaction"]["message"] == "Logg inn for å registrere varetransaksjoner."
+    assert result.errors
     product.refresh_from_db()
     assert product.inventory_amount == 0
     assert InventoryTransaction.objects.count() == 0
 
 
-def test_create_inventory_transaction_updates_stock(product, gql_client, client):
-    user = get_user_model().objects.create_user(username="stock-manager")
-    client.force_login(user)
+def test_create_inventory_transaction_updates_stock(product, user, gql_client):
 
     result = gql_client.query(
         """
@@ -146,6 +144,7 @@ def test_create_inventory_transaction_updates_stock(product, gql_client, client)
                 unitPrice
                 product { id inventoryAmount }
                 user { id }
+                boughtBy { id }
               }
             }
           }
@@ -157,6 +156,7 @@ def test_create_inventory_transaction_updates_stock(product, gql_client, client)
                 "amount": 5,
                 "unitPrice": "12.5",
                 "comment": "Restock",
+                "registeredById": str(user.id),
             }
         },
     )
@@ -166,16 +166,17 @@ def test_create_inventory_transaction_updates_stock(product, gql_client, client)
     assert transaction["amount"] == 5
     assert transaction["unitPrice"] == "12.5"
     assert transaction["product"]["inventoryAmount"] == 5
+    # The app has no login: the one registering chooses themselves, and bought it unless told otherwise
     assert transaction["user"]["id"] == str(user.id)
+    assert transaction["boughtBy"]["id"] == str(user.id)
     product.refresh_from_db()
     assert product.inventory_amount == 5
     assert product.active
 
 
-def test_create_inventory_transaction_reactivates_inactive_product(product, gql_client, client):
+def test_create_inventory_transaction_reactivates_inactive_product(product, user, gql_client):
     product.active = False
     product.save()
-    client.force_login(get_user_model().objects.create_user(username="stock-manager"))
 
     result = gql_client.query(
         """
@@ -186,7 +187,9 @@ def test_create_inventory_transaction_reactivates_inactive_product(product, gql_
           }
         }
         """,
-        variables={"data": {"productId": str(product.id), "amount": 3, "unitPrice": "12.5"}},
+        variables={
+            "data": {"productId": str(product.id), "amount": 3, "unitPrice": "12.5", "registeredById": str(user.id)}
+        },
     )
 
     assert not result.errors
@@ -588,10 +591,15 @@ REGISTER_PURCHASE = """
 LAST_PURCHASE = "query($id: ID!) { lastPurchase(productId: $id) { amount unitPrice packSize } }"
 
 
-def test_pack_price_survives_being_stored_per_unit(product, user, gql_client, client):
-    client.force_login(user)
+def test_pack_price_survives_being_stored_per_unit(product, user, gql_client):
     # Two six-packs at 119.90
-    data = {"productId": str(product.id), "amount": 12, "unitPrice": "19.9833", "packSize": 6}
+    data = {
+        "productId": str(product.id),
+        "registeredById": str(user.id),
+        "amount": 12,
+        "unitPrice": "19.9833",
+        "packSize": 6,
+    }
     result = gql_client.query(REGISTER_PURCHASE, variables={"data": data})
     assert result.data["createInventoryTransaction"]["__typename"] == "CreateInventoryTransactionSuccess"
 
@@ -602,16 +610,20 @@ def test_pack_price_survives_being_stored_per_unit(product, user, gql_client, cl
     assert round(float(purchase["unitPrice"]) * purchase["packSize"], 2) == 119.90
 
 
-def test_purchase_without_pack_size_is_of_single_units(product, user, gql_client, client):
-    client.force_login(user)
-    data = {"productId": str(product.id), "amount": 3, "unitPrice": "12.5"}
+def test_purchase_without_pack_size_is_of_single_units(product, user, gql_client):
+    data = {"productId": str(product.id), "registeredById": str(user.id), "amount": 3, "unitPrice": "12.5"}
     gql_client.query(REGISTER_PURCHASE, variables={"data": data})
     assert InventoryTransaction.objects.get().pack_size == 1
 
 
-def test_pack_size_must_be_positive(product, user, gql_client, client):
-    client.force_login(user)
-    data = {"productId": str(product.id), "amount": 3, "unitPrice": "12.5", "packSize": 0}
+def test_pack_size_must_be_positive(product, user, gql_client):
+    data = {
+        "productId": str(product.id),
+        "registeredById": str(user.id),
+        "amount": 3,
+        "unitPrice": "12.5",
+        "packSize": 0,
+    }
     result = gql_client.query(REGISTER_PURCHASE, variables={"data": data})
     assert result.data["createInventoryTransaction"]["message"] == "En pakke må ha minst én enhet."
     product.refresh_from_db()
@@ -765,11 +777,8 @@ def test_a_deposit_sent_twice_is_registered_once(user, gql_client):
         ({"packSize": 70380100}, "Så store pakker finnes ikke."),
     ],
 )
-def test_purchases_with_impossible_numbers_are_refused(  # noqa: PLR0913, PLR0917
-    product, user, gql_client, client, change, message
-):
-    client.force_login(user)
-    data = {"productId": str(product.id), "amount": 3, "unitPrice": "12.5", **change}
+def test_purchases_with_impossible_numbers_are_refused(product, user, gql_client, change, message):
+    data = {"productId": str(product.id), "registeredById": str(user.id), "amount": 3, "unitPrice": "12.5", **change}
     result = gql_client.query(REGISTER_PURCHASE, variables={"data": data})
     assert result.data["createInventoryTransaction"]["message"].startswith(message)
     product.refresh_from_db()
@@ -777,9 +786,8 @@ def test_purchases_with_impossible_numbers_are_refused(  # noqa: PLR0913, PLR091
     assert not InventoryTransaction.objects.exists()
 
 
-def test_the_highest_unit_price_can_be_read_again(product, user, gql_client, client):
-    client.force_login(user)
-    data = {"productId": str(product.id), "amount": 1, "unitPrice": "99999.9999"}
+def test_the_highest_unit_price_can_be_read_again(product, user, gql_client):
+    data = {"productId": str(product.id), "registeredById": str(user.id), "amount": 1, "unitPrice": "99999.9999"}
     gql_client.query(REGISTER_PURCHASE, variables={"data": data})
     result = gql_client.query("{ inventoryTransactionList { unitPrice } }")
     assert result.data["inventoryTransactionList"] == [{"unitPrice": "99999.9999"}]
@@ -838,34 +846,57 @@ mutation CreateInventoryTransaction($data: InventoryTransactionInput!) {
 
 
 @pytest.fixture
-def register_purchase(product, gql_client, client):
-    registrar = get_user_model().objects.create_user(username="registrar")
-    client.force_login(registrar)
+def registrar(db):  # noqa: ARG001
+    person = get_user_model().objects.create_user(username="registrar", first_name="Reg", last_name="Istrar")
+    UserProfile.objects.create(user=person)
+    return person
 
+
+@pytest.fixture
+def register_purchase(product, registrar, gql_client):
     def register(**data):
-        data = {"productId": str(product.pk), "amount": 6, "unitPrice": "12.5", **data}
+        data = {
+            "productId": str(product.pk),
+            "registeredById": str(registrar.pk),
+            "amount": 6,
+            "unitPrice": "12.5",
+        } | data
         response = gql_client.query(REGISTER_FOR_SOMEONE, variables={"data": data}).data["createInventoryTransaction"]
         return response.get("inventoryTransaction") or response
 
-    register.registrar = registrar
     return register
 
 
-def test_someone_else_can_have_bought_the_goods_on_another_day(register_purchase, user):
+def test_someone_else_can_have_bought_the_goods_on_another_day(register_purchase, registrar, user):
     bought = timezone.localdate() - timedelta(days=3)
     assert register_purchase(boughtById=str(user.pk), boughtOn=bought.isoformat()) == {
-        "user": {"id": str(register_purchase.registrar.pk)},
+        "user": {"id": str(registrar.pk)},
         "boughtBy": {"id": str(user.pk)},
         "boughtOn": bought.isoformat(),
     }
     assert timezone.localdate(InventoryTransaction.objects.get().created) == timezone.localdate()
 
 
-def test_goods_are_bought_today_by_the_one_logged_in_unless_told_otherwise(register_purchase):
-    registrar = {"id": str(register_purchase.registrar.pk)}
+def test_goods_are_bought_today_by_the_one_registering_unless_told_otherwise(register_purchase, registrar):
+    me = {"id": str(registrar.pk)}
     today = timezone.localdate().isoformat()
     for data in ({}, {"boughtById": None, "boughtOn": None}):
-        assert register_purchase(**data) == {"user": registrar, "boughtBy": registrar, "boughtOn": today}
+        assert register_purchase(**data) == {"user": me, "boughtBy": me, "boughtOn": today}
+
+
+@pytest.mark.parametrize("registrar_id", ["999999", "someone", ""])
+def test_the_one_registering_must_be_a_person(register_purchase, product, registrar_id):
+    response = register_purchase(registeredById=registrar_id)
+    assert (response["message"], response["fields"]) == ("Velg hvem du er.", [{"field": "registered_by_id"}])
+    product.refresh_from_db()
+    assert (product.inventory_amount, InventoryTransaction.objects.count()) == (0, 0)
+
+
+def test_an_admin_login_cannot_register(register_purchase, product):
+    login = get_user_model().objects.create_user(username="admin-only")
+    assert register_purchase(registeredById=str(login.pk))["fields"] == [{"field": "registered_by_id"}]
+    product.refresh_from_db()
+    assert product.inventory_amount == 0
 
 
 @pytest.mark.parametrize("buyer", ["999999", "someone", ""])
@@ -915,10 +946,11 @@ def test_a_sale_is_kept_to_the_ore(product, user, gql_client):
 
 
 def test_people_can_do_without_an_email(db, gql_client):  # noqa: ARG001
-    for _ in range(2):
-        result = gql_client.query(CREATE_USER, {"input": {"firstName": "Åse", "lastName": "Nord", "email": ""}})
+    # Different names, but the same once they're made into a username
+    for last_name in ("Nord", "-Nord"):
+        result = gql_client.query(CREATE_USER, {"input": {"firstName": "Åse", "lastName": last_name, "email": ""}})
         assert result.data["createUser"]["firstName"] == "Åse"
-    first, second = get_user_model().objects.filter(first_name="Åse")
+    first, second = get_user_model().objects.filter(first_name="Åse").order_by("pk")
     assert first.username != second.username
     assert first.username.startswith("åse-nord-")
     assert (first.email, first.profile.balance, first.profile.image) == ("", 0, "")
@@ -933,3 +965,47 @@ def test_create_user_with_an_email_someone_got_later(user, gql_client):
         assert_no_errors=False,
     )
     assert res.errors[0]["extensions"]["code"] == "EMAIL_TAKEN"
+
+
+def create_person(gql_client, first_name, last_name, email=""):
+    person = {"firstName": first_name, "lastName": last_name, "email": email}
+    return gql_client.query(CREATE_USER, {"input": person}, assert_no_errors=False)
+
+
+@pytest.mark.parametrize(
+    ("first_name", "last_name"),
+    [
+        ("Test", "User"),
+        ("test", "USER"),
+        ("  Test ", " User  "),
+        ("Test User", ""),
+        ("Test  User", "  "),
+    ],
+)
+def test_nobody_can_have_the_same_name_as_someone_else(user, gql_client, first_name, last_name):  # noqa: ARG001
+    error = create_person(gql_client, first_name, last_name, "other@example.com").errors[0]
+    assert error["extensions"]["code"] == "NAME_TAKEN"
+    # Named as they are written in the lists, so it's clear who is meant
+    assert "heter Test User." in error["message"]
+    assert get_user_model().objects.count() == 1
+
+
+def test_the_same_name_is_found_also_with_norwegian_letters(db, gql_client):  # noqa: ARG001
+    assert not create_person(gql_client, "Åse", "Ødegård").errors
+    assert create_person(gql_client, "åSE", "øDEGÅRD").errors[0]["extensions"]["code"] == "NAME_TAKEN"
+
+
+def test_names_are_stored_without_extra_spaces(db, gql_client):  # noqa: ARG001
+    created = create_person(gql_client, "  Ola  Jakob ", " Nordmann ").data["createUser"]
+    assert (created["firstName"], created["lastName"]) == ("Ola Jakob", "Nordmann")
+    person = get_user_model().objects.get()
+    assert (person.first_name, person.last_name) == ("Ola Jakob", "Nordmann")
+
+
+def test_a_login_without_a_profile_does_not_take_a_name(db, gql_client):  # noqa: ARG001
+    get_user_model().objects.create_user(username="admin", first_name="Test", last_name="User")
+    assert not create_person(gql_client, "Test", "User").errors
+
+
+def test_similar_names_are_allowed(user, gql_client):  # noqa: ARG001
+    assert not create_person(gql_client, "Test", "User B").errors

@@ -10,11 +10,9 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils.text import slugify
 from django_countries import countries
-from strawberry import Info
 
 from bbs import models
 from bbs.api.errors import FieldError, FormErrors
-from bbs.api.permissions import is_staff
 from bbs.api.types.shop import MenuGroup, Product, ProductType
 
 MAX_PRICE = Decimal(10_000)
@@ -108,14 +106,11 @@ def _image_file(image: str, name: str) -> ContentFile:
 
 
 @strawberry.mutation(
-    description="Create a product. Staff only. It isn't for sale until there is some in stock, "
+    description="Create a product. It isn't for sale until there is some in stock, "
     "which an inventory transaction sees to."
 )
 @transaction.atomic
-def create_product(info: Info, data: ProductInput) -> CreateProductResponse:
-    if not is_staff(info):
-        return _error("user", "Logg inn som administrator for å opprette varer.")
-
+def create_product(data: ProductInput) -> CreateProductResponse:
     name = " ".join(data.name.split())
     barcode = models.normalize_scan(data.barcode)
     if error := _name_error(name) or _number_error(data) or _barcode_error(barcode):

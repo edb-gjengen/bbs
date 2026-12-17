@@ -31,11 +31,10 @@ def test_graphql_under_api_prefix(prod_urls, client: Client, db):  # noqa: ARG00
     assert response.json() == {"data": {"allUsers": []}}
 
 
-def test_login_page_renders(prod_urls, client: Client, db):  # noqa: ARG001
-    response = client.get("/api/accounts/login/")
-
-    assert response.status_code == 200
-    assert b"csrfmiddlewaretoken" in response.content
+def test_the_app_has_no_login_page(prod_urls, client: Client, db):  # noqa: ARG001
+    """nginx decides who reaches the app. Only the Django admin has a login."""
+    assert b"csrfmiddlewaretoken" not in client.get("/api/accounts/login/").content
+    assert b"csrfmiddlewaretoken" in client.get("/api/admin/login/").content
 
 
 @pytest.mark.parametrize("path", ["/deposit", "/stats/users", "/user/1"])

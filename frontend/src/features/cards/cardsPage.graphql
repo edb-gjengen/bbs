@@ -1,9 +1,4 @@
 query cardsPage {
-  viewer {
-    isAuthenticated
-    isStaff
-    username
-  }
   allCards {
     id
     uid

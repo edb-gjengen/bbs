@@ -5,7 +5,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DecimalInput } from "../../components/DecimalInput";
 import { GQLError } from "../../components/GQLError";
 import form from "../../components/ScanForm.module.css";
-import { StaffOnly } from "../../components/StaffOnly";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
@@ -65,10 +64,7 @@ const ProductAdd = (): React.JSX.Element => {
 
   if (loading && !data) return <div>Laster …</div>;
   if (error && !data) return <GQLError error={error} />;
-  if (!data?.viewer.isStaff) {
-    const next = `/inventory/new${product.barcode ? `?barcode=${encodeURIComponent(product.barcode)}` : ""}`;
-    return <StaffOnly title="Ny vare" action="opprette varer" next={next} viewer={data?.viewer} />;
-  }
+  if (!data) return <div>Laster …</div>;
 
   const existing = product.name.trim() ? data.allProducts.find(({ name }) => sameName(product.name, name)) : undefined;
   const barcode = normalizeScan(product.barcode);

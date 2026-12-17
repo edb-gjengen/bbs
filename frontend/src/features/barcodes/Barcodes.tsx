@@ -6,7 +6,6 @@ import { Link } from "react-router-dom";
 import { GQLError } from "../../components/GQLError";
 import form from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
-import { StaffOnly } from "../../components/StaffOnly";
 import { useSort } from "../../hooks/useSort";
 import type { SortColumns } from "../../hooks/useSort";
 import { useToast } from "../../hooks/useToast";
@@ -41,9 +40,7 @@ const Barcodes = (): React.JSX.Element => {
 
   if (loading && !data) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
-  if (!data?.viewer.isStaff) {
-    return <StaffOnly title="Strekkoder" action="endre strekkoder" next="/barcodes" viewer={data?.viewer} />;
-  }
+  if (!data) return <div>Laster …</div>;
 
   const products = [...data.allProducts].sort((a, b) => a.name.localeCompare(b.name, "nb"));
   const code = normalizeScan(barcode);

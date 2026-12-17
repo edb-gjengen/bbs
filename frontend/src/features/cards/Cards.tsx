@@ -5,7 +5,6 @@ import { Link } from "react-router-dom";
 import { GQLError } from "../../components/GQLError";
 import styles from "../../components/ScanForm.module.css";
 import { SortHeader } from "../../components/SortHeader";
-import { StaffOnly } from "../../components/StaffOnly";
 import { useAllUsers } from "../../hooks/useFresh";
 import { useSort } from "../../hooks/useSort";
 import type { SortColumns } from "../../hooks/useSort";
@@ -55,10 +54,6 @@ const Cards = (): React.JSX.Element => {
 
   if (loading && !data) return <div>Laster …</div>;
   if (error) return <GQLError error={error} />;
-
-  if (!data?.viewer.isStaff) {
-    return <StaffOnly title="Kort" action="registrere kort" next="/cards" viewer={data?.viewer} />;
-  }
 
   const reset = () => {
     setUid("");

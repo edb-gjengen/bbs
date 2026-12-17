@@ -1,9 +1,4 @@
 query barcodesPage {
-  viewer {
-    isAuthenticated
-    isStaff
-    username
-  }
   allProducts {
     id
     name

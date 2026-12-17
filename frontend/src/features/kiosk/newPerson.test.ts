@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { KEYBOARD, alreadyHere, splitName, typeLetter } from "./newPerson.ts";
+import { KEYBOARD, alreadyHere, namesake, splitName, typeLetter } from "./newPerson.ts";
 
 describe("adding a person in the kasse", () => {
   it("has every Norwegian letter", () => {
@@ -16,6 +16,17 @@ describe("adding a person in the kasse", () => {
     assert.deepEqual(splitName(" Anna  Maria Berg "), { firstName: "Anna Maria", lastName: "Berg" });
     assert.deepEqual(splitName("Håkon "), { firstName: "Håkon", lastName: "" });
     assert.deepEqual(splitName("  "), { firstName: "", lastName: "" });
+  });
+
+  it("finds someone with the same name, however it's written", () => {
+    const people = [
+      { firstName: "Åse", lastName: "Ødegård" },
+      { firstName: "Ola Jakob", lastName: "" },
+    ];
+    assert.equal(namesake(people, " åse ", "ØDEGÅRD")?.firstName, "Åse");
+    assert.equal(namesake(people, "Ola", "Jakob")?.firstName, "Ola Jakob");
+    assert.equal(namesake(people, "Åse", "Ødegård B"), undefined);
+    assert.equal(namesake(people, " ", ""), undefined);
   });
 
   it("finds those who may be the same person", () => {

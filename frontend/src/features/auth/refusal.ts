@@ -4,6 +4,6 @@ import { CombinedGraphQLErrors } from "@apollo/client/errors";
 export const refusal = (error: unknown) =>
   CombinedGraphQLErrors.is(error)
     ? error.errors.find(({ extensions }) =>
-        ["EMAIL_TAKEN", "CARD_TAKEN", "STAFF_ONLY"].includes(String(extensions?.code)),
+        ["NAME_TAKEN", "EMAIL_TAKEN", "CARD_TAKEN"].includes(String(extensions?.code)),
       )?.message
     : undefined;

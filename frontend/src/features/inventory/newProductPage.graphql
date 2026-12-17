@@ -1,9 +1,4 @@
 query newProductPage {
-  viewer {
-    isAuthenticated
-    isStaff
-    username
-  }
   allProducts {
     id
     name
