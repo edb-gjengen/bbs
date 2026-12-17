@@ -68,6 +68,13 @@ class User:
     last_name: auto
     profile: UserProfile | None
 
+    @strawberry_django.field(
+        only=["first_name", "last_name", "username"],
+        description="Their name or, for a login without one, its username. Never an email address.",
+    )
+    def display_name(self, root: DjangoUser) -> str:
+        return root.get_full_name() or root.username.partition("@")[0]
+
 
 @strawberry_django.type(models.Card)
 class Card:

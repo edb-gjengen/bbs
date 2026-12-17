@@ -93,7 +93,7 @@ const Log = () => {
               {orders.map((order) => (
                 <tr key={order.id}>
                   <td>{formatTime(order.created)}</td>
-                  <td>{order.isExternal ? "Ekstern" : `${order.customer?.firstName} ${order.customer?.lastName}`}</td>
+                  <td>{order.isExternal ? "Ekstern" : order.customer?.displayName}</td>
                   <td>
                     {(order.orderlines ?? []).map((line) => (
                       <div key={line.id}>
@@ -143,9 +143,7 @@ const Log = () => {
               {transactions.map((trans) => (
                 <tr key={trans.id}>
                   <td>{formatTime(trans.created)}</td>
-                  <td>
-                    {trans.user.firstName} {trans.user.lastName}
-                  </td>
+                  <td>{trans.user.displayName}</td>
                   <td className="number">{Number(trans.amount)}</td>
                 </tr>
               ))}

@@ -436,6 +436,11 @@ type User {
   firstName: String!
   lastName: String!
   profile: UserProfile
+
+  """
+  Their name or, for a login without one, its username. Never an email address.
+  """
+  displayName: String!
 }
 
 input UserInput {

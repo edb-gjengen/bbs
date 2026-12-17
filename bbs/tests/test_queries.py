@@ -282,3 +282,17 @@ def test_numbers_are_fetched_again_for_each_change(user, product, gql_client, cl
     data = gql_client.query(f"mutation {{ a: {buy % (product.pk, 7)} b: {buy % (product.pk, 9)} }}").data
     prices = [Decimal(data[each]["inventoryTransaction"]["product"]["wholesaleUnitPrice"]) for each in "ab"]
     assert prices == [7, 9]
+
+
+def test_who_bought_goods_is_never_blank(db, product, gql_client):  # noqa: ARG001
+    people = [
+        DjangoUser.objects.create_user("leander"),
+        DjangoUser.objects.create_user("kari@example.com"),
+        DjangoUser.objects.create_user("ola@example.com", first_name="Ola", last_name="Nordmann"),
+    ]
+    for person in people:
+        InventoryTransaction.objects.create(user=person, bought_by=person, product=product, amount=1, unit_price=1)
+    result = gql_client.query("{ inventoryTransactionList { boughtBy { displayName } user { displayName } } }")
+    rows = result.data["inventoryTransactionList"]
+    assert {row["boughtBy"]["displayName"] for row in rows} == {"leander", "kari", "Ola Nordmann"}
+    assert all(row["boughtBy"] == row["user"] for row in rows)

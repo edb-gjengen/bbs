@@ -26,13 +26,11 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
     }
     user {
       id
-      firstName
-      lastName
+      displayName
     }
     boughtBy {
       id
-      firstName
-      lastName
+      displayName
     }
   }
 }

@@ -13,13 +13,11 @@ query purchaseList($limit: Int = 10, $offset: Int = 0) {
     }
     user {
       id
-      firstName
-      lastName
+      displayName
     }
     boughtBy {
       id
-      firstName
-      lastName
+      displayName
     }
   }
 }
