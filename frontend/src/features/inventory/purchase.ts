@@ -1,3 +1,5 @@
+import { parseDecimal } from "../../utils/decimal.ts";
+
 /** Pack sizes to pick with one tap; any other is typed. */
 export const COMMON_PACK_SIZES = [1, 6, 12, 24];
 
@@ -19,7 +21,8 @@ const number = (text: string) => (text.trim() === "" ? NaN : Number(text));
 
 /** What was bought, per unit, from what the receipt says about the packs; null until all of it is filled in. */
 export const purchaseFromPacks = (packSize: string, packs: string, packPrice: string): Purchase | null => {
-  const [size, count, price] = [packSize, packs, packPrice].map(number);
+  const [size, count] = [packSize, packs].map(number);
+  const price = parseDecimal(packPrice);
   if (!Number.isInteger(size) || size < 1 || !Number.isInteger(count) || !Number.isFinite(price)) return null;
   return { units: size * count, unitPrice: price / size, total: count * price };
 };

@@ -9,13 +9,24 @@ import { useUpNext } from "../../hooks/useUpNext";
 import { useScan } from "../../scanner/ScannerContext";
 import { CreateDepositDocument } from "../../types";
 import { formatCurrency } from "../../utils/currency";
+import { parseDecimal } from "../../utils/decimal";
 import { useCardLookup } from "../cards/useCardLookup";
+
+/** Why this amount can't be deposited, so that nobody gets another sum than the one they typed. */
+const problemWith = (amount: string) => {
+  if (!amount.trim()) return "";
+  const kroner = parseDecimal(amount);
+  if (isNaN(kroner)) return "Skriv beløpet som et helt tall, for eksempel 1000.";
+  if (!Number.isInteger(kroner)) return `Du kan bare sette inn hele kroner, ikke ${formatCurrency(kroner)}.`;
+  return "";
+};
 
 export const useDeposit = () => {
   const { users = [], loading } = useAllUsers();
   const [createDeposit, { loading: depositing }] = useMutation(CreateDepositDocument);
   const [selectedUser, setSelectedUser] = useState("");
   const [amount, setAmount] = useState("");
+  const amountProblem = problemWith(amount);
   const [userQuery, setUserQuery] = useState("");
   const upNext = useUpNext();
   // For a card lookup, which can take until after it has changed
@@ -58,7 +69,12 @@ export const useDeposit = () => {
 
   const onSubmit = async () => {
     if (requestId.justRenewed()) return;
-    const amountInt = parseInt(amount, 10) || 0;
+    if (amountProblem) {
+      showToast(amountProblem, "danger");
+      return;
+    }
+    // The server answers when nothing is filled in
+    const amountInt = parseDecimal(amount) || 0;
     const variables = { userId: selectedUser, amount: amountInt, requestId: requestId.current() };
     let res;
     try {
@@ -108,6 +124,7 @@ export const useDeposit = () => {
     toggleSelectedUser,
     amount,
     setAmount,
+    amountProblem,
     userQuery,
     setUserQuery,
     filteredUsers,

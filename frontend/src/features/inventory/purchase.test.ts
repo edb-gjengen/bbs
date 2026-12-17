@@ -11,6 +11,11 @@ describe("purchases in packs", () => {
     assert.equal(purchase.total, 239.8);
   });
 
+  it("reads the price with a comma too", () => {
+    assert.equal(purchaseFromPacks("6", "2", "119,90")?.total, 239.8);
+    assert.equal(purchaseFromPacks("1", "1", "24,95")?.total, 24.95);
+  });
+
   it("gives the pack's price back from the unit price that's stored", () => {
     for (const [size, price] of [
       [6, 119.9],

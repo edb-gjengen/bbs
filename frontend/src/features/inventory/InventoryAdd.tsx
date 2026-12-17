@@ -3,6 +3,7 @@ import clsx from "clsx";
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
+import { DecimalInput } from "../../components/DecimalInput";
 import { GQLError } from "../../components/GQLError";
 import { LogoutButton } from "../../components/LogoutButton";
 import { useToast } from "../../hooks/useToast";
@@ -87,6 +88,13 @@ const InventoryAdd = () => {
     setChosenPackSize(null);
   };
 
+  /** Some browsers leave out a comma without saying so, which makes "1,5" into 15. */
+  const wholeNumbersOnly = (event: React.InputEvent<HTMLInputElement>) => {
+    if (!/[.,]/.test(event.data ?? "")) return;
+    event.preventDefault();
+    showToast("Her kan du bare skrive hele tall.", "danger");
+  };
+
   if (loading && !data) return <div>Laster …</div>;
   if (error && !data) return <GQLError error={error} />;
 
@@ -169,6 +177,7 @@ const InventoryAdd = () => {
               min="1"
               step="1"
               value={packSize}
+              onBeforeInput={wholeNumbersOnly}
               onChange={(event) => setChosenPackSize(event.target.value)}
             />
             {COMMON_PACK_SIZES.map((size) => (
@@ -186,18 +195,18 @@ const InventoryAdd = () => {
         </div>
         <label>
           {inPacks ? "Antall pakker" : "Antall"}
-          <input required type="number" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input
+            required
+            type="number"
+            step="1"
+            value={amount}
+            onBeforeInput={wholeNumbersOnly}
+            onChange={(event) => setAmount(event.target.value)}
+          />
         </label>
         <label>
           Innkjøpspris {perPack(Number(packSize))} (kr)
-          <input
-            required
-            min="0"
-            step="0.01"
-            type="number"
-            value={packPrice}
-            onChange={(event) => setPackPrice(event.target.value)}
-          />
+          <DecimalInput required value={packPrice} onChange={(event) => setPackPrice(event.target.value)} />
         </label>
         {purchase && (
           <div className={clsx(styles.check, { [styles.suspicious]: comparison?.suspicious })} role="status">

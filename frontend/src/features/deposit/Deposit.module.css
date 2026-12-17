@@ -87,6 +87,16 @@
   text-shadow: none;
 }
 
+.problem {
+  margin: 0.6rem 0 0;
+  color: var(--sun-end);
+  text-shadow: none;
+}
+
+.problem:empty {
+  display: none;
+}
+
 .quickAmounts {
   display: grid;
   margin-top: 0.75rem;

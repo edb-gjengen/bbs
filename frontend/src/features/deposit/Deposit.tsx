@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import React from "react";
 
+import { DecimalInput } from "../../components/DecimalInput";
 import { QUICK_AMOUNTS } from "../kiosk/deposit";
 import { PeopleList } from "../users/PeopleList";
 import { UserCard } from "../users/UserCard";
@@ -14,6 +15,7 @@ const Deposit = (): React.JSX.Element => {
     toggleSelectedUser,
     amount,
     setAmount,
+    amountProblem,
     userQuery,
     setUserQuery,
     filteredUsers,
@@ -60,16 +62,20 @@ const Deposit = (): React.JSX.Element => {
           Beløp
         </label>
         <div className={styles.amountInput}>
-          <input
+          <DecimalInput
             id="deposit-amount"
             name="amount"
-            inputMode="decimal"
+            aria-invalid={!!amountProblem}
+            aria-describedby="deposit-problem"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             placeholder="0"
           />
           <span>kr</span>
         </div>
+        <p id="deposit-problem" className={styles.problem} role="status">
+          {amountProblem}
+        </p>
         <div className={styles.quickAmounts}>
           {QUICK_AMOUNTS.map((quick) => (
             <button

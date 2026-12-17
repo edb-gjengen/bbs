@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import React, { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
+import { DecimalInput } from "../../components/DecimalInput";
 import { GQLError } from "../../components/GQLError";
 import form from "../../components/ScanForm.module.css";
 import { StaffOnly } from "../../components/StaffOnly";
@@ -10,6 +11,7 @@ import { useScan } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { CreateProductDocument, NewProductPageDocument } from "../../types";
 import type { ProductType } from "../../types";
+import { decimalForApi } from "../../utils/decimal";
 import { shrinkImage } from "../../utils/shrinkImage";
 import { PRODUCT_TYPE_NAMES } from "../menu/productTypes";
 import styles from "./ProductAdd.module.css";
@@ -100,11 +102,11 @@ const ProductAdd = (): React.JSX.Element => {
         variables: {
           data: {
             name: product.name,
-            salePriceInt: product.salePriceInt,
-            salePriceExt: product.salePriceExt,
+            salePriceInt: decimalForApi(product.salePriceInt),
+            salePriceExt: decimalForApi(product.salePriceExt),
             productType: (product.productType || null) as ProductType | null,
-            volumeLiter: product.volumeLiter || null,
-            alcoholPercent: product.alcoholPercent || null,
+            volumeLiter: product.volumeLiter.trim() ? decimalForApi(product.volumeLiter, 3) : null,
+            alcoholPercent: product.alcoholPercent.trim() ? decimalForApi(product.alcoholPercent, 1) : null,
             country: product.country,
             barcode,
             // Without "data:image/webp;base64,"
@@ -153,11 +155,11 @@ const ProductAdd = (): React.JSX.Element => {
         </div>
         <label>
           Internpris (kr)
-          <input {...input("salePriceInt")} required type="number" min="0" max="10000" step="0.01" />
+          <DecimalInput {...input("salePriceInt")} required max={10_000} />
         </label>
         <label>
           Eksternpris (kr)
-          <input {...input("salePriceExt")} required type="number" min="0" max="10000" step="0.01" />
+          <DecimalInput {...input("salePriceExt")} required max={10_000} />
         </label>
         <div className={form.wide}>
           <label>
@@ -200,11 +202,11 @@ const ProductAdd = (): React.JSX.Element => {
         </label>
         <label>
           Volum i liter (valgfritt)
-          <input {...input("volumeLiter")} type="number" min="0" max="100" step="0.001" placeholder="F.eks. 0,33" />
+          <DecimalInput {...input("volumeLiter")} decimals={3} max={100} placeholder="F.eks. 0,33" />
         </label>
         <label>
           Alkohol i prosent (valgfritt)
-          <input {...input("alcoholPercent")} type="number" min="0" max="100" step="0.1" placeholder="F.eks. 4,7" />
+          <DecimalInput {...input("alcoholPercent")} decimals={1} max={100} placeholder="F.eks. 4,7" />
         </label>
         <div className={form.wide}>
           <span id="picture-label">Bilde (valgfritt)</span>
