@@ -76,10 +76,6 @@
   color: var(--text);
 }
 
-.small {
-  font-size: 0.9rem;
-}
-
 .exit {
   padding: 0.75rem;
   font-size: 0.9rem;

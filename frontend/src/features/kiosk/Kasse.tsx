@@ -16,25 +16,6 @@ import { EXTERNAL, fullName, useKasse } from "./useKasse";
 
 const kr = (value: number) => `${formatCurrency(value)} kr`;
 
-type ScreenDetails = { screens: { availLeft: number; availTop: number }[]; currentScreen: unknown };
-type WindowWithScreens = Window & { getScreenDetails?: () => Promise<ScreenDetails> };
-
-/** Opens the customer display, on another monitor when the browser can tell where that is. */
-const openCustomerDisplay = async () => {
-  let placement = "";
-  const getScreenDetails = (window as WindowWithScreens).getScreenDetails;
-  if (getScreenDetails) {
-    try {
-      const details = await getScreenDetails.call(window);
-      const other = details.screens.find((screen) => screen !== details.currentScreen);
-      if (other) placement = `,left=${other.availLeft},top=${other.availTop}`;
-    } catch {
-      // Permission refused: open it here, to be dragged over
-    }
-  }
-  window.open("/customer-display", "bbs-kundeskjerm", `popup,width=800,height=400${placement}`);
-};
-
 const NUMPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 type PayButtonProps = {
@@ -361,9 +342,6 @@ const Kasse = (): React.JSX.Element => {
             Innskudd
           </button>
         </nav>
-        <button type="button" className={styles.small} onClick={openCustomerDisplay}>
-          Kundeskjerm
-        </button>
         <Link to="/" className={styles.exit}>
           Avslutt
         </Link>
