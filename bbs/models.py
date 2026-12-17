@@ -132,14 +132,14 @@ class Product(models.Model):
     description = models.CharField(max_length=256, blank=True)
     product_type = models.CharField(
         max_length=16,
-        choices=ProductType.choices,
+        choices=ProductType,
         blank=True,
         verbose_name="type",
         help_text="Shown as an icon on the menu.",
     )
     menu_group = models.CharField(
         max_length=16,
-        choices=MenuGroup.choices,
+        choices=MenuGroup,
         blank=True,
         verbose_name="group on the menu",
         help_text="Used when the menu is grouped, which is chosen in the settings.",
@@ -316,7 +316,7 @@ class Order(models.Model):
         db_column="sum", max_digits=PRICE_MAX_DIGITS, decimal_places=PRICE_DECIMAL_PLACES, verbose_name="total (kr)"
     )
     payment_method = models.CharField(
-        max_length=16, choices=PaymentMethod.choices, default=PaymentMethod.SALDO, verbose_name="paid with"
+        max_length=16, choices=PaymentMethod, default=PaymentMethod.SALDO, verbose_name="paid with"
     )
     # What the order's bonger covered, at the bong value when it was sold
     bong_sum = models.DecimalField(
