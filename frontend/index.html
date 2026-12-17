@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BBS</title>
     <script>
+      // The menu screen's Raspberry Pi has Chromium 92, which lacks this
+      Object.hasOwn ??= (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
       // The till opens BBS with nginx's login in the address (bin/kasse). fetch() refuses to work from such an
       // address, so go on to the same page without it: the browser remembers the login until it is closed.
       if (new URL(document.baseURI).username) location.replace(location.origin + location.pathname + location.search);
