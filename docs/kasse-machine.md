@@ -231,10 +231,10 @@ profile.
 
 ## On-screen keyboard
 
-The till shouldn't need one from the system. Selling and deposits are all buttons, "Ny
-person" has its own keyboard, and so does the description of a card on Kort (Vis
-tastatur). BBS itself has no login. What's left is the Django admin, and other pages'
-text fields. A USB keyboard covers those and maintenance; one is connected already.
+BBS has its own: turn on "Vis tastatur på skjermen" on Skanneroppsett. It then comes up when
+a field is tapped, on every page but the kasse itself, which has keys where it needs them.
+The choice is stored in the browser profile. It doesn't cover the Django admin, which needs
+a USB keyboard, as maintenance does; one is connected already.
 
 Ubuntu Server can run one: `wvkbd` and `squeekboard` are in 26.04's repositories and work
 with sway. But both draw below fullscreen windows, so as configured above they would be
@@ -247,6 +247,6 @@ the keyboard by touch.
 - Updating the scripts: `sudo git -C /opt/bbs pull`. The pages themselves update with
   every deploy of the site.
 - If the browser profile ever gets into a bad state, delete
-  `/home/kasse/.local/share/bbs-kasse` and log in again, then choose the readers on
-  Skanneroppsett again. Their permissions come from the policies setup-readers installed,
-  not from the profile.
+  `/home/kasse/.local/share/bbs-kasse` and log in again, then choose the readers and turn
+  on the keyboard on Skanneroppsett again. The readers' permissions come from the policies
+  setup-readers installed, not from the profile.
