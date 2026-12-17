@@ -5,4 +5,9 @@ query inventoryProducts {
     active
     inventoryAmount
   }
+  allUsers {
+    id
+    firstName
+    lastName
+  }
 }

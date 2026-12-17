@@ -184,6 +184,9 @@ td small {
   display: block;
   color: rgba(255, 255, 255, 0.7);
 }
+td small small {
+  font-size: inherit;
+}
 /* For what only fits on wider screens, and what stands in for it on phones */
 .phone-only.phone-only {
   display: none;

@@ -52,6 +52,11 @@
   font: inherit;
 }
 
+/* Or the calendar icon is black */
+.form input[type="date"] {
+  color-scheme: dark;
+}
+
 .form textarea {
   min-height: 6rem;
 }

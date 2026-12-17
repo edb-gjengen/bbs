@@ -1,8 +1,11 @@
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
 import strawberry
+from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils import timezone
 from strawberry import ID, Info
 
 from bbs import models
@@ -24,6 +27,10 @@ class InventoryTransactionInput:
     unit_price: Decimal
     comment: str = ""
     pack_size: int = strawberry.field(default=1, description="How many units came in each pack, 1 if bought singly.")
+    bought_by_id: ID | None = strawberry.field(
+        default=None, description="The person who bought it, by default the one who is logged in."
+    )
+    bought_on: date | None = strawberry.field(default=None, description="The day it was bought, by default today.")
 
 
 @strawberry.type
@@ -75,9 +82,24 @@ def create_inventory_transaction(
     if error := _number_error(data):
         return error
 
+    bought_by = user
+    if data.bought_by_id is not None:
+        try:
+            bought_by = get_user_model().objects.get(pk=data.bought_by_id, profile__isnull=False)
+        except get_user_model().DoesNotExist, ValueError:
+            message = "Velg hvem som kjøpte varene."
+            return FormErrors(message=message, fields=[FieldError(field="bought_by_id", message=message)])
+
+    today = timezone.localdate()
+    if data.bought_on and data.bought_on > today:
+        message = "Kjøpsdatoen kan ikke være i fremtiden."
+        return FormErrors(message=message, fields=[FieldError(field="bought_on", message=message)])
+
     product.adjust_inventory(data.amount)
     inventory_transaction = models.InventoryTransaction.objects.create(
         user=user,
+        bought_by=bought_by,
+        bought_on=data.bought_on or today,
         product=product,
         amount=data.amount,
         unit_price=data.unit_price,

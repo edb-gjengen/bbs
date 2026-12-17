@@ -28,13 +28,15 @@ class Transaction:
 @strawberry_django.type(models.InventoryTransaction)
 class InventoryTransaction:
     id: auto
-    user: Annotated["User", strawberry.lazy(".users")]
+    user: Annotated["User", strawberry.lazy(".users")] = strawberry_django.field(description="Who registered it.")
+    bought_by: Annotated["User", strawberry.lazy(".users")]
+    bought_on: auto
     product: Annotated["Product", strawberry.lazy(".shop")]
     amount: auto
     unit_price: auto
     pack_size: auto
     comment: auto
-    created: auto
+    created: auto = strawberry_django.field(description="When it was registered.")
 
 
 @strawberry_django.order_type(models.InventoryTransaction)

@@ -1,5 +1,6 @@
 import importlib
 import re
+from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -822,3 +823,78 @@ def test_nothing_is_sold_at_another_price_than_the_buyer_was_told(product, gql_c
     assert not Order.objects.exists()
     for expected, bonger in (("70.00", 0), ("35", 1), (None, 0)):
         assert buy(expected, bonger)["__typename"] == "CreateOrderSuccess"
+
+
+REGISTER_FOR_SOMEONE = """
+mutation CreateInventoryTransaction($data: InventoryTransactionInput!) {
+  createInventoryTransaction(data: $data) {
+    ... on CreateInventoryTransactionSuccess {
+      inventoryTransaction { user { id } boughtBy { id } boughtOn }
+    }
+    ... on FormErrors { message fields { field } }
+  }
+}
+"""
+
+
+@pytest.fixture
+def register_purchase(product, gql_client, client):
+    registrar = get_user_model().objects.create_user(username="registrar")
+    client.force_login(registrar)
+
+    def register(**data):
+        data = {"productId": str(product.pk), "amount": 6, "unitPrice": "12.5", **data}
+        response = gql_client.query(REGISTER_FOR_SOMEONE, variables={"data": data}).data["createInventoryTransaction"]
+        return response.get("inventoryTransaction") or response
+
+    register.registrar = registrar
+    return register
+
+
+def test_someone_else_can_have_bought_the_goods_on_another_day(register_purchase, user):
+    bought = timezone.localdate() - timedelta(days=3)
+    assert register_purchase(boughtById=str(user.pk), boughtOn=bought.isoformat()) == {
+        "user": {"id": str(register_purchase.registrar.pk)},
+        "boughtBy": {"id": str(user.pk)},
+        "boughtOn": bought.isoformat(),
+    }
+    assert timezone.localdate(InventoryTransaction.objects.get().created) == timezone.localdate()
+
+
+def test_goods_are_bought_today_by_the_one_logged_in_unless_told_otherwise(register_purchase):
+    registrar = {"id": str(register_purchase.registrar.pk)}
+    today = timezone.localdate().isoformat()
+    for data in ({}, {"boughtById": None, "boughtOn": None}):
+        assert register_purchase(**data) == {"user": registrar, "boughtBy": registrar, "boughtOn": today}
+
+
+@pytest.mark.parametrize("buyer", ["999999", "someone", ""])
+def test_the_buyer_must_exist(register_purchase, product, buyer):
+    response = register_purchase(boughtById=buyer)
+    assert (response["message"], response["fields"]) == ("Velg hvem som kjøpte varene.", [{"field": "bought_by_id"}])
+    product.refresh_from_db()
+    assert (product.inventory_amount, InventoryTransaction.objects.count()) == (0, 0)
+
+
+def test_goods_cannot_be_bought_in_the_future(register_purchase, product):
+    response = register_purchase(boughtOn=(timezone.localdate() + timedelta(days=1)).isoformat())
+    assert response["message"] == "Kjøpsdatoen kan ikke være i fremtiden."
+    product.refresh_from_db()
+    assert product.inventory_amount == 0
+
+
+def test_the_report_and_the_last_price_go_by_the_day_of_purchase(user, product, gql_client):
+    today = timezone.localdate()
+    last_month = today - timedelta(days=30)
+    for days, price in ((0, 11), (30, 10)):  # the older one registered last
+        bought_on = today - timedelta(days=days)
+        InventoryTransaction.objects.create(user=user, product=product, amount=1, unit_price=price, bought_on=bought_on)
+
+    last = gql_client.query("query($id: ID!) { lastPurchase(productId: $id) { unitPrice } }", {"id": product.pk}).data
+    assert Decimal(last["lastPurchase"]["unitPrice"]) == 11
+    for day, value in ((today, 11), (last_month, 10)):
+        report = gql_client.query(
+            "query($s: DateTime!, $e: DateTime!) { inventoryReport(startTime: $s, endTime: $e) { inventoryPurchases } }",
+            {"s": f"{day}T00:00:00", "e": f"{day}T23:59:59.999999"},
+        ).data["inventoryReport"]
+        assert Decimal(report["inventoryPurchases"]) == value

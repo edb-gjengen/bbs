@@ -12,6 +12,7 @@ import type { InventoryPageQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
 import { formatTime } from "../../utils/time";
 import styles from "./Inventory.module.css";
+import { BoughtBy, BoughtWhen } from "./PurchaseCells";
 import { perPack } from "./purchase";
 
 const PAGE_SIZE = 20;
@@ -153,13 +154,15 @@ const Inventory = () => {
             <tbody>
               {transactions.map((transaction) => (
                 <tr key={transaction.id}>
-                  <td>{formatTime(transaction.created)}</td>
+                  <td>
+                    <BoughtWhen purchase={transaction} />
+                  </td>
                   <td>
                     {transaction.product.name}
                     <small className="phone-only">
-                      {transaction.user.firstName} {transaction.user.lastName}
-                      {transaction.comment && `: ${transaction.comment}`}
+                      <BoughtBy purchase={transaction} />
                     </small>
+                    {transaction.comment && <small className="phone-only">{transaction.comment}</small>}
                   </td>
                   <td className="number">{transaction.amount}</td>
                   <td className="number">
@@ -172,7 +175,7 @@ const Inventory = () => {
                     )}
                   </td>
                   <td className="phone-hidden">
-                    {transaction.user.firstName} {transaction.user.lastName}
+                    <BoughtBy purchase={transaction} />
                   </td>
                   <td className="phone-hidden">{transaction.comment}</td>
                 </tr>

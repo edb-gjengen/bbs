@@ -104,7 +104,7 @@ If the connection drops right after a purchase or deposit has been registered, t
 
 ## Registering purchases
 
-**Registrer varetransaksjon** (on the Varebeholdning page) takes prices the way the receipt has them. For beer bought in six-packs, choose 6-pk, then enter the number of packs and the price of one pack; BBS works out the number of units and the price of each, and shows the total to compare with the receipt. Any other pack size can be typed, and Enkeltvis is for single units.
+**Registrer varetransaksjon** (on the Varebeholdning page) takes prices the way the receipt has them. For beer bought in six-packs, choose 6-pk, then enter the number of packs and the price of one pack; BBS works out the number of units and the price of each, and shows the total to compare with the receipt. Any other pack size can be typed, and Enkeltvis is for single units. You have to be logged in, but anyone can be chosen as the one who bought the goods (**Kjøpt av**), and the date can be set back when the receipt is from another day. Both who registered it and when are kept too.
 
 When a product is chosen, the form shows what it cost last time, per unit and per pack, and starts with the same pack size. It says how much the new price differs, and warns when it's more than 25 % off, which usually means a pack's price was entered as a unit's. The warning doesn't stop you from registering it.
 

@@ -104,12 +104,19 @@ def test_deposits_count_on_the_balance(admin_client, user):
 
 
 def test_inventory_transactions_count_in_the_stock(admin_client, user, product):
-    data = {"user": user.pk, "product": product.pk, "amount": 6, "unit_price": "20", "pack_size": 6}
+    data = {
+        "user": user.pk,
+        "product": product.pk,
+        "amount": 6,
+        "unit_price": "20",
+        "pack_size": 6,
+        "bought_on": "2026-01-31",
+    }
     assert admin_client.post("/admin/bbs/inventorytransaction/add/", data).status_code == 302
     assert stock(product) == 6
 
     purchase = InventoryTransaction.objects.get()
-    corrected = {"user": user.pk, "amount": 600, "unit_price": "19.9", "pack_size": 6}
+    corrected = {"user": user.pk, "amount": 600, "unit_price": "19.9", "pack_size": 6, "bought_on": "2026-01-31"}
     response = admin_client.post(f"/admin/bbs/inventorytransaction/{purchase.pk}/change/", corrected)
     assert response.status_code == 302
     purchase.refresh_from_db()
@@ -181,3 +188,11 @@ def test_saving_a_profile_keeps_what_was_spent_meanwhile(admin_client, user):
 
     assert admin_client.post(url, {**open_form(admin_client, url), "balance": "50.5"}).status_code == 302
     assert balance(user) == Decimal("50.5")
+
+
+def test_the_buyer_is_the_one_registering_unless_chosen(admin_client, user, product):
+    data = {"user": user.pk, "product": product.pk, "amount": 6, "unit_price": "20", "pack_size": 6}
+    data |= {"bought_by": "", "bought_on": "2026-01-31"}
+    assert admin_client.post("/admin/bbs/inventorytransaction/add/", data).status_code == 302
+    purchase = InventoryTransaction.objects.get()
+    assert (purchase.bought_by, str(purchase.bought_on)) == (user, "2026-01-31")

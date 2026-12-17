@@ -42,7 +42,7 @@ class InventoryQueries:
     def last_purchase(self, product_id: ID) -> InventoryTransaction | None:
         # Corrections take from the stock, or add to it for free
         purchases = models.InventoryTransaction.objects.filter(product_id=product_id, amount__gt=0, unit_price__gt=0)
-        return purchases.order_by("-created", "-pk").first()
+        return purchases.order_by("-bought_on", "-created", "-pk").first()
 
     @strawberry.field
     def inventory_report(self, start_time: datetime, end_time: datetime) -> InventoryReport:
@@ -54,7 +54,10 @@ class InventoryQueries:
             raise ValueError("The report start date must not be after the end date.")
 
         purchases = (
-            models.InventoryTransaction.objects.filter(created__range=(start_time, end_time))
+            # By the day they were bought, also when they were registered later
+            models.InventoryTransaction.objects.filter(
+                bought_on__range=(timezone.localdate(start_time), timezone.localdate(end_time))
+            )
             .values("product_id", "product__name")
             .annotate(units=Sum("amount"), value=Sum(F("amount") * F("unit_price")))
         )

@@ -1,7 +1,7 @@
 query lastPurchase($productId: ID!) {
   lastPurchase(productId: $productId) {
     id
-    created
+    boughtOn
     amount
     unitPrice
     packSize

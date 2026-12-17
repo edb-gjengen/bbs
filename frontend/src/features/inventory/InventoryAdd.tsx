@@ -16,6 +16,8 @@ import type { LastPurchaseQuery } from "../../types";
 import { djangoUrl } from "../../utils/api";
 import { formatCurrency } from "../../utils/currency";
 import { formatDate } from "../../utils/time";
+import { isoDate } from "../stats/period";
+import { fullName } from "../users/directory";
 import styles from "./Inventory.module.css";
 import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 
@@ -39,7 +41,7 @@ const LastPrice = ({ last, packSize }: { last: LastPurchase; packSize: number })
           · <strong>{`${kr(unitPrice * size)} ${perPack(size)}`}</strong>
         </>
       )}{" "}
-      ({last.amount} stk, {formatDate(last.created)})
+      ({last.amount} stk, {formatDate(last.boughtOn)})
     </p>
   );
 };
@@ -57,7 +59,13 @@ const InventoryAdd = () => {
   /** Null until it's chosen: then it's the size of the last purchase's packs. */
   const [chosenPackSize, setChosenPackSize] = useState<string | null>(null);
   const [comment, setComment] = useState("");
+  /** Empty for the one who is logged in. */
+  const [boughtById, setBoughtById] = useState("");
+  /** Null until it's chosen: then it's today, also if the page has been open since yesterday. */
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const today = isoDate(new Date());
   const products = data?.allProducts || [];
+  const people = [...(data?.allUsers ?? [])].sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
   // Always from the server, so a purchase registered a moment ago counts
   const { data: lastData, loading: lastLoading } = useQuery(LastPurchaseDocument, {
     variables: { productId },
@@ -92,6 +100,8 @@ const InventoryAdd = () => {
             unitPrice: unitPriceForApi(purchase.unitPrice),
             packSize: Number(packSize),
             comment,
+            boughtById: boughtById || null,
+            boughtOn: chosenDate,
           },
         },
       });
@@ -201,6 +211,27 @@ const InventoryAdd = () => {
             )}
           </div>
         )}
+        <label>
+          Kjøpt av
+          <select value={boughtById} onChange={(event) => setBoughtById(event.target.value)}>
+            <option value="">{viewer?.isAuthenticated ? `Meg (${viewer.username})` : "Den som er innlogget"}</option>
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {fullName(person)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Kjøpsdato
+          <input
+            required
+            type="date"
+            max={today}
+            value={chosenDate ?? today}
+            onChange={(event) => setChosenDate(event.target.value)}
+          />
+        </label>
         <label>
           Kommentar
           <textarea value={comment} onChange={(event) => setComment(event.target.value)} />

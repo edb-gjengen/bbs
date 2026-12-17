@@ -387,6 +387,15 @@ class InventoryTransaction(models.Model):
         related_name="inventory_transactions",
         verbose_name="registered by",
     )
+    bought_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="inventory_purchases",
+        blank=True,
+        help_text="Leave empty if it was the one registering it.",
+    )
+    # When it was registered is in `created`
+    bought_on = models.DateField(default=timezone.localdate, db_index=True)
     product = models.ForeignKey(
         "bbs.Product",
         on_delete=models.PROTECT,
@@ -417,6 +426,11 @@ class InventoryTransaction(models.Model):
 
     def __str__(self):  # noqa: DJ012
         return f"{self.id}: {self.user}: {self.product}. {self.amount:.0f} units ({self.unit_price} kr each)"
+
+    def save(self, **kwargs):  # noqa: DJ012
+        if self.bought_by_id is None:
+            self.bought_by_id = self.user_id
+        super().save(**kwargs)
 
 
 class UserProfileQuerySet(models.QuerySet):

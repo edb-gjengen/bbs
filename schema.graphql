@@ -130,12 +130,18 @@ type InventoryReportProduct {
 
 type InventoryTransaction {
   id: ID!
+
+  """Who registered it."""
   user: User!
+  boughtBy: User!
+  boughtOn: Date!
   product: Product!
   amount: Int!
   unitPrice: Decimal!
   packSize: Int!
   comment: String!
+
+  """When it was registered."""
   created: DateTime!
 }
 
@@ -149,6 +155,12 @@ input InventoryTransactionInput {
 
   """How many units came in each pack, 1 if bought singly."""
   packSize: Int! = 1
+
+  """The person who bought it, by default the one who is logged in."""
+  boughtById: ID = null
+
+  """The day it was bought, by default today."""
+  boughtOn: Date = null
 }
 
 input InventoryTransactionOrdering @oneOf {

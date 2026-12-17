@@ -16,6 +16,7 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
   inventoryTransactionList(ordering: [{ created: DESC }], pagination: { limit: $limit, offset: $offset }) {
     id
     created
+    boughtOn
     amount
     unitPrice
     packSize
@@ -24,6 +25,12 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
       name
     }
     user {
+      id
+      firstName
+      lastName
+    }
+    boughtBy {
+      id
       firstName
       lastName
     }

@@ -419,14 +419,16 @@ class RandomData:
             wholesale = (product.sale_price_int * Decimal("0.6")).quantize(Decimal("0.1"))
             for _ in range(self.rng.randint(1, 3)):
                 amount = self.rng.choice([24, 48, 60, 120])
+                created = self.random_time()
                 restock = InventoryTransaction.objects.create(
+                    bought_on=timezone.localdate(created),
                     user=self.rng.choice(users),
                     product=product,
                     amount=amount,
                     unit_price=wholesale,
                     comment="Innkjøp",
                 )
-                self.set_created(restock, self.random_time())
+                self.set_created(restock, created)
                 product.inventory_amount += amount
             product.save(update_fields=["inventory_amount"])
 
