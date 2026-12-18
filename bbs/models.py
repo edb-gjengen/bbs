@@ -309,6 +309,19 @@ class BarSettings(models.Model):
         verbose_name="write ,- after prices on the menu",
         help_text="Shows 50,- instead of 50. Prices with øre stay as they are: 24,95.",
     )
+    report_webhook = models.URLField(
+        max_length=512,
+        blank=True,
+        verbose_name="webhook for the morning report",
+        help_text="Every morning after a day with sales, a short report of the 24 hours before is posted here. "
+        "For Discord: Server Settings, Integrations, Webhooks, New Webhook, Copy Webhook URL. Empty sends nothing.",
+    )
+    report_time = models.TimeField(
+        default=time(8, 0),
+        verbose_name="time of the morning report",
+        help_text="The report covers the 24 hours up to this time. Sent within a minute of it, or when the site "
+        "is next running if it was down then.",
+    )
 
     class Meta:
         verbose_name = "settings"
@@ -325,6 +338,20 @@ class BarSettings(models.Model):
     def current(cls) -> BarSettings:
         """The settings, or the defaults until someone saves them."""
         return cls.objects.filter(pk=1).first() or cls()
+
+
+class MorningReport(models.Model):
+    """
+    A day whose morning report has been seen to, sent or found to have nothing to report.
+
+    Every web process checks whether the report is due; the one that adds the day's row sends it.
+    """
+
+    day = models.DateField(unique=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Morning report {self.day}"
 
 
 class PaymentMethod(models.TextChoices):

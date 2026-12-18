@@ -70,6 +70,8 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "bbs.urls"
+# runserver too, so that it starts the morning report like gunicorn does
+WSGI_APPLICATION = "bbs.wsgi.application"
 
 INSTALLED_APPS = [
     "django.contrib.auth",

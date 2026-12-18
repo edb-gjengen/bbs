@@ -155,6 +155,14 @@ location = /saldo {
 
 The search form always goes to `/saldo` exactly; `/saldo/` works too, but stays behind the login.
 
+## Morning report
+
+With a webhook under *Morning report* in the settings in the admin, bbs posts a short report there every morning, in Norwegian, of the 24 hours up to the report time (08:00 unless changed there): purchases, items and money by payment method, the first and last sale, the five best sellers, deposits and what sold out. It is a Discord embed, so the link is a Discord channel's webhook (Server Settings, Integrations, Webhooks). Its image, the header's BBS (`bbs/assets/bbs.png`, drawn by `tools/render-logo.py`), is uploaded with the message rather than linked, since Discord can't reach a site behind a login or an address filter. After 24 hours without sales nothing is sent.
+
+No cron job or timer is needed. Every process that serves `bbs/wsgi.py`, such as each gunicorn worker, checks once a minute whether the report is due, and the first to record the day in `MorningReport` sends it, so it goes out once however many processes or machines share the database. If the site was down at the report time, the report goes out when it is back, still of the 24 hours up to that time. A failed send is logged, which reaches Sentry, and isn't tried again that day. `manage.py runserver` loads it too (`WSGI_APPLICATION`), so a webhook in a development database gets reports as well.
+
+`uv run manage.py send_morning_report` sends the report of the 24 hours up to now right away, to try the webhook; `--dry-run` prints it instead. The link is all anyone needs to post in the channel, so the API never shows it, and errors leave it out.
+
 ## Deployment
 
 Every push to main, or to another branch listed in `.gitea/workflows/deploy.yml`, that passes the tests is built into `git.neuf.no/edb/bbs:<sha>` and deployed to amiga, while the repository variable `DEPLOY_AMIGA` is `true`. The image runs with `bbs.settings_prod`: SQLite and uploads in `/data`, Django under `/api/` and the frontend at the root. The stacks on amiga, one per tenant, are the `bbs` role in [edb-infra](https://git.neuf.no/edb/edb-infra), which also says which branch each tenant runs: bbs.neuf.no runs main, and bbs.stry.no runs `feature/barcode-and-card-readers` until that is merged.
