@@ -53,10 +53,14 @@ const InventoryAdd = () => {
   /** Null until it's chosen: then it's the size of the last purchase's packs. */
   const [chosenPackSize, setChosenPackSize] = useState<string | null>(null);
   const [comment, setComment] = useState("");
-  /** There is no login, so whoever registers it chooses themselves. */
-  const [registeredById, setRegisteredById] = useState("");
   /** Empty for the one registering it. */
   const [boughtById, setBoughtById] = useState("");
+  /**
+   * There is no login, so whoever registers it chooses themselves. Null until chosen: until then it is whoever
+   * bought it, since it's usually the same person.
+   */
+  const [chosenRegisteredById, setChosenRegisteredById] = useState<string | null>(null);
+  const registeredById = chosenRegisteredById ?? boughtById;
   /** Null until it's chosen: then it's today, also if the page has been open since yesterday. */
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   /** A scanned barcode that no product has, to offer creating one with it. */
@@ -251,9 +255,9 @@ const InventoryAdd = () => {
           </div>
         )}
         <label>
-          Registrert av
-          <select required value={registeredById} onChange={(event) => setRegisteredById(event.target.value)}>
-            <option value="">Velg deg selv</option>
+          Kjøpt av
+          <select value={boughtById} onChange={(event) => setBoughtById(event.target.value)}>
+            <option value="">Den som registrerer</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {fullName(person)}
@@ -262,9 +266,9 @@ const InventoryAdd = () => {
           </select>
         </label>
         <label>
-          Kjøpt av
-          <select value={boughtById} onChange={(event) => setBoughtById(event.target.value)}>
-            <option value="">Den som registrerer</option>
+          Registrert av
+          <select required value={registeredById} onChange={(event) => setChosenRegisteredById(event.target.value)}>
+            <option value="">Velg deg selv</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {fullName(person)}
