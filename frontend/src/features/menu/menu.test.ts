@@ -53,6 +53,20 @@ describe("menu order", () => {
       ["Urge", "Hansa Pilsner", "Ægir Sumble", "Jinro Soju"],
     );
   });
+
+  it("is by name alone when the bar chooses it, with Æ, Ø and Å last", () => {
+    const products = [
+      { name: "Ølpølse", salePriceExt: "30.0" },
+      { name: "Jinro Soju", salePriceExt: "150.0" },
+      { name: "Ægir Sumble", salePriceExt: "50.0" },
+      { name: "Hansa Pilsner", salePriceExt: "50.0" },
+      { name: "Urge", salePriceExt: "25.0" },
+    ];
+    assert.deepEqual(
+      sortMenu(products, "NAME").map(({ name }) => name),
+      ["Hansa Pilsner", "Jinro Soju", "Urge", "Ægir Sumble", "Ølpølse"],
+    );
+  });
 });
 
 describe("menu layout", () => {

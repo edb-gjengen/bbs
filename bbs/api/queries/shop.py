@@ -8,6 +8,7 @@ from django_countries.fields import Country as DjangoCountry
 from bbs import models
 from bbs.api.types.shop import (
     Country,
+    MenuSort,
     Order,
     OrderOrdering,
     OrderStats,
@@ -60,6 +61,10 @@ class ShopQueries:
     @strawberry.field(description="Whether the menu has a heading for each group of products. Set in the Django admin.")
     def menu_grouped(self) -> bool:
         return models.BarSettings.current().menu_grouped
+
+    @strawberry.field(description="The order of the products on the menu. Set in the Django admin.")
+    def menu_sort(self) -> MenuSort:
+        return MenuSort(models.BarSettings.current().menu_sort)
 
     @strawberry.field(description="Whether the menu writes 50,- instead of 50. Set in the Django admin.")
     def menu_price_dash(self) -> bool:

@@ -204,6 +204,12 @@ enum MenuGroup {
   SNUS
 }
 
+"""The order of the products on the menu."""
+enum MenuSort {
+  PRICE
+  NAME
+}
+
 type Mutation {
   createInventoryTransaction(data: InventoryTransactionInput!): CreateInventoryTransactionResponse!
 
@@ -448,6 +454,9 @@ type Query {
   Whether the menu has a heading for each group of products. Set in the Django admin.
   """
   menuGrouped: Boolean!
+
+  """The order of the products on the menu. Set in the Django admin."""
+  menuSort: MenuSort!
 
   """Whether the menu writes 50,- instead of 50. Set in the Django admin."""
   menuPriceDash: Boolean!

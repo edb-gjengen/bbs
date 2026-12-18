@@ -37,6 +37,12 @@ class ProductType(Enum):
     SNUS = models.ProductType.SNUS.value
 
 
+@strawberry.enum(description="The order of the products on the menu.")
+class MenuSort(Enum):
+    PRICE = models.MenuSort.PRICE.value
+    NAME = models.MenuSort.NAME.value
+
+
 @strawberry.enum
 class MenuGroup(Enum):
     OL = models.MenuGroup.OL.value

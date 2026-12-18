@@ -235,7 +235,10 @@ class BarSettingsAdmin(admin.ModelAdmin):
 
     fieldsets = [
         (None, {"fields": ["bong_value", "saldo_max", "vipps_minimum"]}),
-        ("Menu", {"fields": ["menu_title", "menu_flags", "menu_icons", "menu_grouped", "menu_price_dash"]}),
+        (
+            "Menu",
+            {"fields": ["menu_title", "menu_flags", "menu_icons", "menu_grouped", "menu_sort", "menu_price_dash"]},
+        ),
         ("Morning report", {"fields": ["report_webhook", "report_time"]}),
     ]
 

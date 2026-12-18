@@ -116,6 +116,13 @@ class MenuGroup(models.TextChoices):
     SNUS = "snus", "Snus"
 
 
+class MenuSort(models.TextChoices):
+    """The order of the products on the menu, within each group when it's grouped."""
+
+    PRICE = "price", "Price, cheapest first"
+    NAME = "name", "Name, A to Å"
+
+
 def _unit_price_in_stock(in_stock: int, purchases) -> Decimal | int:
     """What a unit in stock cost, from the amount and unit price of each purchase, oldest first. Not accurate."""
     if in_stock <= 0 or not purchases:
@@ -316,6 +323,13 @@ class BarSettings(models.Model):
         verbose_name="group the products on the menu",
         help_text="Beer, cider and so on, with a heading for each. The group is chosen for each product; "
         "those without one come last, under Annet.",
+    )
+    menu_sort = models.CharField(
+        max_length=16,
+        choices=MenuSort,
+        default=MenuSort.PRICE,
+        verbose_name="order of the menu",
+        help_text="Within each group, when the menu is grouped. Products at the same price come in name order.",
     )
     menu_price_dash = models.BooleanField(
         default=False,

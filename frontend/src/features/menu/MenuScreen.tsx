@@ -181,7 +181,9 @@ const Menu = (): React.JSX.Element => {
   // When the network is down, the last menu is better than an error on the wall
   const menu = data ?? previousData;
   const loaded = !!menu;
-  const rows = sortMenu(menu?.allProducts ?? []).map((product) => toRow(product, !!menu?.menuPriceDash));
+  const rows = sortMenu(menu?.allProducts ?? [], menu?.menuSort).map((product) =>
+    toRow(product, !!menu?.menuPriceDash),
+  );
 
   const widthOf = useWidthOf(rows.map((row) => row.name + row.volume + row.alcohol + row.price).join(""));
   const widest = (column: NumberColumn) =>

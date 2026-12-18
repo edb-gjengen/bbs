@@ -12,9 +12,16 @@ export const formatAlcohol = (percent?: string | null) => (percent != null ? `${
 export const formatPrice = (price: string, dash = false) =>
   formatCurrency(Number(price)) + (dash && Number.isInteger(Number(price)) ? ",-" : "");
 
-/** Cheapest first, then by name. */
-export const sortMenu = <P extends { name: string; salePriceExt: string }>(products: P[]): P[] =>
-  [...products].sort((a, b) => Number(a.salePriceExt) - Number(b.salePriceExt) || a.name.localeCompare(b.name, "nb"));
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "nb");
+
+/** Cheapest first, then by name; or, as the bar chooses in the settings, by name alone. */
+export const sortMenu = <P extends { name: string; salePriceExt: string }>(
+  products: P[],
+  by: "PRICE" | "NAME" = "PRICE",
+): P[] =>
+  [...products].sort((a, b) =>
+    by === "NAME" ? byName(a, b) : Number(a.salePriceExt) - Number(b.salePriceExt) || byName(a, b),
+  );
 
 export type Section<P> = { heading?: string; products: P[] };
 

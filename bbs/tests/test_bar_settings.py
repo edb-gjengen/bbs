@@ -39,7 +39,8 @@ def test_admin_goes_straight_to_the_settings(admin_client_logged_in):
 def test_admin_changes_the_bong_value(admin_client_logged_in, gql_client):
     admin_client_logged_in.get(CHANGELIST)
     response = admin_client_logged_in.post(
-        CHANGE, {"report_time": "08:00", "saldo_max": "5000", "vipps_minimum": "200", "bong_value": "60"}
+        CHANGE,
+        {"report_time": "08:00", "menu_sort": "price", "saldo_max": "5000", "vipps_minimum": "200", "bong_value": "60"},
     )
     assert response.status_code == 302
     assert BarSettings.current().bong_value == 60
@@ -54,6 +55,7 @@ def test_admin_chooses_how_the_menu_writes_prices(admin_client_logged_in, gql_cl
         CHANGE,
         {
             "report_time": "08:00",
+            "menu_sort": "price",
             "saldo_max": "5000",
             "vipps_minimum": "200",
             "bong_value": "50",
@@ -72,16 +74,36 @@ def test_admin_chooses_what_is_on_the_menu(admin_client_logged_in, gql_client):
     # A box that isn't ticked isn't sent
     admin_client_logged_in.post(
         CHANGE,
-        {"report_time": "08:00", "saldo_max": "5000", "vipps_minimum": "200", "bong_value": "50", "menu_grouped": "on"},
+        {
+            "report_time": "08:00",
+            "menu_sort": "price",
+            "saldo_max": "5000",
+            "vipps_minimum": "200",
+            "bong_value": "50",
+            "menu_grouped": "on",
+        },
     )
     assert gql_client.query(query).data == {name: not value for name, value in shown.items()}
+
+
+@pytest.mark.django_db
+def test_admin_chooses_the_order_of_the_menu(admin_client_logged_in, gql_client):
+    assert gql_client.query("{ menuSort }").data == {"menuSort": "PRICE"}
+    admin_client_logged_in.get(CHANGELIST)
+    response = admin_client_logged_in.post(
+        CHANGE,
+        {"report_time": "08:00", "menu_sort": "name", "saldo_max": "5000", "vipps_minimum": "200", "bong_value": "50"},
+    )
+    assert response.status_code == 302
+    assert gql_client.query("{ menuSort }").data == {"menuSort": "NAME"}
 
 
 @pytest.mark.django_db
 def test_admin_refuses_a_bong_worth_nothing(admin_client_logged_in):
     admin_client_logged_in.get(CHANGELIST)
     response = admin_client_logged_in.post(
-        CHANGE, {"report_time": "08:00", "saldo_max": "5000", "vipps_minimum": "200", "bong_value": "0"}
+        CHANGE,
+        {"report_time": "08:00", "menu_sort": "price", "saldo_max": "5000", "vipps_minimum": "200", "bong_value": "0"},
     )
     assert response.status_code == 200  # the form again, with the error
     assert BarSettings.current().bong_value == 50
@@ -112,7 +134,8 @@ def test_admin_changes_the_vipps_minimum(admin_client_logged_in, gql_client):
     assert gql_client.query("{ vippsMinimum }").data == {"vippsMinimum": 200}
     admin_client_logged_in.get(CHANGELIST)
     admin_client_logged_in.post(
-        CHANGE, {"report_time": "08:00", "bong_value": "50", "saldo_max": "5000", "vipps_minimum": "150"}
+        CHANGE,
+        {"report_time": "08:00", "menu_sort": "price", "bong_value": "50", "saldo_max": "5000", "vipps_minimum": "150"},
     )
     assert gql_client.query("{ vippsMinimum }").data == {"vippsMinimum": 150}
 
@@ -122,6 +145,7 @@ def test_admin_changes_the_maximum_balance(admin_client_logged_in, gql_client):
     assert gql_client.query("{ saldoMax }").data == {"saldoMax": 5000}
     admin_client_logged_in.get(CHANGELIST)
     admin_client_logged_in.post(
-        CHANGE, {"report_time": "08:00", "bong_value": "50", "saldo_max": "3000", "vipps_minimum": "200"}
+        CHANGE,
+        {"report_time": "08:00", "menu_sort": "price", "bong_value": "50", "saldo_max": "3000", "vipps_minimum": "200"},
     )
     assert gql_client.query("{ saldoMax }").data == {"saldoMax": 3000}
