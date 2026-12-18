@@ -61,7 +61,12 @@
 .packSizes {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.packSizes .unit {
+  margin-right: 0.5rem;
 }
 
 .packSizes input {

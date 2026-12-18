@@ -194,7 +194,8 @@ const InventoryAdd = () => {
         {last && <LastPrice last={last} packSize={Number(packSize)} />}
         {productId && !last && !lastLoading && <p className={styles.lastPrice}>Ingen tidligere pris på denne varen.</p>}
         <div className={styles.field}>
-          <label htmlFor="pack-size">Enheter per pakke</label>
+          {/* "Pakning: 1 stk" when they're bought one by one, as a shop writes it */}
+          <label htmlFor="pack-size">Pakning</label>
           <div className={styles.packSizes}>
             <input
               id="pack-size"
@@ -206,6 +207,7 @@ const InventoryAdd = () => {
               onBeforeInput={wholeNumbersOnly}
               onChange={(event) => setChosenPackSize(event.target.value)}
             />
+            <span className={styles.unit}>stk</span>
             {COMMON_PACK_SIZES.map((size) => (
               <button
                 key={size}
