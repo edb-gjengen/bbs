@@ -13,6 +13,7 @@ import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan } from "../../scanner/normalize";
 import { BarcodesPageDocument, SetProductBarcodeDocument } from "../../types";
 import type { BarcodesPageQuery } from "../../types";
+import { nameWithSize } from "../inventory/productSize";
 import styles from "./Barcodes.module.css";
 
 const sortColumns: SortColumns<BarcodesPageQuery["allProducts"][number]> = {
@@ -147,7 +148,7 @@ const Barcodes = (): React.JSX.Element => {
             <option value="">Velg vare</option>
             {products.map((product) => (
               <option key={product.id} value={product.id} disabled={product.id === owner?.id}>
-                {product.name}
+                {nameWithSize(product)}
                 {product.barcode ? ` (har ${product.barcode})` : ""}
                 {product.active ? "" : " – inaktiv"}
               </option>

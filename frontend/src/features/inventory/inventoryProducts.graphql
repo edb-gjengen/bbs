@@ -2,6 +2,8 @@ query inventoryProducts {
   allProducts {
     id
     name
+    volumeLiter
+    productType
     active
     inventoryAmount
     alwaysInStock

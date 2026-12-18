@@ -16,6 +16,7 @@ import { formatDate } from "../../utils/time";
 import { isoDate } from "../stats/period";
 import { fullName } from "../users/directory";
 import styles from "./Inventory.module.css";
+import { nameWithSize } from "./productSize";
 import { COMMON_PACK_SIZES, comparePrice, perPack, purchaseFromPacks, unitPriceForApi } from "./purchase";
 
 const kr = (value: number) => `${formatCurrency(value)} kr`;
@@ -222,7 +223,7 @@ const InventoryAdd = () => {
               <option value="">{canScan ? "Velg eller skann vare" : "Velg vare"}</option>
               {products.map((product) => (
                 <option key={product.id} value={product.id}>
-                  {product.name} ({product.alwaysInStock ? "alltid" : product.inventoryAmount} på lager
+                  {nameWithSize(product)} ({product.alwaysInStock ? "alltid" : product.inventoryAmount} på lager
                   {product.active ? "" : ", inaktiv"})
                 </option>
               ))}

@@ -2,6 +2,8 @@ query barcodesPage {
   allProducts {
     id
     name
+    volumeLiter
+    productType
     barcode
     active
   }
