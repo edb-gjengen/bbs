@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import clsx from "clsx";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { DecimalInput } from "../../components/DecimalInput";
 import { GQLError } from "../../components/GQLError";
 import { useToast } from "../../hooks/useToast";
+import { useScan, useScanner } from "../../scanner/ScannerContext";
+import { normalizeScan, withoutScan } from "../../scanner/normalize";
 import { CreateInventoryTransactionDocument, InventoryProductsDocument, LastPurchaseDocument } from "../../types";
 import type { LastPurchaseQuery } from "../../types";
 import { formatCurrency } from "../../utils/currency";
@@ -57,6 +59,14 @@ const InventoryAdd = () => {
   const [boughtById, setBoughtById] = useState("");
   /** Null until it's chosen: then it's today, also if the page has been open since yesterday. */
   const [chosenDate, setChosenDate] = useState<string | null>(null);
+  /** A scanned barcode that no product has, to offer creating one with it. */
+  const [unknownBarcode, setUnknownBarcode] = useState("");
+  const amountInput = useRef<HTMLInputElement>(null);
+  const dateInput = useRef<HTMLInputElement>(null);
+  /** The date before the field had focus: a reader typing into it changes the date, and can't be taken out again. */
+  const dateBeforeFocus = useRef<string | null>(null);
+  const { config: scannerConfig } = useScanner();
+  const canScan = scannerConfig.devices.barcode.driver !== "off";
   const today = isoDate(new Date());
   const products = data?.allProducts || [];
   const people = [...(data?.allUsers ?? [])].sort((a, b) => fullName(a).localeCompare(fullName(b), "nb"));
@@ -77,7 +87,32 @@ const InventoryAdd = () => {
   const chooseProduct = (id: string) => {
     setProductId(id);
     setChosenPackSize(null);
+    setUnknownBarcode("");
   };
+
+  /** A barcode picks the product, as on the register. */
+  useScan(({ code, role }) => {
+    // If a field had focus, the reader typed the code into it too
+    setAmount((value) => withoutScan(value, code));
+    setPackPrice((value) => withoutScan(value, code));
+    setComment((value) => withoutScan(value, code));
+    setChosenPackSize((value) => (value === null ? null : withoutScan(value, code)));
+    if (document.activeElement === dateInput.current) setChosenDate(dateBeforeFocus.current);
+    if (role === "nfc") {
+      showToast("Det var et kort. Skann varen med strekkodeleseren.", "danger");
+      return;
+    }
+    const barcode = normalizeScan(code);
+    const product = barcode ? products.find((each) => each.barcode === barcode) : undefined;
+    if (!product) {
+      setUnknownBarcode(barcode);
+      showToast(`Fant ingen vare med strekkoden ${code}.`, "danger");
+      return;
+    }
+    chooseProduct(product.id);
+    // What comes next: how many
+    amountInput.current?.focus();
+  });
 
   /** Some browsers leave out a comma without saying so, which makes "1,5" into 15. */
   const wholeNumbersOnly = (event: React.InputEvent<HTMLInputElement>) => {
@@ -131,7 +166,7 @@ const InventoryAdd = () => {
         <label>
           Vare
           <select required value={productId} onChange={(event) => chooseProduct(event.target.value)}>
-            <option value="">Velg vare</option>
+            <option value="">{canScan ? "Velg eller skann vare" : "Velg vare"}</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.name} ({product.inventoryAmount} på lager{product.active ? "" : ", inaktiv"})
@@ -139,10 +174,18 @@ const InventoryAdd = () => {
             ))}
           </select>
         </label>
-        {!productId && (
-          <p>
-            Finnes ikke varen ennå? <Link to="/inventory/new">Opprett den</Link>.
+        {unknownBarcode ? (
+          <p role="alert">
+            Ingen vare har strekkoden {unknownBarcode}.{" "}
+            <Link to={`/inventory/new?barcode=${encodeURIComponent(unknownBarcode)}`}>Opprett den</Link>, eller koble
+            strekkoden til en vare under <Link to="/barcodes">Strekkoder</Link>.
           </p>
+        ) : (
+          !productId && (
+            <p>
+              Finnes ikke varen ennå? <Link to="/inventory/new">Opprett den</Link>.
+            </p>
+          )
         )}
         {last && <LastPrice last={last} packSize={Number(packSize)} />}
         {productId && !last && !lastLoading && <p className={styles.lastPrice}>Ingen tidligere pris på denne varen.</p>}
@@ -175,6 +218,7 @@ const InventoryAdd = () => {
         <label>
           {inPacks ? "Antall pakker" : "Antall"}
           <input
+            ref={amountInput}
             required
             type="number"
             step="1"
@@ -231,10 +275,12 @@ const InventoryAdd = () => {
         <label>
           Kjøpsdato
           <input
+            ref={dateInput}
             required
             type="date"
             max={today}
             value={chosenDate ?? today}
+            onFocus={() => (dateBeforeFocus.current = chosenDate)}
             onChange={(event) => setChosenDate(event.target.value)}
           />
         </label>

@@ -7,7 +7,7 @@ import { GQLError } from "../../components/GQLError";
 import form from "../../components/ScanForm.module.css";
 import { useToast } from "../../hooks/useToast";
 import { useScan } from "../../scanner/ScannerContext";
-import { normalizeScan } from "../../scanner/normalize";
+import { normalizeScan, withoutScan } from "../../scanner/normalize";
 import { CreateProductDocument, NewProductPageDocument } from "../../types";
 import type { MenuGroup, ProductType } from "../../types";
 import { decimalForApi } from "../../utils/decimal";
@@ -52,10 +52,7 @@ const ProductAdd = (): React.JSX.Element => {
     // If a field had focus, the reader typed the code into it too
     setProduct((current) => {
       const untyped = Object.fromEntries(
-        Object.entries(current).map(([name, value]) => [
-          name,
-          value.endsWith(code) ? value.slice(0, -code.length) : value,
-        ]),
+        Object.entries(current).map(([name, value]) => [name, withoutScan(value, code)]),
       ) as typeof EMPTY;
       return { ...untyped, barcode: role === "nfc" ? untyped.barcode : normalizeScan(code) };
     });

@@ -4,6 +4,7 @@ query inventoryProducts {
     name
     active
     inventoryAmount
+    barcode
   }
   allUsers {
     id

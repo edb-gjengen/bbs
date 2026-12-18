@@ -5,7 +5,7 @@ import { isSerialPortPicked } from "./config.ts";
 import { WedgeBuffer } from "./drivers/keyboardWedge.ts";
 import { BEEP, FIND_CARD, buildFrame, parseResponse, uidFromFindCard } from "./drivers/wcopyProtocol.ts";
 import { LineSplitter, describePort } from "./drivers/webSerial.ts";
-import { normalizeScan } from "./normalize.ts";
+import { normalizeScan, withoutScan } from "./normalize.ts";
 import { routeKeyboardScan } from "./routing.ts";
 
 const type = (buffer: WedgeBuffer, keys: string[], start: number, interval: number) =>
@@ -170,5 +170,18 @@ describe("describePort", () => {
   it("names USB and built-in ports", () => {
     assert.equal(describePort({ usbVendorId: 0x0d3a, usbProductId: 0x0b01 }), "USB 0d3a:0b01");
     assert.equal(describePort({}), "Innebygd serieport");
+  });
+});
+
+describe("withoutScan", () => {
+  it("takes the code off the end of what was typed", () => {
+    assert.equal(withoutScan("127044610873585", "7044610873585"), "12");
+    assert.equal(withoutScan("7044610873585", "7044610873585"), "");
+  });
+
+  it("leaves a field the code wasn't typed into alone", () => {
+    assert.equal(withoutScan("12", "7044610873585"), "12");
+    assert.equal(withoutScan("", "7044610873585"), "");
+    assert.equal(withoutScan("12", ""), "12");
   });
 });
