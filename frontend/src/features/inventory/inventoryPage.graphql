@@ -8,6 +8,7 @@ query inventoryPage($limit: Int = 20, $offset: Int = 0) {
     }
     active
     inventoryAmount
+    alwaysInStock
     updated
     wholesaleUnitPrice
     wholesaleValue

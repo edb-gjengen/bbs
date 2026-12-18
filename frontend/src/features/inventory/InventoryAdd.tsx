@@ -177,8 +177,24 @@ const InventoryAdd = () => {
         </>
       );
     }
-    if (last) return <LastPrice last={last} packSize={Number(packSize)} />;
-    if (productId) return lastLoading ? null : "Ingen tidligere pris på denne varen.";
+    // Still registered, so that what was spent on it is in the report
+    const uncounted = products.find((product) => product.id === productId)?.alwaysInStock && (
+      <span>Varen er alltid på lager, så beholdningen endres ikke. Innkjøpet kommer med i rapporten.</span>
+    );
+    if (last)
+      return (
+        <>
+          <LastPrice last={last} packSize={Number(packSize)} />
+          {uncounted}
+        </>
+      );
+    if (productId)
+      return (
+        <>
+          {lastLoading ? null : "Ingen tidligere pris på denne varen."}
+          {uncounted}
+        </>
+      );
     return (
       <span>
         Finnes ikke varen ennå? <Link to="/inventory/new">Opprett den</Link>.
@@ -206,7 +222,8 @@ const InventoryAdd = () => {
               <option value="">{canScan ? "Velg eller skann vare" : "Velg vare"}</option>
               {products.map((product) => (
                 <option key={product.id} value={product.id}>
-                  {product.name} ({product.inventoryAmount} på lager{product.active ? "" : ", inaktiv"})
+                  {product.name} ({product.alwaysInStock ? "alltid" : product.inventoryAmount} på lager
+                  {product.active ? "" : ", inaktiv"})
                 </option>
               ))}
             </select>

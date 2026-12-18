@@ -193,6 +193,11 @@ class Product(models.Model):
     customer_support = models.CharField(max_length=32, blank=True)
     # FIXME: rename to inventory_quantity
     inventory_amount = models.IntegerField(default=0, verbose_name="in stock")
+    always_in_stock = models.BooleanField(
+        default=False,
+        help_text="For what is poured, like shots, whose stock can't be counted. Sales and purchases don't change "
+        "its stock, it never sells out and stays on the menu. Ticking it also puts it for sale.",
+    )
     active = models.BooleanField(default=True, verbose_name="for sale")
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True, verbose_name="last updated")
@@ -206,10 +211,18 @@ class Product(models.Model):
 
     @property
     def wholesale_value(self):
+        if self.always_in_stock:
+            return 0
         return self.wholesale_unit_price * self.inventory_amount
 
     def adjust_inventory(self, amount):
-        """Change the stock by amount, deactivating the product when it sells out and reactivating it on restock."""
+        """
+        Change the stock by amount, deactivating the product when it sells out and reactivating it on restock.
+
+        What is always in stock isn't counted, so it's left as it is.
+        """
+        if self.always_in_stock:
+            return
         self.inventory_amount += amount
         if self.inventory_amount <= 0:
             self.active = False

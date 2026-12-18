@@ -76,14 +76,21 @@ class Product:
     alcohol_percent: auto
     active: auto
     inventory_amount: auto
+    always_in_stock: bool = strawberry_django.field(
+        description="For what is poured, like shots: its stock isn't counted, and it never sells out."
+    )
     updated: auto
 
     @strawberry_django.field(only=["inventory_amount"])
     def wholesale_unit_price(self, root: models.Product, info: Info) -> Decimal:
         return _wholesale_unit_price(root, info)
 
-    @strawberry_django.field(only=["inventory_amount"])
+    @strawberry_django.field(
+        only=["inventory_amount", "always_in_stock"], description="Nothing for what is always in stock."
+    )
     def wholesale_value(self, root: models.Product, info: Info) -> Decimal:
+        if root.always_in_stock:
+            return Decimal(0)
         return _wholesale_unit_price(root, info) * root.inventory_amount
 
     # FIXME: stricter types

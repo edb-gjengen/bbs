@@ -211,7 +211,7 @@ type Mutation {
   setProductBarcode(productId: ID!, barcode: String!, replace: Boolean! = false): SetProductBarcodeResponse!
 
   """
-  Create a product. It isn't for sale until there is some in stock, which an inventory transaction sees to.
+  Create a product. It isn't for sale until there is some in stock, which an inventory transaction sees to, unless it is always in stock.
   """
   createProduct(data: ProductInput!): CreateProductResponse!
   createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null, vippsRecipientId: ID = null): CreateOrderResponse!
@@ -316,8 +316,15 @@ type Product {
   alcoholPercent: Decimal
   active: Boolean!
   inventoryAmount: Int!
+
+  """
+  For what is poured, like shots: its stock isn't counted, and it never sells out.
+  """
+  alwaysInStock: Boolean!
   updated: DateTime!
   wholesaleUnitPrice: Decimal!
+
+  """Nothing for what is always in stock."""
   wholesaleValue: Decimal!
 
   """
@@ -359,6 +366,11 @@ input ProductInput {
 
   """A JPEG, PNG or WebP file, in base64."""
   image: String! = ""
+
+  """
+  For what is poured, like shots. It is for sale at once, and never sells out.
+  """
+  alwaysInStock: Boolean! = false
 }
 
 type ProductOrderStat {

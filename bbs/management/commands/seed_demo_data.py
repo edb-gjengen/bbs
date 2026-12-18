@@ -248,6 +248,8 @@ class Command(BaseCommand):
                     "sale_price_int": sale_price_int,
                     "sale_price_ext": Decimal(sale_price_ext),
                     "inventory_amount": DEMO_STOCK,
+                    # Poured, so how much is left can't be counted
+                    "always_in_stock": product_type == "shot",
                 },
             )
             products[name] = product

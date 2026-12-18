@@ -366,6 +366,23 @@ def test_create_order_deactivates_sold_out_product(user, product, gql_client):
     assert not product.active
 
 
+def test_what_is_always_in_stock_can_be_sold_without_stock(user, product, gql_client):
+    product.inventory_amount = 0
+    product.always_in_stock = True
+    product.save()
+    user.profile.balance = 100
+    user.profile.save()
+
+    res = gql_client.query(
+        CREATE_ORDER,
+        {"customerId": str(user.id), "isExternal": False, "orderLines": [{"productId": product.id, "amount": 2}]},
+    )
+    assert not res.errors, res.errors
+    assert res.data["createOrder"]["order"], res.data
+    product.refresh_from_db()
+    assert (product.inventory_amount, product.active) == (0, True)
+
+
 def test_create_order_exact_balance(user, product, gql_client):
     user.profile.balance = 35
     user.profile.save()

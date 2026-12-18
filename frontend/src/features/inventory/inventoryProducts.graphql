@@ -4,6 +4,7 @@ query inventoryProducts {
     name
     active
     inventoryAmount
+    alwaysInStock
     barcode
   }
   allUsers {

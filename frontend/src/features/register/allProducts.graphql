@@ -13,5 +13,6 @@ query allProducts {
     salePriceInt
     active
     inventoryAmount
+    alwaysInStock
   }
 }

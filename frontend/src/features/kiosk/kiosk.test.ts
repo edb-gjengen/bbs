@@ -234,4 +234,9 @@ describe("what there isn't enough of in stock", () => {
       ],
     );
   });
+
+  it("is never what is always in stock", () => {
+    const shots = [{ id: "4", name: "Shot", inventoryAmount: 0, alwaysInStock: true }];
+    assert.deepEqual(beyondStock(shots, [{ productId: "4", amount: 5 }]), []);
+  });
 });

@@ -179,6 +179,28 @@ def test_the_stock_can_still_be_corrected_in_the_admin(admin_client):
     assert (borg.inventory_amount, borg.active) == (9, False)
 
 
+def test_ticking_always_in_stock_puts_it_for_sale(admin_client):
+    # Sold out on paper
+    shot = Product.objects.create(name="Shot", sale_price_int=20, sale_price_ext=25, inventory_amount=0, active=False)
+    url = f"/admin/bbs/product/{shot.id}/change/"
+    form = open_form(admin_client, url)
+
+    assert admin_client.post(url, {**form, "always_in_stock": "on"}).status_code == 302
+    shot.refresh_from_db()
+    assert (shot.always_in_stock, shot.active) == (True, True)
+
+
+def test_always_in_stock_can_be_ticked_while_taking_it_out_of_sale(admin_client):
+    shot = Product.objects.create(name="Shot", sale_price_int=20, sale_price_ext=25, inventory_amount=0, active=True)
+    url = f"/admin/bbs/product/{shot.id}/change/"
+    form = open_form(admin_client, url)
+    form.pop("active")
+
+    assert admin_client.post(url, {**form, "always_in_stock": "on"}).status_code == 302
+    shot.refresh_from_db()
+    assert (shot.always_in_stock, shot.active) == (True, False)
+
+
 def test_saving_a_profile_keeps_what_was_spent_meanwhile(admin_client, user):
     url = f"/admin/bbs/userprofile/{user.profile.pk}/change/"
     form = open_form(admin_client, url)

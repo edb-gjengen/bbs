@@ -137,7 +137,9 @@ def morning_report(end: datetime | None = None) -> Report | None:
     )
     products = Product.objects.in_bulk(sold)
     top = sorted(sold.items(), key=lambda item: (-item[1], products[item[0]].name))[:TOP_PRODUCTS]
-    sold_out = sorted(product.name for product in products.values() if product.inventory_amount <= 0)
+    sold_out = sorted(
+        product.name for product in products.values() if product.inventory_amount <= 0 and not product.always_in_stock
+    )
     deposits = Transaction.objects.filter(created__gte=start, created__lt=end).aggregate(
         count=Count("pk"), total=Sum("amount")
     )

@@ -16,15 +16,15 @@ export const orderTotal = (products: PricedProduct[], order: OrderLineInput[], e
     }, 0),
   );
 
-/** What the order has more of than there is registered in stock, with how many are left. */
+/** What the order has more of than there is registered in stock, with how many are left. What is always in stock never is. */
 export const beyondStock = (
-  products: { id: string; name: string; inventoryAmount: number }[],
+  products: { id: string; name: string; inventoryAmount: number; alwaysInStock?: boolean }[],
   order: OrderLineInput[],
 ): { name: string; left: number }[] =>
   order.flatMap(({ productId, amount }) => {
     const product = products.find((product) => product.id === productId);
     // Below zero when more has been sold than was registered
-    return product && amount > product.inventoryAmount
+    return product && !product.alwaysInStock && amount > product.inventoryAmount
       ? [{ name: product.name, left: Math.max(0, product.inventoryAmount) }]
       : [];
   });

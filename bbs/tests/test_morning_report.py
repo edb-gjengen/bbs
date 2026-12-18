@@ -117,6 +117,13 @@ def test_report_of_the_night(product, user):
 
 
 @pytest.mark.django_db
+def test_what_is_always_in_stock_is_never_empty(product):
+    Product.objects.filter(pk=product.pk).update(inventory_amount=0, always_in_stock=True)
+    _order(product, 2, at=MORNING - timedelta(hours=3))
+    assert "Tomt" not in {field["name"] for field in morning_report(MORNING).embed["fields"]}
+
+
+@pytest.mark.django_db
 def test_the_logo_is_uploaded_with_the_report(product, sent):
     BarSettings(report_webhook=WEBHOOK).save()
     _order(product, 1, at=timezone.now() - timedelta(hours=2))

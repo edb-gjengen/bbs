@@ -44,6 +44,8 @@ const ProductAdd = (): React.JSX.Element => {
     },
   });
   const [product, setProduct] = useState({ ...EMPTY, barcode: normalizeScan(params.get("barcode") ?? "") });
+  /** Poured, like shots, so its stock isn't counted. */
+  const [alwaysInStock, setAlwaysInStock] = useState(false);
   /** A data URL. */
   const [image, setImage] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -105,6 +107,7 @@ const ProductAdd = (): React.JSX.Element => {
             alcoholPercent: product.alcoholPercent.trim() ? decimalForApi(product.alcoholPercent, 1) : null,
             country: product.country,
             barcode,
+            alwaysInStock,
             // Without "data:image/webp;base64,"
             image: image.slice(image.indexOf(",") + 1),
           },
@@ -117,7 +120,10 @@ const ProductAdd = (): React.JSX.Element => {
       return;
     }
     if (response?.__typename === "FormErrors") showToast(response.message, "danger");
-    if (response?.__typename === "CreateProductSuccess") {
+    if (response?.__typename === "CreateProductSuccess" && alwaysInStock) {
+      showToast(`${response.product.name} er opprettet, og er i salg.`);
+      navigate("/inventory");
+    } else if (response?.__typename === "CreateProductSuccess") {
       showToast(`${response.product.name} er opprettet. Registrer hvor mange dere har kjøpt.`);
       navigate(`/inventory/add?product=${response.product.id}`);
     }
@@ -215,6 +221,21 @@ const ProductAdd = (): React.JSX.Element => {
           Alkohol i prosent (valgfritt)
           <DecimalInput {...input("alcoholPercent")} decimals={1} max={100} placeholder="F.eks. 4,7" />
         </label>
+        <div className={form.wide}>
+          <label className={styles.checkbox}>
+            <input
+              type="checkbox"
+              checked={alwaysInStock}
+              onChange={(event) => setAlwaysInStock(event.target.checked)}
+              aria-describedby="always-in-stock-help"
+            />
+            Alltid på lager
+          </label>
+          <div id="always-in-stock-help" className={form.status}>
+            For det som skjenkes, som shots, der beholdningen ikke kan telles. Varen kommer i salg med en gang, og blir
+            aldri utsolgt.
+          </div>
+        </div>
         <div className={form.wide}>
           <span id="picture-label">Bilde (valgfritt)</span>
           <div className={styles.picture}>

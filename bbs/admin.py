@@ -61,12 +61,20 @@ class ProductAdmin(KeepsSalesAdmin):
         "country",
         "active",
         "inventory_amount",
+        "always_in_stock",
         "barcode",
     ]
     # Filled in for many products at a time, right in the list
     list_editable = ["product_type", "menu_group", "volume_liter"]
-    list_filter = ["active", "product_type", "menu_group", "country"]
+    list_filter = ["active", "always_in_stock", "product_type", "menu_group", "country"]
     search_fields = ["name", "barcode"]
+
+    def save_model(self, request, obj, form, change):
+        # Most likely sold out on paper, and should be on the menu again. Unless "For sale" was changed as well.
+        if "always_in_stock" in form.changed_data and obj.always_in_stock and "active" not in form.changed_data:
+            obj.active = True
+            form.changed_data.append("active")
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Card)

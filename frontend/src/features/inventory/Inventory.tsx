@@ -20,7 +20,7 @@ const PAGE_SIZE = 20;
 const sortColumns: SortColumns<InventoryPageQuery["allProducts"][number]> = {
   name: (product) => product.name,
   country: (product) => product.country?.name,
-  amount: (product) => product.inventoryAmount,
+  amount: (product) => (product.alwaysInStock ? Infinity : product.inventoryAmount),
   price: (product) => Number(product.wholesaleUnitPrice),
   value: (product) => Number(product.wholesaleValue),
   active: (product) => product.active,
@@ -47,9 +47,13 @@ const Inventory = () => {
 
   const products = [...(data?.allProducts || [])].sort(
     (a, b) =>
-      Number(b.active) - Number(a.active) || a.inventoryAmount - b.inventoryAmount || a.name.localeCompare(b.name),
+      Number(b.active) - Number(a.active) ||
+      Number(a.alwaysInStock) - Number(b.alwaysInStock) ||
+      a.inventoryAmount - b.inventoryAmount ||
+      a.name.localeCompare(b.name),
   );
-  const activeProducts = products.filter((product) => product.active);
+  // What is always in stock isn't counted
+  const activeProducts = products.filter((product) => product.active && !product.alwaysInStock);
   const transactions = data?.inventoryTransactionList || [];
 
   return (
@@ -117,7 +121,7 @@ const Inventory = () => {
                   <td className="phone-hidden">
                     {product.country && `${product.country.flag} ${product.country.name}`}
                   </td>
-                  <td className="number">{product.inventoryAmount}</td>
+                  <td className="number">{product.alwaysInStock ? "Alltid" : product.inventoryAmount}</td>
                   <td className="number phone-hidden">{formatCurrency(Number(product.wholesaleUnitPrice))} kr</td>
                   <td className="number">
                     {formatCurrency(Number(product.wholesaleValue))} kr

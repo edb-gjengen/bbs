@@ -46,6 +46,14 @@ Orders, deposits and inventory transactions are corrected in the Django admin, w
 - Orders and deposits can't be changed, so delete the wrong one and make it again. An inventory transaction's price and comment can be changed, but not its product or quantity.
 - People and products with a history can't be deleted, since the reports need it. Take a product out of sale by turning off **For sale**.
 
+## Always in stock
+
+What is poured, like shots, can't be counted: one bottle gives a different number of shots each time, and a shot isn't sold as the bottle it came from. Tick **Always in stock** on such a product, on the **Ny vare** page or in the Django admin (Products). Then:
+
+- It is for sale and on the menu until **For sale** is turned off by hand. Selling it never makes it sold out, and ticking the box puts a product that was sold out on paper for sale again.
+- Sales and purchases don't change its stock, and the kasse and Kjøp drikke never warn that there isn't enough of it.
+- Purchases of it can still be registered, so that what was spent is in the report. Varebeholdning shows its stock as "Alltid", and leaves it out of the totals; the morning report never lists it as empty.
+
 ## Testing
 
 ```bash
@@ -64,7 +72,7 @@ Nobody can be added with the same name as someone who is already there, in any o
 
 BBS works with a barcode reader and an NFC/RFID card reader, and fully without them. In the register, a scanned barcode adds the product to the order and a scanned card selects the person buying. "Ekstern" and clicking a name still work as before. On the deposit page a card selects the person.
 
-- **New products** are made on the **Ny vare** page (`/inventory/new`, from Varebeholdning). They go on sale once some are registered as bought. Everything about them can be changed in the Django admin.
+- **New products** are made on the **Ny vare** page (`/inventory/new`, from Varebeholdning). They go on sale once some are registered as bought, or at once if they are [always in stock](#always-in-stock). Everything about them can be changed in the Django admin.
 - **Products** get their barcode on the **Strekkoder** page (`/barcodes`). Scan the product, then link it to a product or create a new one with the barcode filled in. The barcode can also be typed into the Django admin (Products → Barcode); scanning into that field only works with a reader in keyboard mode.
 - **Cards** are linked to people on the **Kort** page (`/cards`). Scan the card, pick the person, save. A new person can get their card right away, in the form for creating them. A person can have several cards. Cards can also be managed in the Django admin.
 - **Which readers are connected, and how**, is set per machine on **Skanneroppsett** (`/scanners`, in the Admin menu). It's stored in the browser's localStorage. That page also shows each scan as it arrives, for testing.

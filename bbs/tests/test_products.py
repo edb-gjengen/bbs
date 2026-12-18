@@ -63,6 +63,12 @@ def test_create_product(create, media_root):
     assert (media_root / "products" / "ngne-ipa.webp").exists()
 
 
+def test_what_is_always_in_stock_is_for_sale_at_once(create):
+    assert create(alwaysInStock=True)["product"]["active"]
+    product = Product.objects.get()
+    assert (product.always_in_stock, product.active) == (True, True)
+
+
 def test_only_the_name_and_prices_are_needed(create):
     assert create()["product"] == {
         "id": str(Product.objects.get().pk),

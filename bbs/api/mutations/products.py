@@ -37,6 +37,9 @@ class ProductInput:
     country: str = strawberry.field(default="", description="ISO 3166-1 code, or empty if it isn't known.")
     barcode: str = ""
     image: str = strawberry.field(default="", description="A JPEG, PNG or WebP file, in base64.")
+    always_in_stock: bool = strawberry.field(
+        default=False, description="For what is poured, like shots. It is for sale at once, and never sells out."
+    )
 
 
 @strawberry.type
@@ -107,7 +110,7 @@ def _image_file(image: str, name: str) -> ContentFile:
 
 @strawberry.mutation(
     description="Create a product. It isn't for sale until there is some in stock, "
-    "which an inventory transaction sees to."
+    "which an inventory transaction sees to, unless it is always in stock."
 )
 @transaction.atomic
 def create_product(data: ProductInput) -> CreateProductResponse:
@@ -136,7 +139,8 @@ def create_product(data: ProductInput) -> CreateProductResponse:
         country=data.country,
         barcode=barcode,
         image=image,
-        active=False,
+        always_in_stock=data.always_in_stock,
+        active=data.always_in_stock,
     )
     return CreateProductSuccess(product=product)
 

@@ -344,5 +344,25 @@ def test_adjust_inventory(start, amount, active_before, expected_amount, expecte
     assert product.active is expected_active
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("amount", [-1, -50, 24])
+def test_what_is_always_in_stock_is_not_counted(amount):
+    shot = Product.objects.create(
+        name="Shot", sale_price_int=20, sale_price_ext=25, inventory_amount=0, always_in_stock=True
+    )
+    shot.adjust_inventory(amount)
+    shot.refresh_from_db()
+    assert (shot.inventory_amount, shot.active) == (0, True)
+
+
+@pytest.mark.django_db
+def test_what_is_always_in_stock_has_no_value_in_stock(user):
+    shot = Product.objects.create(
+        name="Shot", sale_price_int=20, sale_price_ext=25, inventory_amount=10, always_in_stock=True
+    )
+    InventoryTransaction.objects.create(user=user, product=shot, amount=10, unit_price=8)
+    assert shot.wholesale_value == 0
+
+
 def test_product_without_volume_or_alcohol_is_valid(db):  # noqa: ARG001
     Product(name="Popcorn", sale_price_int=20, sale_price_ext=25, product_type="snacks").full_clean()
