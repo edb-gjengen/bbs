@@ -19,43 +19,11 @@
   margin-top: 2rem;
 }
 
-.form {
-  display: grid;
-  max-width: 36rem;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* As wide as the form, not as the longest product name in the list */
-.form label {
-  display: grid;
-  gap: 0.35rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.form textarea,
-.form select {
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: rgb(35, 15, 41);
-  color: var(--text);
-  font: inherit;
-}
-
-/* Or the calendar icon is black */
-.form input[type="date"] {
-  color-scheme: dark;
-}
-
-.form textarea {
-  min-height: 6rem;
-}
-
-/* Inputs with more than a label and a field */
+/* Registering stock, on the shared form of components/ScanForm.module.css. Its fields, and what it doesn't have */
 .field {
   display: grid;
-  gap: 0.35rem;
+  align-content: start;
+  gap: 0.5rem;
 }
 
 .packSizes {
@@ -65,12 +33,17 @@
   gap: 0.5rem;
 }
 
+.packSizes .packSize {
+  width: 6rem;
+}
+
 .packSizes .unit {
   margin-right: 0.5rem;
 }
 
-.packSizes input {
-  width: 6rem;
+/* As tall as the field beside them */
+.packSizes button {
+  min-height: 3rem;
 }
 
 .packSizes .chosen {
@@ -78,17 +51,28 @@
   color: var(--text);
 }
 
-.form p {
-  margin: 0;
+/* Or the calendar icon is black */
+.date {
+  color-scheme: dark;
 }
 
-.lastPrice {
-  color: rgba(255, 255, 255, 0.8);
+.comment {
+  width: 100%;
+  min-height: 6rem;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgb(35, 15, 41);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
 }
 
 /* What will be registered, to check against the receipt */
 .check {
   display: grid;
+  margin: 0;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -98,6 +82,10 @@
 
 .check.suspicious {
   border: 2px solid var(--sun-end);
+}
+
+.check p {
+  margin: 0;
 }
 
 .suspicious p:last-child {

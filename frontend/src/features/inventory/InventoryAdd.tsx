@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { DecimalInput } from "../../components/DecimalInput";
 import { GQLError } from "../../components/GQLError";
+import form from "../../components/ScanForm.module.css";
 import { useToast } from "../../hooks/useToast";
 import { useScan, useScanner } from "../../scanner/ScannerContext";
 import { normalizeScan, withoutScan } from "../../scanner/normalize";
@@ -27,7 +28,7 @@ const LastPrice = ({ last, packSize }: { last: LastPurchase; packSize: number })
   // In the packs being bought now, or else the ones it came in then
   const size = packSize > 1 ? packSize : last.packSize;
   return (
-    <p className={styles.lastPrice}>
+    <span>
       Forrige pris: <strong>{kr(unitPrice)} per stk</strong>
       {size > 1 && (
         <>
@@ -36,7 +37,7 @@ const LastPrice = ({ last, packSize }: { last: LastPurchase; packSize: number })
         </>
       )}{" "}
       ({last.amount} stk, {formatDate(last.boughtOn)})
-    </p>
+    </span>
   );
 };
 
@@ -163,42 +164,64 @@ const InventoryAdd = () => {
     }
   };
 
-  return (
-    <div>
-      <h2>Registrer varetransaksjon</h2>
-      <form className={styles.form} onSubmit={onSubmit}>
-        <label>
-          Vare
-          <select required value={productId} onChange={(event) => chooseProduct(event.target.value)}>
-            <option value="">{canScan ? "Velg eller skann vare" : "Velg vare"}</option>
-            {products.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name} ({product.inventoryAmount} på lager{product.active ? "" : ", inaktiv"})
-              </option>
-            ))}
-          </select>
-        </label>
-        {unknownBarcode ? (
-          <p role="alert">
-            Ingen vare har strekkoden {unknownBarcode}.{" "}
+  /** Under the product: what it cost last time, or how to get a product that isn't there. */
+  const productStatus = () => {
+    if (unknownBarcode) {
+      return (
+        <>
+          <span className={form.notice}>Ingen vare har strekkoden {unknownBarcode}.</span>
+          <span>
             <Link to={`/inventory/new?barcode=${encodeURIComponent(unknownBarcode)}`}>Opprett den</Link>, eller koble
             strekkoden til en vare under <Link to="/barcodes">Strekkoder</Link>.
-          </p>
-        ) : (
-          !productId && (
-            <p>
-              Finnes ikke varen ennå? <Link to="/inventory/new">Opprett den</Link>.
-            </p>
-          )
-        )}
-        {last && <LastPrice last={last} packSize={Number(packSize)} />}
-        {productId && !last && !lastLoading && <p className={styles.lastPrice}>Ingen tidligere pris på denne varen.</p>}
-        <div className={styles.field}>
+          </span>
+        </>
+      );
+    }
+    if (last) return <LastPrice last={last} packSize={Number(packSize)} />;
+    if (productId) return lastLoading ? null : "Ingen tidligere pris på denne varen.";
+    return (
+      <span>
+        Finnes ikke varen ennå? <Link to="/inventory/new">Opprett den</Link>.
+      </span>
+    );
+  };
+
+  return (
+    <div className={form.page}>
+      <h2>Registrer varetransaksjon</h2>
+      <p className={form.intro}>
+        Det dere har kjøpt inn, kommer på lager. Prisen sammenlignes med forrige gang varen ble kjøpt, så en skrivefeil
+        synes før den lagres.
+      </p>
+      <form className={form.register} onSubmit={onSubmit}>
+        <div className={form.wide}>
+          <label>
+            Vare
+            <select
+              required
+              value={productId}
+              onChange={(event) => chooseProduct(event.target.value)}
+              aria-describedby="product-status"
+            >
+              <option value="">{canScan ? "Velg eller skann vare" : "Velg vare"}</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name} ({product.inventoryAmount} på lager{product.active ? "" : ", inaktiv"})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div id="product-status" className={form.status} role="status">
+            {productStatus()}
+          </div>
+        </div>
+        <div className={clsx(form.wide, styles.field)}>
           {/* "Pakning: 1 stk" when they're bought one by one, as a shop writes it */}
           <label htmlFor="pack-size">Pakning</label>
           <div className={styles.packSizes}>
             <input
               id="pack-size"
+              className={styles.packSize}
               required
               type="number"
               min="1"
@@ -238,7 +261,7 @@ const InventoryAdd = () => {
           <DecimalInput required value={packPrice} onChange={(event) => setPackPrice(event.target.value)} />
         </label>
         {purchase && (
-          <div className={clsx(styles.check, { [styles.suspicious]: comparison?.suspicious })} role="status">
+          <div className={clsx(form.wide, styles.check, { [styles.suspicious]: comparison?.suspicious })} role="status">
             <p>
               <strong>
                 {purchase.units} stk à {kr(purchase.unitPrice)}
@@ -282,6 +305,7 @@ const InventoryAdd = () => {
           Kjøpsdato
           <input
             ref={dateInput}
+            className={styles.date}
             required
             type="date"
             max={today}
@@ -290,13 +314,13 @@ const InventoryAdd = () => {
             onChange={(event) => setChosenDate(event.target.value)}
           />
         </label>
-        <label>
-          Kommentar
-          <textarea value={comment} onChange={(event) => setComment(event.target.value)} />
+        <label className={form.wide}>
+          Kommentar (valgfritt)
+          <textarea className={styles.comment} value={comment} onChange={(event) => setComment(event.target.value)} />
         </label>
-        <div className={styles.summary}>
-          <button type="submit" className="primary" disabled={saving || !products.length}>
-            {saving ? "Lagrer..." : "Registrer"}
+        <div className={form.actions}>
+          <button type="submit" className={`primary ${form.submit}`} disabled={saving || !products.length}>
+            {saving ? "Lagrer …" : "Registrer"}
           </button>
           <Link className="tap-target" to="/inventory">
             Avbryt
