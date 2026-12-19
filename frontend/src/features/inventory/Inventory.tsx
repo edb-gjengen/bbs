@@ -115,7 +115,9 @@ const Inventory = () => {
               {sorted(products).map((product) => (
                 <tr key={product.id} className={!product.active ? styles.inactive : undefined}>
                   <td>
-                    {product.name}
+                    <Link to={`/inventory/${product.id}/edit`} title="Endre varen">
+                      {product.name}
+                    </Link>
                     {!product.active && <small className="phone-only">Ikke i salg</small>}
                   </td>
                   <td className="phone-hidden">

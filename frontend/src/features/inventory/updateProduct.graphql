@@ -1,0 +1,16 @@
+mutation updateProduct($id: ID!, $data: ProductInput!, $active: Boolean!, $removeImage: Boolean!) {
+  updateProduct(id: $id, data: $data, active: $active, removeImage: $removeImage) {
+    ... on UpdateProductSuccess {
+      product {
+        id
+        name
+      }
+    }
+    ... on ProductNotFound {
+      message
+    }
+    ... on FormErrors {
+      message
+    }
+  }
+}

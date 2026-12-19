@@ -220,6 +220,18 @@ type Mutation {
   Create a product. It isn't for sale until there is some in stock, which an inventory transaction sees to, unless it is always in stock.
   """
   createProduct(data: ProductInput!): CreateProductResponse!
+
+  """
+  Change a product. Its stock changes only by inventory transactions and sales. The picture stays unless a new one is given or remove_image is set.
+  """
+  updateProduct(
+    id: ID!
+    data: ProductInput!
+
+    """Whether it is for sale."""
+    active: Boolean!
+    removeImage: Boolean! = false
+  ): UpdateProductResponse!
   createOrder(customerId: ID!, orderLines: [OrderLineInput!]!, isExternal: Boolean! = false, paymentMethod: PaymentMethod = null, requestId: UUID = null, expectedSum: Decimal = null, vippsRecipientId: ID = null): CreateOrderResponse!
   createDeposit(userId: ID!, amount: Int!, requestId: UUID = null, paymentMethod: DepositMethod = null, vippsRecipientId: ID = null): CreateDepositResponse!
 
@@ -379,6 +391,10 @@ input ProductInput {
   alwaysInStock: Boolean! = false
 }
 
+type ProductNotFound {
+  message: String!
+}
+
 type ProductOrderStat {
   productName: String!
   data: [Point!]!
@@ -518,6 +534,12 @@ input TransactionOrdering @oneOf {
 }
 
 scalar UUID
+
+union UpdateProductResponse = UpdateProductSuccess | ProductNotFound | FormErrors
+
+type UpdateProductSuccess {
+  product: Product!
+}
 
 type User {
   id: ID!

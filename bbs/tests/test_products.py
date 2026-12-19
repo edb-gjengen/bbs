@@ -118,3 +118,85 @@ def test_countries(client, db):  # noqa: ARG001
     countries = GraphQLTestClient(client).query("{ countries { code name flag } }").data["countries"]
     assert len(countries) > 200
     assert {"code": "NO", "name": "Norge", "flag": "🇳🇴"} in countries
+
+
+UPDATE = """
+mutation ($id: ID!, $data: ProductInput!, $active: Boolean!, $removeImage: Boolean = false) {
+  updateProduct(id: $id, data: $data, active: $active, removeImage: $removeImage) {
+    __typename
+    ... on UpdateProductSuccess { product { id name imageUrl active } }
+    ... on ProductNotFound { message }
+    ... on FormErrors { message fields { field } }
+  }
+}
+"""
+
+
+@pytest.fixture
+def update(client, db):  # noqa: ARG001
+    def _update(product_id, active=True, remove_image=False, **fields):
+        variables = {"id": product_id, "data": BASIC | fields, "active": active, "removeImage": remove_image}
+        return GraphQLTestClient(client).query(UPDATE, variables).data["updateProduct"]
+
+    return _update
+
+
+def test_update_product(update, product, media_root):
+    product.inventory_amount = 12
+    product.barcode = "1234"
+    product.save()
+    result = update(
+        product.pk,
+        active=False,
+        name=" Borg  Pils ",
+        productType="BOKS",
+        menuGroup="OL",
+        volumeLiter="0.5",
+        alcoholPercent="4.5",
+        country="NO",
+        barcode="1234",
+        image=picture("PNG"),
+    )
+    assert result["__typename"] == "UpdateProductSuccess"
+    product.refresh_from_db()
+    assert (product.name, product.barcode, product.product_type, product.menu_group) == (
+        "Borg Pils",
+        "1234",
+        "boks",
+        "ol",
+    )
+    assert (str(product.sale_price_int), str(product.sale_price_ext)) == ("24.95", "40.00")
+    assert (str(product.volume_liter), str(product.alcohol_percent), product.country.code) == ("0.500", "4.5", "NO")
+    # Only inventory transactions and sales change the stock
+    assert (product.inventory_amount, product.active) == (12, False)
+    assert result["product"]["imageUrl"] == "/media/products/borg-pils.png"
+    assert (media_root / "products" / "borg-pils.png").exists()
+
+
+def test_the_picture_stays_unless_changed_or_removed(update, product):
+    update(product.pk, image=picture("PNG"))
+    assert update(product.pk)["product"]["imageUrl"].endswith(".png")
+    assert update(product.pk, remove_image=True)["product"]["imageUrl"] == ""
+
+
+def test_a_product_keeps_its_own_name_with_other_case(update, product):
+    assert update(product.pk, name="BORG")["product"]["name"] == "BORG"
+
+
+def test_an_updated_product_cant_take_anothers_name_or_barcode(update, product):
+    other = Product.objects.create(name="Nøgne Ø IPA", sale_price_ext=40, sale_price_int=30, barcode="5678")
+    assert [error["field"] for error in update(product.pk)["fields"]] == ["name"]
+    assert [error["field"] for error in update(product.pk, name="Borg", barcode="5678")["fields"]] == ["barcode"]
+    product.refresh_from_db()
+    other.refresh_from_db()
+    assert (product.name, product.barcode, other.barcode) == ("borg", "", "5678")
+
+
+def test_refused_updates_change_nothing(update, product):
+    assert update(product.pk, name="Borg", salePriceExt="-1")["__typename"] == "FormErrors"
+    product.refresh_from_db()
+    assert (product.name, str(product.sale_price_ext)) == ("borg", "35.00")
+
+
+def test_updating_a_deleted_product(update, db):  # noqa: ARG001
+    assert update(999)["__typename"] == "ProductNotFound"

@@ -1,0 +1,25 @@
+query editProductPage {
+  allProducts {
+    id
+    name
+    barcode
+    salePriceInt
+    salePriceExt
+    productType
+    menuGroup
+    volumeLiter
+    alcoholPercent
+    imageUrl
+    active
+    alwaysInStock
+    inventoryAmount
+    country {
+      code
+    }
+  }
+  countries {
+    code
+    name
+    flag
+  }
+}
