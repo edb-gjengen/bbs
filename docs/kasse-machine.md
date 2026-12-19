@@ -194,7 +194,22 @@ More in the [manual](https://www.poshw.cz/file/p27.pdf) and the
 
    Check with `sudo unattended-upgrade --dry-run --debug`.
 
-7. Reboot. Both windows should open on their screens, and a scan should reach the
+7. Make it start on its own after being switched off. Nobody is at a keyboard to answer
+   questions at start-up, so let the disk check repair what it finds instead of stopping,
+   and make the power button shut down quickly, so nobody holds it down to cut the power:
+
+   ```sh
+   sudo sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="/&fsck.repair=yes /' /etc/default/grub
+   sudo update-grub
+   sudo mkdir -p /etc/systemd/logind.conf.d /etc/systemd/system.conf.d
+   printf '[Login]\nHandlePowerKey=poweroff\nPowerKeyIgnoreInhibited=yes\n' | sudo tee /etc/systemd/logind.conf.d/kasse.conf
+   printf '[Manager]\nDefaultTimeoutStopSec=10s\n' | sudo tee /etc/systemd/system.conf.d/kasse.conf
+   ```
+
+   Check after the next start with `cat /proc/cmdline`, which should include
+   `fsck.repair=yes`. See Switching it off and on below for why.
+
+8. Reboot. Both windows should open on their screens, and a scan should reach the
    kasse. In BBS, check Skanneroppsett on the till once to see that the readers are
    found.
 
@@ -256,6 +271,36 @@ with sway. But both draw below fullscreen windows, so as configured above they w
 hidden behind the kasse. Using one means leaving out `fullscreen enable` and `--fullscreen`
 (with no borders, a window alone on its screen fills it anyway), and finding a way to open
 the keyboard by touch.
+
+## Switching it off and on
+
+Press the power button once and let go: the till shuts down by itself in about 10 seconds,
+and the screens go dark. Holding the button down, or pulling the plug, cuts the power while
+the disk is in use, and can leave errors on it.
+
+Without `fsck.repair=yes`, such errors stop the start-up: on 2026-12-19 the till stopped with
+"Failed to start systemd-fsck-root.service" and "Entering emergency mode", and never got to
+BBS. With it, the check fixes what it finds and the till starts as usual. That is the right
+choice for a till: the alternative is a screen nobody at the bar can do anything with. The
+power button setting and the short time-out make it less likely that it comes to that,
+since a shutdown that hangs is what gets people to hold the button down.
+
+### If it stops at start-up anyway
+
+With a USB keyboard on the till:
+
+1. Press Enter for a shell.
+2. See what the disk check found: `journalctl -u systemd-fsck-root --no-pager`
+3. Look for read errors from the disk: `dmesg | grep -i -E "I/O error|ata[0-9]"`
+4. Repair the root partition, answering yes to every fix. Its UUID is in the error message,
+   or in `blkid`:
+   `fsck -fy /dev/disk/by-uuid/<uuid>`
+5. `reboot`
+
+If step 3 shows I/O errors, or the till stops like this again soon, the SSD is wearing out:
+replace it and set the till up again from this page. Before restarting, copy
+`/run/initramfs/rdsosreport.txt` to a USB stick for the details. Once the till runs,
+`sudo smartctl -a /dev/sda` (from `smartmontools`) shows the disk's own health record.
 
 ## Afterwards
 
